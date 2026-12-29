@@ -57,3 +57,11 @@ The [tests](../tests/numerical-analysis/diffusion.test.mjs) enumerate all
 modes on grids of one to four dimensions. They apply the spatial stencil to
 cosines at the origin and compare rates within 3 × 10⁻¹⁴ in the tested units.
 They also check the exact sign reversal on an even grid.
+
+## Lean proof
+
+The [periodic diffusion proof](https://github.com/TonyXTYan/physlib_MathematicalPhysics/blob/bd0f50a61a63b58cfa1fb721299f049064edbb13/PhyslibMathematicalPhysics/NumericalAnalysis/PeriodicDiffusion.lean)
+derives the stencil on a cosine, locates a fastest mode on every axis
+and proves the sharp modal bound in `stable_iff`. The theorem
+`gain_at_limit` explains the persistent sign flip. These results use
+exact real arithmetic. The JavaScript tests cover rounding separately.
