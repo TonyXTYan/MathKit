@@ -8,6 +8,7 @@ Index of active memory files. One line per file.
 
 ## Results (`results/`)
 
+- [Time integrators](results/2026-12-29-integrators.md) extend the explicit, adaptive and symplectic methods (29 Dec 2026, settled).
 - [Earlier lab backends](results/2026-12-29-oscillations.md) cover Lissajous curves, Fourier epicycles and elliptic integrals (29 Dec 2026, settled).
 - [Dynamics backends](results/2026-12-29-dynamics.md) cover explicit midpoint and classical Runge–Kutta solvers (29 Dec 2026, settled).
 - [Complete elliptic integrals](results/2026-12-29-pendulum.md): first joint calculation (29 Dec 2026, settled).
