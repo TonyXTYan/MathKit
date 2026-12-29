@@ -12,7 +12,10 @@ end
 function angle(k, t)
     isinteger(finite(k)) && -2^53 < k < 2^53 ||
         throw(ArgumentError("Expected an integer frequency of magnitude below 2^53"))
-    2π * rem(Float64(k) * rem(t, 1), 1)
+    # A large k t is rounded before its whole turns come off, so add back the rounding error.
+    k, t = Float64(k), rem(t, 1)
+    product = k * t
+    2π * (rem(product, 1) + fma(k, t, -product))
 end
 
 function components(item, n)
