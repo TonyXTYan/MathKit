@@ -1,0 +1,44 @@
+<style>
+.lab h1 { white-space: normal; }
+.demo { --wave: #63c8ea; --mark: #ffba76; }
+[data-theme="light"] .demo { --wave: #086788; --mark: #9c4600; }
+.demo .panel { display: grid; gap: 14px; }
+.demo .control { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+.demo input { width: 100%; margin: 0; grid-column: 1 / -1; accent-color: var(--accent); min-height: 28px; }
+.demo output { font-variant-numeric: tabular-nums; color: var(--accent); }
+.demo .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo button { padding: 7px 12px; min-height: 40px; }
+.demo button:hover { border-color: var(--accent); }
+.demo .stage { text-align: left; }
+.demo svg { background: var(--well); border-radius: var(--corner); }
+.demo text { font: 14px var(--sans); fill: var(--text); }
+.demo .readings { display: flex; gap: 10px 32px; flex-wrap: wrap; border-block: 1px solid var(--line); padding: 12px 0; }
+.demo .readings span { color: var(--soft); font-size: 14px; }
+.demo .readings b { display: block; font: 18px var(--mono); color: var(--ink); }
+.demo h2 { font-size: 1.45rem; margin-top: 1em; }
+.demo p { margin-top: 6px; }
+</style>
+<section class="demo">
+  <div class="stage">
+    <svg role="img" aria-label="Constant and fastest cosine modes on a periodic grid, with their initial shapes dashed"></svg>
+    <div class="readings">
+      <span>Step limit (s)<b id="limit"></b></span>
+      <span>Step Δt (s)<b id="dt"></b></span>
+      <span>Fastest gain<b id="gain"></b></span>
+      <span>After n steps<b id="amplitude"></b></span>
+    </div>
+    <h2 id="state" aria-live="polite"></h2>
+    <p id="why"></p>
+  </div>
+  <div class="panel">
+    <div class="control"><label for="cells">Periodic cells</label><output for="cells"></output><input type="range" id="cells" min="4" max="24" value="15"></div>
+    <div class="control"><label for="percent">Step / limit</label><output for="percent"></output><input type="range" id="percent" min="0" max="110" value="95"></div>
+    <div class="presets">
+      <button data-fraction="50">Half</button><button data-fraction="100">At limit</button><button data-fraction="105">Above</button>
+    </div>
+    <div class="control"><label for="steps">Steps n</label><output for="steps"></output><input type="range" id="steps" min="0" max="16" value="5"></div>
+    <div class="presets"><button id="next">Next step</button><button id="reset">Reset</button></div>
+    <p>Cell spacing is 1 m and diffusivity is 1 m²/s. Each mode starts with unit amplitude. Dashed lines show the initial values. The last sample repeats the first.</p>
+    <p>Try an even cell count at the limit, then remove one cell. What happens to the largest allowed step?</p>
+  </div>
+</section>

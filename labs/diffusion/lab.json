@@ -1,0 +1,4 @@
+{
+  "line": "Change the size of an Euler step and watch the shortest wave on a periodic grid fade, flip or grow.",
+  "docs": ["docs/diffusion.md", "", "Derive the step limit"]
+}

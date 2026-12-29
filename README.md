@@ -1,10 +1,13 @@
 # MathKit
 
-MathKit is for mathematics, filed by its own subjects so that anyone can find their way, and it begins with
-the mathematics that physics uses. It has just started: so far it has rotations in three dimensions, with the
-matrix of a rotation and of a cross product.
+MathKit computes rotations, Fourier series and elliptic integrals and solves differential equations. Its
+first lab shows how a choice of time step can make a heat equation unstable.
 
-> **Status:** Just started. There are no labs yet. Pages for them are ready, but not published: `node tools/site.mjs OUT` builds them, and [docs/contributing.md](docs/contributing.md#adding-a-lab) says how to add the first lab. The shared repository, documentation and build architecture of PhysicsKits and PhysLib Extensions is still being reorganized, so other structure waits until the shared conventions settle.
+## First lab
+
+[When diffusion grows](docs/diffusion.md) explores the periodic heat equation.
+Build the unpublished pages with `node tools/site.mjs OUT` and serve `OUT/` over HTTP.
+Open `lab/diffusion/` to start. The [contributor guide](docs/contributing.md#adding-a-lab) explains how to add a lab.
 
 ## Planned scope
 
