@@ -22,7 +22,7 @@ things and says nothing about what comes next.
 | Calculus of variations and optimisation | 49, 90 | empty | `Analysis` |
 | Geometry and topology | 51–58 | empty | `Geometry`, `Topology`, `AlgebraicTopology` |
 | Probability and statistics | 60, 62 | empty | `Probability` |
-| Numerical analysis | 65 | empty | |
+| Numerical analysis | 65 | [`numerical-analysis`](../js/numerical-analysis/) | |
 | Combinatorics, order and logic | 03–06 | empty | `Combinatorics`, `Order`, `Logic` |
 
 ## Find by use
@@ -32,5 +32,6 @@ things and says nothing about what comes next.
 | [`crossProductMatrix`, `rotationMatrix`](../js/linear-algebra/rotation.js) | Linear algebra | Rigid bodies, angular velocity, changes of frame, computer graphics |
 | [`ellipticK`, `ellipticKFromComplement`, `ellipticE`](../js/special-functions/elliptic.js) | Special functions | Nonlinear pendulum periods, perimeters of ellipses |
 | [`lissajous`, `fourierCoefficients`, `fourierPoint`](../js/analysis/fourier.js) | Harmonic analysis | Frequency ratios, Fourier epicycles, periodic signal reconstruction |
+| [`midpointStep`, `rk4Step`](../js/numerical-analysis/ode.js) | Numerical analysis | [Time integration](ode.md) of coupled oscillators, orbital motion and other systems of ODEs |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
