@@ -8,4 +8,5 @@ Index of active memory files. One line per file.
 
 ## Results (`results/`)
 
+- [Complete elliptic integrals](results/2026-12-29-pendulum.md): first joint calculation (29 Dec 2026, settled).
 - [Setup](results/2026-12-29-setup.md): scope, layout and licence (29 Dec 2026, settled).

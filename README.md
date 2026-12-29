@@ -2,13 +2,13 @@
 
 Interactive mathematics, from mathematical methods for physics to general pure and applied mathematics.
 
-> **Status:** Just started. There is one small module, for rotations in three dimensions, with its tests. There are no labs yet. The shared repository, UI, documentation and build architecture of PhysicsKits and PhysLib Extensions is being reorganized, so more structure waits until the shared conventions settle.
+> MathKit computes rotations in three dimensions and complete elliptic integrals. There are no labs yet.
 
 ## Planned scope
 
 - Linear algebra, geometry and vector calculus
 - Fourier and Laplace transforms, special functions, ODEs and PDEs
-- Probability, numerical analysis, and mathematical visualization
+- Probability, numerical analysis, and mathematical visualisation
 
 MathKit may supply reusable numerical methods to the PhysicsKits, but no shared dependency is established yet.
 
@@ -24,9 +24,30 @@ Node 22 or later, with nothing to install. Run the tests with `npm test`, or fro
 
 ```js
 import { rotationMatrix } from './js/linear-algebra/index.js';
+import { ellipticK, ellipticE } from './js/special-functions/index.js';
 
 rotationMatrix([0, 0, Math.PI / 2]); // a quarter turn about z, as rows
+ellipticK(0.5); // ≈ 1.6857503548
+ellipticE(0.5); // ≈ 1.4674622093
 ```
+
+## Complete elliptic integrals
+
+Both functions take the real **modulus** `k` in [−1, 1]. If a reference gives the parameter `m = k²`,
+pass `Math.sqrt(m)` for `0 ≤ m ≤ 1`. The integrals run from 0 to π/2 on the positive square-root branch.
+
+| Function | Integrand | At k = 0 | At k = ±1 |
+| --- | --- | --- | --- |
+| `ellipticK(k)` | 1 / √(1 − k² sin² θ) | π/2 | +∞ |
+| `ellipticE(k)` | √(1 − k² sin² θ) | π/2 | 1 |
+
+If the complementary modulus `k′ = √(1 − k²)` is known, `ellipticKFromComplement(kPrime)` computes
+the same K directly for `0 ≤ k′ ≤ 1`. For instance, when `k = sin(A/2)` and A is just below π,
+`sin(A/2)` can round to 1 while `cos(A/2)` still resolves the distance from the singularity.
+The three functions throw `RangeError` for non-finite or out-of-domain inputs.
+
+The [implementation](js/special-functions/elliptic.js) uses the
+[arithmetic–geometric mean](https://dlmf.nist.gov/19.8#i) of 1 and k′.
 
 ## Related projects
 

@@ -4,7 +4,8 @@
   "type": "module",
   "license": "MIT",
   "exports": {
-    "./linear-algebra": "./js/linear-algebra/index.js"
+    "./linear-algebra": "./js/linear-algebra/index.js",
+    "./special-functions": "./js/special-functions/index.js"
   },
   "scripts": {
     "test": "node --test 'tests/**/*.test.mjs'"
