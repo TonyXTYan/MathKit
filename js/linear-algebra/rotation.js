@@ -16,15 +16,19 @@ export function crossProductMatrix(w) {
 /**
  * The rotation exp(K) for the rotation vector w: by |w| radians about w, right-handed, acting on column vectors.
  *
- * Rodrigues' formula in the form cos θ 1 + (sin θ/θ) K + ((1 − cos θ)/θ²) w wᵀ with θ = |w|. The last factor is
- * written with sin(θ/2), so that a small angle loses no digits.
+ * Rodrigues' formula in the form cos θ 1 + sin θ N + 2 sin²(θ/2) n nᵀ, with θ = |w|, n = w/θ and N the matrix of
+ * n × v. The half angle keeps the digits of a small rotation, and the unit vector n avoids powers of θ that leave the
+ * range of a double. |w| itself has to be finite.
  */
 export function rotationMatrix(w) {
-  const K = crossProductMatrix(w);
+  check(w);
   const angle = Math.hypot(...w);
+  if (!Number.isFinite(angle)) throw new RangeError('The rotation angle must be finite');
   if (angle === 0) return IDENTITY.map((row) => [...row]);
-  const a = Math.sin(angle) / angle;
-  const b = (Math.sin(angle / 2) / (angle / 2)) ** 2 / 2;
-  return IDENTITY.map((row, i) =>
-    row.map((one, j) => Math.cos(angle) * one + a * K[i][j] + b * w[i] * w[j]));
+  const n = w.map((x) => x / angle);
+  const N = crossProductMatrix(n);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const b = 2 * Math.sin(angle / 2) ** 2;
+  return IDENTITY.map((row, i) => row.map((one, j) => c * one + s * N[i][j] + b * n[i] * n[j]));
 }
