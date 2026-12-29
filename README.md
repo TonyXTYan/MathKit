@@ -1,7 +1,11 @@
 # MathKit
 
-MathKit computes rotations, Fourier series and elliptic integrals and solves differential equations. Its
-first lab shows how a choice of time step can make a heat equation unstable.
+MathKit is for mathematics, filed by its own subjects, and begins with the mathematics that physics
+uses. It solves differential equations step by step and measures the error, and it finds how fast
+nearby paths drift apart and where motion repeats. It also has elliptic integrals, Fourier curves
+and rotations.
+
+> **Status:** Early. The JavaScript, Python and Rust versions are tested; the Julia and Wolfram ones have not been run yet. The shared repository, documentation and build architecture of PhysicsKits and PhysLib Extensions is still being reorganized, so other structure waits until the shared conventions settle.
 
 ## First lab
 
