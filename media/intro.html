@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- MathKit's temporary film: a cube turns about its long diagonal, with R = cos θ + (1 − cos θ) n nᵀ + sin θ [n]×, which is MathKit's rotationMatrix. After each third of a turn
+     the three axes have changed places and the cube is as it was. ?t= draws one moment, and the page by itself runs. -->
+<html lang="en-GB"><meta charset="utf-8"><title>A cube that turns about its long diagonal</title>
+<style>html,body{margin:0;background:#000}canvas{display:block;width:100vw;height:56.25vw}</style>
+<canvas width="1920" height="1080"></canvas>
+<script>
+const n = [1, 1, 1].map((x) => x / Math.sqrt(3)), TURN = 9; // seconds for a whole turn
+const rotation = (th) => { const [c, s] = [Math.cos(th), Math.sin(th)], K = [[0, -n[2], n[1]], [n[2], 0, -n[0]], [-n[1], n[0], 0]];
+  return K.map((row, i) => row.map((k, j) => (i === j ? c : 0) + (1 - c) * n[i] * n[j] + s * k)); };
+const times = (M, v) => M.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+window.rotation = rotation;
+// the eye: the diagonal leans, and the camera looks a little from above
+const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const up = unit([0.72, 1, 1.12]), eye0 = unit(cross(up, [1, 0, -0.35])), eye = unit(eye0.map((x, i) => x * 0.86 + up[i] * 0.5)), right = unit(cross(up, eye)), top_ = cross(eye, right), FAR = 7;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const see = (v) => { const z = dot(v, eye), k = (236 * FAR) / (FAR - z); return [960 + k * dot(v, right), 540 - k * dot(v, top_), z]; };
+const c = document.querySelector("canvas").getContext("2d");
+const AXES = [["#ff9b80", [1, 0, 0], "x"], ["#a9cf6e", [0, 1, 0], "y"], ["#86b6ff", [0, 0, 1], "z"]];
+const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);
+const edges = corners.flatMap((a, i) => corners.map((b, j) => [i, j]).filter(([, j]) => j > i && a.filter((x, k) => x !== corners[j][k]).length === 1));
+const line = (points, colour, width, alpha = 1) => { c.globalAlpha = alpha; c.strokeStyle = colour; c.lineWidth = width; c.beginPath(); points.forEach((p, i) => c[i ? "lineTo" : "moveTo"](p[0], p[1])); c.stroke(); };
+const depth = (z) => 0.32 + 0.68 * Math.min(1, Math.max(0, (z + 1.6) / 3.2));
+window.draw = (t) => {
+  const th = (2 * Math.PI * t) / TURN, R = rotation(th);
+  c.globalAlpha = 1; c.fillStyle = "#000"; c.fillRect(0, 0, 1920, 1080); c.lineCap = "round"; c.lineJoin = "round";
+  line([see(n.map((x) => -2.15 * x)), see(n.map((x) => 2.15 * x))], "#f29ac4", 5, 0.9);
+  for (const h of [1, 1 / 3]) for (const s of [1, -1]) { // the circles that the other corners go round
+    const v = h === 1 ? null : [s, s, -s]; if (!v) continue;
+    const ring = Array.from({ length: 121 }, (_, i) => see(times(rotation((2 * Math.PI * i) / 120), v)));
+    for (let i = 1; i < ring.length; i++) line([ring[i - 1], ring[i]], "#f29ac4", 2.5, 0.42 * depth(ring[i][2]));
+  }
+  const at = corners.map((v) => see(times(R, v)));
+  for (const [i, j] of edges) { const N = 12; for (let k = 0; k < N; k++) { const mix = (f) => at[i].map((x, m) => x + (at[j][m] - x) * f); const [p, q] = [mix(k / N), mix((k + 1) / N)]; line([p, q], "#e9e7f2", 5, depth((p[2] + q[2]) / 2)); } }
+  for (const [colour, v] of AXES) { const p = see(times(R, v.map((x) => 1.62 * x))), o = see([0, 0, 0]); line([o, p], colour, 9); c.globalAlpha = 1; c.fillStyle = colour; c.beginPath(); c.arc(p[0], p[1], 15, 0, 7); c.fill(); }
+  at.forEach((p, i) => { c.globalAlpha = depth(p[2]); c.fillStyle = i === 0 || i === 7 ? "#f29ac4" : "#e9e7f2"; c.beginPath(); c.arc(p[0], p[1], 9, 0, 7); c.fill(); });
+  c.globalAlpha = 1;
+};
+const t = new URLSearchParams(location.search).get("t");
+if (t !== null) draw(+t);
+else { const start = performance.now(); const run = (now) => { draw((now - start) / 1000); requestAnimationFrame(run); }; requestAnimationFrame(run); }
+</script></html>
