@@ -36,5 +36,5 @@ rotationMatrix([0, 0, Math.PI / 2]); // a quarter turn about z, as rows
 - [physlib_MathematicalPhysics](https://github.com/TonyXTYan/physlib_MathematicalPhysics), a Lean library for
   mathematical physics. It covers that field only, while MathKit computes and covers mathematics in general
 
-Notes for contributors: [AGENTS.md](AGENTS.md). Still to be decided:
+Notes for contributors: [docs/contributing.md](docs/contributing.md). Still to be decided:
 [open questions](.ai/memory/project_open-questions.md). Released under the [MIT licence](LICENSE).

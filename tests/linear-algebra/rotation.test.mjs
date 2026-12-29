@@ -47,5 +47,6 @@ test('a rotation is orthogonal and keeps its axis, for tiny and huge angles too'
 test('unusable input is refused', () => {
   assert.throws(() => rotationMatrix([1, 2]), RangeError);
   assert.throws(() => rotationMatrix([0, NaN, 0]), RangeError);
+  assert.throws(() => crossProductMatrix([1, , 3]), RangeError);
   assert.throws(() => rotationMatrix([Number.MAX_VALUE, Number.MAX_VALUE, 0]), RangeError);
 });

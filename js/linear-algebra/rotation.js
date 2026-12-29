@@ -3,7 +3,8 @@
 const IDENTITY = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 
 function check(w) {
-  if (w.length !== 3 || !w.every(Number.isFinite)) throw new RangeError('Expected three finite components');
+  // Array.from fills the holes of a sparse array, which `every` would skip.
+  if (w.length !== 3 || !Array.from(w).every(Number.isFinite)) throw new RangeError('Expected three finite components');
 }
 
 /** The skew-symmetric matrix K with K v = w × v. */
