@@ -1,0 +1,32 @@
+# Subject map
+
+MathKit is filed by mathematical subject. What a thing is used for in physics or elsewhere is a tag in the
+[second table](#find-by-use), never a folder.
+
+## Find by subject
+
+The codes are the two-digit classes of the
+[Mathematics Subject Classification 2020](https://msc2020.org/), and the last column names the closest folders of
+[Mathlib](https://github.com/leanprover-community/mathlib4/tree/master/Mathlib). An empty subject is a place to file
+things and says nothing about what comes next.
+
+| Subject | MSC 2020 | Here | Mathlib |
+| --- | --- | --- | --- |
+| Linear algebra | 15 | [`linear-algebra`](../js/linear-algebra/) | `LinearAlgebra` |
+| Algebra and number theory | 08–20 without 15 | empty | `Algebra`, `RingTheory`, `GroupTheory`, `NumberTheory`, `AlgebraicGeometry` |
+| Lie groups and topological groups | 22 | empty | `Geometry`, `Topology` |
+| Analysis: real, complex, harmonic and functional | 26–32, 40–47 | empty | `Analysis`, `MeasureTheory` |
+| Special functions | 33 | empty | `Analysis` |
+| Differential equations | 34, 35 | empty | `Analysis` |
+| Dynamical systems | 37, 39 | empty | `Dynamics` |
+| Calculus of variations and optimisation | 49, 90 | empty | `Analysis` |
+| Geometry and topology | 51–58 | empty | `Geometry`, `Topology`, `AlgebraicTopology` |
+| Probability and statistics | 60, 62 | empty | `Probability` |
+| Numerical analysis | 65 | empty | |
+| Combinatorics, order and logic | 03–06 | empty | `Combinatorics`, `Order`, `Logic` |
+
+## Find by use
+
+| Entry | Subject | Used for |
+| --- | --- | --- |
+| [`crossProductMatrix`, `rotationMatrix`](../js/linear-algebra/rotation.js) | Linear algebra | Rigid bodies, angular velocity, changes of frame, computer graphics |

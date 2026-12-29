@@ -1,0 +1,13 @@
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
+
+# Local dependencies and caches
+node_modules/
+__pycache__/
+/.venv/
+
+# Agents' local files
+.claude/worktrees/
+.claude/settings.local.json
