@@ -9,3 +9,4 @@ Index of active memory files. One line per file.
 ## Results (`results/`)
 
 - [Setup](results/2026-12-29-setup.md): scope, layout and licence (29 Dec 2026, settled).
+- [Pages before the first lab](results/2026-12-29-pages.md): the shared look is in place, unpublished (29 Dec 2026, settled).

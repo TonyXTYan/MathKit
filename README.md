@@ -1,8 +1,10 @@
 # MathKit
 
-Interactive mathematics, from mathematical methods for physics to general pure and applied mathematics.
+MathKit is for mathematics, filed by its own subjects so that anyone can find their way, and it begins with
+the mathematics that physics uses. It has just started: so far it has rotations in three dimensions, with the
+matrix of a rotation and of a cross product.
 
-> **Status:** Just started. There is one small module, for rotations in three dimensions, with its tests. There are no labs yet. The shared repository, UI, documentation and build architecture of PhysicsKits and PhysLib Extensions is being reorganized, so more structure waits until the shared conventions settle.
+> **Status:** Just started. There are no labs yet. Pages for them are ready, but not published: `node tools/site.mjs OUT` builds them, and [docs/contributing.md](docs/contributing.md#adding-a-lab) says how to add the first lab. The shared repository, documentation and build architecture of PhysicsKits and PhysLib Extensions is still being reorganized, so other structure waits until the shared conventions settle.
 
 ## Planned scope
 
