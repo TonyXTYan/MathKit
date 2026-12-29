@@ -50,6 +50,23 @@ test('a 3 by 2 figure needs only four rotating vectors, even between samples', (
   near(p.y, curve(0.37).y);
 });
 
+test('the largest accepted frequencies keep their phase', () => {
+  // The exact phase k t mod 1, from integers: t = n / 2^52.
+  const phase = (k, t) => {
+    const turn = 1n << 52n, n = BigInt(k) * BigInt(t * 2 ** 52);
+    return Number(((n % turn) + turn) % turn) / 2 ** 52;
+  };
+  for (const k of [Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER, 2 ** 40 + 1, 1000003]) {
+    for (const t of [0.75, 0.1 + 0.2, -0.625, 0.5 + 2 ** -52]) {
+      const f = 2 * Math.PI * phase(k, t);
+      const point = fourierPoint([{ k, x: 1, y: 0 }], t);
+      near(point.x, Math.cos(f));
+      near(point.y, Math.sin(f));
+      near(lissajous(t, k, 1).x, Math.sin(f));
+    }
+  }
+});
+
 test('invalid samples, frequencies and times are refused', () => {
   for (const data of [[], Array(2), [{ x: NaN, y: 0 }]]) assert.throws(() => fourierCoefficients(data), RangeError);
   assert.throws(() => lissajous(0, 1.5, 2), RangeError);

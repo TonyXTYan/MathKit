@@ -1,5 +1,6 @@
 import unittest
-from math import cos, dist, inf, nan, pi, sqrt
+from fractions import Fraction
+from math import cos, dist, inf, nan, pi, sin, sqrt
 
 from python.fourier import fourier_coefficients, fourier_point, lissajous
 
@@ -32,6 +33,12 @@ class FourierTests(unittest.TestCase):
         dominant = [(k, x, y) for k, x, y in terms if x*x+y*y > 1e-20]
         self.assertEqual([k for k, x, y in dominant], [2, 3, -3, -2])
         self.assertLess(dist(fourier_point(dominant, 0.37), lissajous(0.37, 3, 2, 0.4)), 1e-13)
+
+    def test_large_frequencies_keep_their_phase(self):
+        for k in (2**53 - 1, 1 - 2**53, 2**40 + 1):
+            for t in (0.75, 0.1 + 0.2, -0.625, 0.5 + 2**-52):
+                a = 2*pi*float(k*Fraction(t) % 1)
+                self.assertLess(dist(fourier_point([(k, 1, 0)], t), (cos(a), sin(a))), 1e-13)
 
     def test_invalid(self):
         for samples in ([], [(nan, 0)], [(1,)], [(1e308, 0), (1e308, 0)]):

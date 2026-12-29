@@ -13,7 +13,10 @@ fn angle(k: i64, t: f64) -> Result<f64, &'static str> {
     if k.unsigned_abs() >= 1 << 53 {
         return Err("Expected an integer frequency of magnitude below 2^53");
     }
-    Ok(std::f64::consts::TAU * (k as f64 * t.fract()).fract())
+    // A large k t is rounded before its whole turns come off, so add back the rounding error.
+    let (k, t) = (k as f64, t.fract());
+    let product = k * t;
+    Ok(std::f64::consts::TAU * (product.fract() + k.mul_add(t, -product)))
 }
 
 /// Evaluate the two oscillators at t cycles, with phase in radians.
@@ -113,6 +116,15 @@ mod tests {
             [2, 3, -3, -2]
         );
         near(fourier_point(&terms, 0.37).unwrap(), curve(0.37));
+    }
+
+    #[test]
+    fn large_frequencies_keep_their_phase() {
+        // (2^53 - 1) 3/4 is a quarter turn over a whole number.
+        let k = (1 << 53) - 1;
+        near(fourier_point(&[(k, 1., 0.)], 0.75).unwrap(), (0., 1.));
+        near(fourier_point(&[(-k, 1., 0.)], 0.75).unwrap(), (0., -1.));
+        near(lissajous(0.75, k, 1, 0.).unwrap(), (1., -1.));
     }
 
     #[test]
