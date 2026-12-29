@@ -16,7 +16,7 @@ things and says nothing about what comes next.
 | Algebra and number theory | 08–20 without 15 | empty | `Algebra`, `RingTheory`, `GroupTheory`, `NumberTheory`, `AlgebraicGeometry` |
 | Lie groups and topological groups | 22 | empty | `Geometry`, `Topology` |
 | Analysis: real, complex, harmonic and functional | 26–32, 40–47 | empty | `Analysis`, `MeasureTheory` |
-| Special functions | 33 | empty | `Analysis` |
+| Special functions | 33 | [`special-functions`](../js/special-functions/) | `Analysis` |
 | Differential equations | 34, 35 | empty | `Analysis` |
 | Dynamical systems | 37, 39 | empty | `Dynamics` |
 | Calculus of variations and optimisation | 49, 90 | empty | `Analysis` |
@@ -30,3 +30,4 @@ things and says nothing about what comes next.
 | Entry | Subject | Used for |
 | --- | --- | --- |
 | [`crossProductMatrix`, `rotationMatrix`](../js/linear-algebra/rotation.js) | Linear algebra | Rigid bodies, angular velocity, changes of frame, computer graphics |
+| [`ellipticK`, `ellipticKFromComplement`, `ellipticE`](../js/special-functions/elliptic.js) | Special functions | Nonlinear pendulum periods, perimeters of ellipses |

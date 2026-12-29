@@ -1,8 +1,7 @@
 # Working on MathKit
 
 MathKit is a general mathematics kit whose first material comes from mathematical physics. Read the
-[README](../README.md) and the [subject map](subjects.md) first. Only a skeleton is here: one small module and its
-tests. Build something new only when Tony asks for it.
+[README](../README.md) and the [subject map](subjects.md) first. Build something new only when Tony asks for it.
 
 The shared repository, UI, documentation and build conventions are still being settled. Until they are, add no
 architecture and no dependency pins beyond this skeleton.
