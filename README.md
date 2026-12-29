@@ -5,7 +5,7 @@ uses. It solves differential equations step by step and measures the error, and 
 nearby paths drift apart and where motion repeats. It also has elliptic integrals, Fourier curves
 and rotations.
 
-> **Status:** Early. The library is tested, and there are no labs yet. Pages for them are ready, but not published: `node tools/site.mjs OUT` builds them, and [docs/contributing.md](docs/contributing.md#adding-a-lab) says how to add the first lab. The shared repository, documentation and build architecture of PhysicsKits and PhysLib Extensions is still being reorganized, so other structure waits until the shared conventions settle.
+> **Status:** Early. The JavaScript, Python and Rust versions are tested; the Julia and Wolfram ones have not been run yet. There are no labs yet. Pages for them are ready, but not published: `node tools/site.mjs OUT` builds them, and [docs/contributing.md](docs/contributing.md#adding-a-lab) says how to add the first lab. The shared repository, documentation and build architecture of PhysicsKits and PhysLib Extensions is still being reorganized, so other structure waits until the shared conventions settle.
 
 ## Planned scope
 
