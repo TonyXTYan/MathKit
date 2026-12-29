@@ -20,6 +20,10 @@ MathKit is filed by mathematical subject, and its first material comes from math
 [subject map](docs/subjects.md) follows the headings of the Mathematics Subject Classification and Mathlib. A second
 table there goes by use, for readers who come from physics or another field.
 
+Use the [ODE solvers](docs/ode.md) to step a vector system or compare integration errors.
+The guides include JavaScript, Python, Rust, Julia and Wolfram Language examples or entry points,
+with symbolic checks in SymPy and algorithm proofs in Lean.
+
 ## Try it
 
 Node 22 or later, with nothing to install. Run the tests with `npm test`, or from the repository root:
