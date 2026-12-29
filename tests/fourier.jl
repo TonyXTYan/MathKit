@@ -38,6 +38,13 @@ end
     @test distance(fourier_point(dominant, 0.37), curve(0.37)) < 1e-13
 end
 
+@testset "Large frequencies keep their phase" begin
+    # (2^53 - 1) 3/4 is a quarter turn over a whole number.
+    k = 2^53 - 1
+    @test distance(fourier_point([(k, 1, 0)], 0.75), (0, 1)) < 1e-13
+    @test distance(fourier_point([(-k, 1, 0)], 0.75), (0, -1)) < 1e-13
+end
+
 @testset "Invalid inputs" begin
     for samples in ([], [(NaN, 0)], [(1,)], [(1e308, 0), (1e308, 0)])
         @test_throws ArgumentError fourier_coefficients(samples)

@@ -8,7 +8,11 @@ realQ[x_] := NumberQ[N[x]] && TrueQ[Im[N[x]] == 0];
 frequencyQ[k_] := IntegerQ[k] && Abs[k] < 2^53;
 pointQ[z_] := ListQ[z] && Length[z] == 2 && VectorQ[z, realQ];
 termQ[z_] := ListQ[z] && Length[z] == 3 && frequencyQ[First[z]] && pointQ[Rest[z]];
-angle[k_, t_] := 2 Pi FractionalPart[k FractionalPart[t]];
+(* Take whole turns off the exact product, so that a large k keeps its phase.
+   Scaling a machine number by 2^110 is exact, and what Round drops is below 2^-110. *)
+angle[k_, t_] := 2 Pi If[InexactNumberQ[t],
+  N[FractionalPart[k Round[FractionalPart[t] 2^110] / 2^110]],
+  FractionalPart[k FractionalPart[t]]];
 rotate[{x_, y_}, a_] := {x Cos[a] - y Sin[a], y Cos[a] + x Sin[a]};
 Lissajous[t_, p_, q_, phase_:0] :=
   If[realQ[t] && frequencyQ[p] && frequencyQ[q] && realQ[phase],

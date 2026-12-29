@@ -10,10 +10,22 @@ def _finite(x):
     return float(x)
 
 
+def _halves(x):
+    c = 134217729 * x  # 2^27 + 1
+    high = c - (c - x)
+    return high, x - high
+
+
 def _angle(k, t):
+    # A large k t is rounded before its whole turns come off, so add back the rounding error
+    # of the product, found by Dekker's method.
     if type(k) not in (int, float) or not abs(k) < 2**53 or int(k) != k:
         raise ValueError("Expected an integer frequency of magnitude below 2^53")
-    return tau * fmod(k * fmod(t, 1), 1)
+    k, f = float(k), fmod(t, 1)
+    product = k * f
+    (a, b), (c, d) = _halves(k), _halves(f)
+    error = b * d - (((product - a * c) - b * c) - a * d)
+    return tau * (fmod(product, 1) + error)
 
 
 def _point(z):

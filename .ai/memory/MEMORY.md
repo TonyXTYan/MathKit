@@ -13,3 +13,4 @@ Index of active memory files. One line per file.
 - [Dynamics backends](results/2026-12-29-dynamics.md) cover explicit midpoint and classical Runge–Kutta solvers (29 Dec 2026, settled).
 - [Complete elliptic integrals](results/2026-12-29-pendulum.md): first joint calculation (29 Dec 2026, settled).
 - [Setup](results/2026-12-29-setup.md): scope, layout and licence (29 Dec 2026, settled).
+- [Pages before the first lab](results/2026-12-29-pages.md): the shared look is in place, unpublished (29 Dec 2026, settled).

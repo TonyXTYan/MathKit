@@ -13,6 +13,7 @@ If[!TrueQ[
   FourierPoint[nyquist, 1/4] == {0, 1} &&
   Simplify[Table[FourierPoint[spectrum, j/3], {j, 0, 2}]] == odd &&
   FourierPoint[{}, 0] == {0, 0} &&
+  Max[Abs[FourierPoint[{{2^53 - 1, 1, 0}}, 0.75] - {0, 1}]] < 10^-13 &&
   Lissajous[0, 1/2, 1] === $Failed &&
   FourierCoefficients[{}] === $Failed &&
   FourierCoefficients[{{0, Infinity}}] === $Failed &&

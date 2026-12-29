@@ -11,8 +11,19 @@ function frequency(k) {
   return k;
 }
 
+// Split x into two halves of at most 26 bits each, so that products of halves are exact.
+function halves(x) {
+  const c = 134217729 * x, high = c - (c - x); // 2^27 + 1
+  return [high, x - high];
+}
+
+// The phase k t in cycles, less whole turns. A large product has no fractional bits left once it is
+// rounded, so add back its rounding error, found by Dekker's product.
 function angle(k, t) {
-  return tau * ((frequency(k) * (t % 1)) % 1);
+  const f = t % 1, product = frequency(k) * f;
+  const [a, b] = halves(k), [c, d] = halves(f);
+  const error = b * d - (((product - a * c) - b * c) - a * d);
+  return tau * ((product % 1) + error);
 }
 
 /** One closed Lissajous curve. Negative counts reverse the corresponding oscillator. */
