@@ -21,6 +21,7 @@ MathKit is filed by mathematical subject, and its first material comes from math
 table there goes by use, for readers who come from physics or another field.
 
 Use the [ODE solvers](docs/ode.md) to step a vector system or compare integration errors.
+Explore [Lissajous curves and Fourier epicycles](docs/oscillations.md) or evaluate [complete elliptic integrals](docs/elliptic.md).
 The guides include JavaScript, Python, Rust, Julia and Wolfram Language examples or entry points,
 with symbolic checks in SymPy and algorithm proofs in Lean.
 
