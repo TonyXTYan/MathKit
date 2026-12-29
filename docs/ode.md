@@ -4,6 +4,9 @@ For a state `y` at time `t`, supply a function `f(t, y)` giving the components o
 `dy/dt` in the same order. Each method returns a new state at `t + h`. Use a
 negative step to integrate backwards. A zero step copies the state without
 evaluating the derivative.
+For more explicit methods and automatic step selection, see
+[adaptive integration](adaptive.md). For separable Hamiltonians, see
+[symplectic steps](symplectic.md).
 
 ## A driven oscillator
 

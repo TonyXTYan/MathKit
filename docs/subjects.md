@@ -33,5 +33,7 @@ things and says nothing about what comes next.
 | [`ellipticK`, `ellipticKFromComplement`, `ellipticE`](../js/special-functions/elliptic.js) | Special functions | Nonlinear pendulum periods, perimeters of ellipses |
 | [`lissajous`, `fourierCoefficients`, `fourierPoint`](../js/analysis/fourier.js) | Harmonic analysis | Frequency ratios, Fourier epicycles, periodic signal reconstruction |
 | [`midpointStep`, `rk4Step`](../js/numerical-analysis/ode.js) | Numerical analysis | [Time integration](ode.md) of coupled oscillators, orbital motion and other systems of ODEs |
+| [`eulerStep`, `heunStep`, `ralstonStep`, `integrateAdaptive`](../js/numerical-analysis/adaptive.js) | Numerical analysis | [Fixed and adaptive explicit integration](adaptive.md) of non-stiff systems |
+| [Symplectic Euler, Verlet, Ruth and Yoshida steps](../js/numerical-analysis/symplectic.js) | Numerical analysis | [Separable Hamiltonian dynamics](symplectic.md), particle motion and oscillators |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
