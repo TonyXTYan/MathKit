@@ -1,0 +1,16 @@
+Get["wolfram/Adaptive.wl"];
+Get["wolfram/Benchmark.wl"];
+assert[x_] := If[!TrueQ[x],Print["Benchmark check failed ",x];Exit[1]];
+z = StabilityResponse[EulerStep,-1,2];
+assert[z["gain"] == 2 && z["imag"] == 2];
+assert[Abs[N[ConvergenceOrder[4,1]]-2] < 10^-12];
+assert[ConvergenceOrder[0,1] === $Failed];
+assert[SymplecticDefect[{{1,2},{0,1}}] == 0];
+assert[SymplecticDefect[{{2,0},{0,1}}] == Sqrt[2]];
+f[t_,y_] := {y[[2]],-y[[1]]};
+invariant[y_] := {y.y};
+r = BenchmarkSolver[EulerStep,f,0,{1,0},1,2,{Cos[1],-Sin[1]},invariant,True];
+assert[r["state"] == {3/4,-1} && r["evaluations"] == 2];
+assert[r["peakDrift"] == {9/16} && r["reverseError"] == 9/16];
+assert[BenchmarkSolver[EulerStep,f,0,{1,0},0,2,{1,0}] === $Failed];
+Print["Benchmark checks passed"];

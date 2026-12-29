@@ -18,7 +18,7 @@ things and says nothing about what comes next.
 | Analysis: real, complex, harmonic and functional | 26–32, 40–47 | [`analysis`](../js/analysis/) | `Analysis`, `MeasureTheory` |
 | Special functions | 33 | [`special-functions`](../js/special-functions/) | `Analysis` |
 | Differential equations | 34, 35 | empty | `Analysis` |
-| Dynamical systems | 37, 39 | empty | `Dynamics` |
+| Dynamical systems | 37, 39 | [`dynamical-systems`](../js/dynamical-systems/) | `Dynamics` |
 | Calculus of variations and optimisation | 49, 90 | empty | `Analysis` |
 | Geometry and topology | 51–58 | empty | `Geometry`, `Topology`, `AlgebraicTopology` |
 | Probability and statistics | 60, 62 | empty | `Probability` |
@@ -35,5 +35,9 @@ things and says nothing about what comes next.
 | [`midpointStep`, `rk4Step`](../js/numerical-analysis/ode.js) | Numerical analysis | [Time integration](ode.md) of coupled oscillators, orbital motion and other systems of ODEs |
 | [`eulerStep`, `heunStep`, `ralstonStep`, `integrateAdaptive`](../js/numerical-analysis/adaptive.js) | Numerical analysis | [Fixed and adaptive explicit integration](adaptive.md) of non-stiff systems |
 | [Symplectic Euler, Verlet, Ruth and Yoshida steps](../js/numerical-analysis/symplectic.js) | Numerical analysis | [Separable Hamiltonian dynamics](symplectic.md), particle motion and oscillators |
+| [`solveLinear`](../js/linear-algebra/dense.js) | Linear algebra | [Dense systems](implicit.md), coupled equations and equilibrium calculations |
+| [Gradients, Jacobians, Hessians, Newton and implicit steps](../js/numerical-analysis/implicit.js) | Numerical analysis | [Differentiation, root finding and stiff systems](implicit.md) |
+| [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
+| [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
