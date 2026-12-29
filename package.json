@@ -5,6 +5,7 @@
   "license": "MIT",
   "exports": {
     "./analysis": "./js/analysis/index.js",
+    "./dynamical-systems": "./js/dynamical-systems/index.js",
     "./linear-algebra": "./js/linear-algebra/index.js",
     "./numerical-analysis": "./js/numerical-analysis/index.js",
     "./special-functions": "./js/special-functions/index.js"

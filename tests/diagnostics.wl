@@ -1,0 +1,13 @@
+Get["wolfram/Diagnostics.wl"];
+assert[x_] := If[!TrueQ[x],Print["Diagnostics check failed ",x];Exit[1]];
+g=LyapunovGrowth[Identity,Function[{x,u},2 u],{0},{3},5,2,3];
+assert[g["direction"] == {1} && g["exponent"] == Log[2]/2];
+assert[LyapunovGrowth[Identity,Function[{x,u},0 u],{0},{1},2] === $Failed];
+s=BifurcationSweep[Times,{1,-1},2,3,6];
+assert[DetectPeriod[s[[1]],3,0]==1 && DetectPeriod[s[[2]],3,0]==2];
+assert[PoincareSection[{{-1,0},{0,1},{1,2},{-1,4}},1,0,0] == {{0,1},{0,3}}];
+r=RecurrenceStats[{{0},{1},{2},{3}},1,2];
+assert[{r["pairs"],r["inner"],r["outer"]} == {6,3,5}];
+assert[r["dimension"]==Log[5/3]/Log[2]];
+assert[RecurrenceStats[{{0},{1}},1,2,1] === $Failed];
+Print["Dynamical systems checks passed"];
