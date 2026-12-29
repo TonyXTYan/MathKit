@@ -15,7 +15,7 @@ things and says nothing about what comes next.
 | Linear algebra | 15 | [`linear-algebra`](../js/linear-algebra/) | `LinearAlgebra` |
 | Algebra and number theory | 08–20 without 15 | empty | `Algebra`, `RingTheory`, `GroupTheory`, `NumberTheory`, `AlgebraicGeometry` |
 | Lie groups and topological groups | 22 | empty | `Geometry`, `Topology` |
-| Analysis: real, complex, harmonic and functional | 26–32, 40–47 | empty | `Analysis`, `MeasureTheory` |
+| Analysis: real, complex, harmonic and functional | 26–32, 40–47 | [`analysis`](../js/analysis/) | `Analysis`, `MeasureTheory` |
 | Special functions | 33 | [`special-functions`](../js/special-functions/) | `Analysis` |
 | Differential equations | 34, 35 | empty | `Analysis` |
 | Dynamical systems | 37, 39 | empty | `Dynamics` |
@@ -31,3 +31,6 @@ things and says nothing about what comes next.
 | --- | --- | --- |
 | [`crossProductMatrix`, `rotationMatrix`](../js/linear-algebra/rotation.js) | Linear algebra | Rigid bodies, angular velocity, changes of frame, computer graphics |
 | [`ellipticK`, `ellipticKFromComplement`, `ellipticE`](../js/special-functions/elliptic.js) | Special functions | Nonlinear pendulum periods, perimeters of ellipses |
+| [`lissajous`, `fourierCoefficients`, `fourierPoint`](../js/analysis/fourier.js) | Harmonic analysis | Frequency ratios, Fourier epicycles, periodic signal reconstruction |
+
+See [two experiments with periodic curves](oscillations.md) for worked examples.
