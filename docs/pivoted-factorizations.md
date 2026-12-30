@@ -1,0 +1,3 @@
+# Bounded pivoted dense factorisations
+
+Depth pass A1 #31/#26/#22. Stable scaled pivoted LU and column-pivoted economy Householder QR, full-column-rank least squares and finite-basis projection, explicit numerical rank ambiguity and residual/backward error. No rank-deficient minimum-norm claim; future integration with existing exact RREF/SVD/LDL drafts. No UI/Pages. Implementation/verification pending.
