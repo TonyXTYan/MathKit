@@ -1,0 +1,21 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","HamiltonianMaps.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=If[s=="-",{},integer/@StringSplit[s,","]];
+rows[s_,n_]:=Partition[ints[s],n];
+(* Only inert decimal strings from the deterministic fixture are parsed. *)
+decimal[s_]:=Module[{a=StringSplit[s,"."],d},If[!StringMatchQ[s,DigitCharacter..~~("."~~DigitCharacter..|"")],Return[$Failed]];
+ If[Length[a]==1,FromDigits[a[[1]]],d=StringLength[a[[2]]];FromDigits[a[[1]]]+FromDigits[a[[2]]]/10^d]];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","hamiltonian-maps.txt"}],"Lines"];
+checks=Table[Module[{a=StringSplit[line,"|"],r,e},Switch[a[[1]],
+ "B",VerificationTest[PlanarPoissonBracket[rows[a[[2]],3],rows[a[[3]],3]],rows[a[[4]],3]],
+ "R",VerificationTest[CanonicalShearOrbit@@ints[a[[2]]],$Failed],
+ "S",r=CanonicalShearOrbit@@ints[a[[2]]];
+ VerificationTest[If[r===$Failed,False,r["rows"]===rows[a[[3]],8]&&If[a[[4]]=="-",r["finiteTimeLogStretch"]===Null,e=decimal[a[[4]]];e=!=$Failed&&Abs[r["finiteTimeLogStretch"]-e]<10^-12]],True],
+ "H",r=HarmonicStepCertificate@@ints[a[[2]]];VerificationTest[If[r===$Failed,False,r["verlet"]===rows[a[[3]],6]&&r["euler"]===rows[a[[4]],6]],True]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],210],VerificationTest[CanonicalShearOrbit[5,0,0,1],$Failed],
+ VerificationTest[CanonicalShearOrbit[1,1,2,8],$Failed],VerificationTest[CanonicalShearOrbit[0,0,0,9],$Failed],
+ VerificationTest[CanonicalShearOrbit[0,0,0,8]["rows"][[-1]],{0,0,1,8,0,1,66,1}],
+ VerificationTest[HarmonicStepCertificate[0,0,5],$Failed],VerificationTest[PlanarPoissonBracket[{{3,2,1}},{}],$Failed],
+ VerificationTest[PlanarPoissonBracket[{{1,1,17}},{}],$Failed],VerificationTest[PlanarPoissonBracket[{{1,0,1},{1,0,-1}},{{0,1,1}}],{}]
+}]];Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
