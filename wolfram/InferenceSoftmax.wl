@@ -2,7 +2,9 @@
 ClearAll[GaussianMeanLikelihood,GaussianMeanFit,PoissonMeanLikelihood,PoissonMeanFit,
  StableSoftmax,SoftmaxCrossEntropy,DenseLayer,LinearSoftmaxBatch,LinearSoftmaxStep,
  isBound,isInteger,isSum,isObs,isGaussian,isPoisson,isVector,isSoft,isParams,isAffine,isBatch];
-isStored[x_]:=Rationalize[N[x],0];
+(* Rationalize[x,0] only agrees to the input precision; recover the
+   binary64 representation itself for cancellation-sensitive reductions. *)
+isStored[x_]:=SetPrecision[N[x,MachinePrecision],Infinity];
 isBound[x_,lo_,hi_]:=NumberQ[x]&&TrueQ[Im[x]==0]&&TrueQ[isStored[lo]<=isStored[x]<=isStored[hi]];
 isInteger[x_,lo_,hi_]:=IntegerQ[x]&&lo<=x<=hi;
 (* Exact rational arithmetic on stored machine inputs before rounding outputs. *)

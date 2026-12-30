@@ -63,6 +63,13 @@ If[r===$Failed||hr===$Failed,errors++,AppendTo[actual,r["meanLoss"]];compare[act
  compare[(StableSoftmax[DenseLayer[ww,bb,#]["activation"]]["prediction"])&/@held[[All,2]],vals[hpred]]];
 If[GaussianMeanLikelihood[{},0,1]=!=$Failed||PoissonMeanFit[{-1}]=!=$Failed||
  LinearSoftmaxStep[{{0},{0}},{0,0},{{1}},{0},1]=!=$Failed,errors++];
+(* Exact binary64 reconstruction, including machine 1/3 rather than exact 1/3. *)
+If[isStored[1./3]=!=6004799503160661/18014398509481984||
+ isStored[1/3]=!=6004799503160661/18014398509481984||
+ isStored[0]=!=0||isStored[-4096]=!=-4096||
+ isStored[1+2.^-27]=!=134217729/134217728||isStored[1-2.^-27]=!=134217727/134217728,
+ errors++];
+If[isStored[1+2.^-27] isStored[1-2.^-27]-1=!=-2^-54,errors++];
 (* Strict relative checks, no broad absolute tolerance that could hide these regressions. *)
 strict[a_,b_]:=If[!TrueQ[isStored[a]!=0&&Abs[isStored[a]/isStored[b]-1]<3 10^-14],errors++];
 Do[r=GaussianMeanLikelihood[x,0,10^-6];strict[r["estimate"],N[10^-12/3]];strict[r["score"],1],
