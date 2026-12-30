@@ -1,0 +1,24 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","SimplicialHomology.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=integer/@StringSplit[s,","];
+csv[v_]:=StringRiffle[ToString[#,InputForm]&/@v,","];
+group[v_]:=If[v==={},"-",StringRiffle[csv/@v,";"]];
+groups[v_]:=StringRiffle[group/@v,"/"];
+matrix[v_]:=If[v==={},"-",StringRiffle[group/@v,"~"]];
+rows[r_Association]:={groups[r["simplices"]],StringRiffle[matrix/@r["boundaryMatrices"],"/"],csv[r["ranks"]],csv[r["betti"]],ToString[r["euler"]],groups[r["cycleBasis"]],groups[r["boundaryBasis"]],groups[r["homologyRepresentatives"]]};
+drows[r_Association]:={csv[r["steps"]],csv[r["edgeCoefficients"]],ToString[r["degree"]],ToString[r["collapsedEdges"]],ToString[r["netSteps"]]};
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","simplicial-homology.txt"}],"Lines"];
+checks=Table[Module[{f=StringSplit[line,"|"],r,n},If[f[[1]]=="H",
+ r=SimplicialHomology[If[f[[2]]=="-",{},ints/@StringSplit[f[[2]],";"]]];
+ VerificationTest[If[r===$Failed,$Failed,rows[r]],Drop[f,2]],
+ r=SimplicialCircleDegree[integer[f[[2]]],ints[f[[3]]]];
+ VerificationTest[If[r===$Failed,$Failed,drows[r]],Drop[f,3]]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],120],
+ VerificationTest[SimplicialHomology[{{1,1}}],$Failed],
+ VerificationTest[SimplicialHomology[{{True}}],$Failed],
+ VerificationTest[SimplicialHomology[{{32}}],$Failed],
+ VerificationTest[SimplicialCircleDegree[4,{0,2,0}],$Failed],
+ VerificationTest[SimplicialCircleDegree[3,{0,1}],$Failed]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
