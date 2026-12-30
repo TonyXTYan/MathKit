@@ -15,4 +15,4 @@ report=TestReport[Join[tests,{
  VerificationTest[ExactMap2[{{0,-2},{1,0}},{2,3}],<|"image"->{"-6","2"},"determinant"->"2"|>],
  VerificationTest[ExactLinearSystem[{{1001}},{1}],$Failed],
  VerificationTest[ExactLinearSystem[{{1}},{}],$Failed]}]];
-Print[report];If[report["TestsFailedCount"]>0,Exit[1],Exit[0]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
