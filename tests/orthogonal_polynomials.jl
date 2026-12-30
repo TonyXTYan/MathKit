@@ -24,3 +24,19 @@ using .OrthogonalPolynomials
     @test_throws ArgumentError orthogonal_jet("laguerre",2,-nextfloat(0.0))
     @test_throws ArgumentError orthogonal_coefficients("unknown",2)
 end
+
+@testset "Validated integer order representations" begin
+    for f in ("hermite","laguerre"), k in (0,1,2,12), T in (UInt,UInt8,Int8,Int16,BigInt)
+        n=T(k)
+        @test orthogonal_coefficients(f,n)==orthogonal_coefficients(f,k)
+        @test orthogonal_jet(f,n,0.75)==orthogonal_jet(f,k,0.75)
+        @test orthogonal_norm_squared(f,n)==orthogonal_norm_squared(f,k)
+        @test orthogonal_mode(f,n,0.75)==orthogonal_mode(f,k,0.75)
+    end
+    for f in ("hermite","laguerre"), n in (UInt(13),typemax(UInt),Int8(-1),big(2)^128,-big(2)^128)
+        @test_throws ArgumentError orthogonal_coefficients(f,n)
+        @test_throws ArgumentError orthogonal_jet(f,n,0.75)
+        @test_throws ArgumentError orthogonal_norm_squared(f,n)
+        @test_throws ArgumentError orthogonal_mode(f,n,0.75)
+    end
+end
