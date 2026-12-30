@@ -1,0 +1,24 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","GrassmannKoszul.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=integer/@StringSplit[s,","];
+pairs[s_]:=ints/@StringSplit[s,";"];
+csv[a_]:=StringRiffle[ToString[#,InputForm]&/@a,","];
+mat[a_]:=If[a==={},"-",StringRiffle[csv/@a,";"]];
+grades[a_]:=StringRiffle[csv/@a,"/"];
+cols[a_]:=StringRiffle[(StringRiffle[mat/@#,"~"]&/@a),"/"];
+opt[a_]:=If[a===Null,"null",ToString[a,InputForm]];
+rg[r_Association]:=csv/@(r/@{"product","gradedSwapped","gradedCommutator","dLeft","dRight","dProduct","leibnizRhs","dSquaredLeft","dSquaredRight","berezin"});
+rk[r_Association]:={grades[r["grades"]],csv[r["dimensions"]],cols[r["differential"]],csv[r["ranks"]],csv[r["betti"]],ToString[Boole[r["exact"]]],ToString[r["euler"]],opt[r["pivot"]],opt[r["homotopyScale"]],If[r["homotopyNumerators"]===Null,"null",cols[r["homotopyNumerators"]]]};
+rm[r_Association]:=Join[mat/@(r/@{"firstBladeMap","secondBladeMap","compositeGenerators","compositeBladeMap","sequentialBladeMap"}),{ToString[Boole[r["commuting"]]]}];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","grassmann-koszul.txt"}],"Lines"];
+checks=Table[Module[{f=StringSplit[line,"|"],r},Switch[f[[1]],
+ "G",r=GrassmannAlgebra[ints[f[[2]]],ints[f[[3]]],ints[f[[4]]]];VerificationTest[If[r===$Failed,$Failed,rg[r]],Drop[f,4]],
+ "K",r=KoszulComplex[ints[f[[2]]]];VerificationTest[If[r===$Failed,$Failed,rk[r]],Drop[f,2]],
+ "M",r=KoszulChainComposition[ints[f[[2]]],ints[f[[3]]],ints[f[[4]]],pairs[f[[5]]],pairs[f[[6]]]];VerificationTest[If[r===$Failed,$Failed,rm[r]],Drop[f,6]]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],120],VerificationTest[KoszulComplex[{}],$Failed],
+ VerificationTest[KoszulComplex[{True}],$Failed],VerificationTest[GrassmannAlgebra[{1},{0,17},{0,0}],$Failed],
+ VerificationTest[KoszulChainComposition[{1},{0},{0},{{0,1}},{{0,1}}],$Failed],
+ VerificationTest[KoszulComplex[{0,-2}]["homotopyScale"],-2]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
