@@ -21,7 +21,7 @@ function periodic_diffusion(shape, spacing, diffusivity)
     all(n -> index(n) && 2 <= n < 2^53, shape) || throw(ArgumentError("Invalid cell count"))
     sizes = Int64[n for n in shape]
     widths = [scale(h; positive=true) for h in spacing]
-    weights = [scale(d/h/h*4; positive=true) for h in widths]
+    weights = [scale(d/h/h; positive=true) for h in widths]
 
     function rate(mode)
         vector(mode) && length(mode) == length(sizes) || throw(ArgumentError("Wrong mode dimension"))
@@ -30,7 +30,7 @@ function periodic_diffusion(shape, spacing, diffusivity)
             index(k) && 0 <= k < n || throw(ArgumentError("Mode outside the grid"))
             if k > 0
                 folded = min(Int64(k), n-Int64(k))
-                total += scale(w * sinpi(folded/n)^2; positive=true)
+                total += scale(w * (4 * sinpi(folded/n)^2); positive=true)
             end
         end
         scale(total)

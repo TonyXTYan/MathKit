@@ -15,6 +15,14 @@ using .Diffusion
     @test e.max_step == 0.25
     @test diffusion_gain(e.rate([0, 0]), e.max_step) == 1
     @test diffusion_gain(e.max_rate, e.max_step) == -1
+    odd = periodic_diffusion([3], [1], 5e307)
+    @test odd.max_rate ≈ 1.5e308 rtol=2e-15
+    @test odd.rate([1]) == odd.rate([2])
+    @test diffusion_gain(odd.max_rate, odd.max_step) ≈ -1 atol=2e-15
+    for scale in (1e-200, 1e200)
+        even = periodic_diffusion([2], [scale], scale)
+        @test even.max_step ≈ scale/2 rtol=2e-15
+    end
     @test_throws ArgumentError g.rate([0, 4])
     @test_throws ArgumentError g.rate([0])
     @test_throws ArgumentError periodic_diffusion([1], [1], 1)

@@ -107,3 +107,28 @@ test('bad values, steps, counts, sizes and overflow fail, and a step may write i
   assert.equal(eulerDiffusion(sheet, [4], [1], 1, 0.25, 2, sheet), sheet);
   assert.deepEqual([...sheet], [0.375, 0.25, 0.125, 0.25]);
 });
+
+test('extreme units preserve the spectrum and the two-cell exchange at the limit', () => {
+  // For N=3 the maximum is 3D/h², even if 4D/h² would overflow.
+  const odd = periodicDiffusion([3], [1], 5e307);
+  assert.ok(Math.abs(odd.maxRate / 1.5e308 - 1) < 2e-15);
+  assert.equal(odd.rate([1]), odd.rate([2]));
+  assert.ok(Math.abs(diffusionGain(odd.maxRate, odd.maxStep) + 1) < 2e-15);
+  for (const scale of [1e-200, 1e200]) {
+    const grid = periodicDiffusion([2], [scale], scale);
+    assert.ok(Math.abs(grid.maxStep / (scale / 2) - 1) < 2e-15);
+    const swapped = eulerDiffusion([1, 0], [2], [scale], scale, grid.maxStep);
+    assert.ok(apart(swapped, [0, 1]) < 2e-15);
+  }
+});
+
+test('a finite Euler update can survive an unrepresentable intermediate', () => {
+  for (const a of [-1e308, 1e308]) {
+    assert.deepEqual([...eulerDiffusion([1e308, a], [2], [1], 1, 0.5)], [a, 1e308]);
+  }
+  // The two neighbours coincide. The initially empty cell receives 2 dt D u / h².
+  const tiny = eulerDiffusion([1e300, 0], [2], [1], 1e-200, 1e-200);
+  assert.ok(Math.abs(tiny[1] / 2e-100 - 1) < 2e-15);
+  const large = eulerDiffusion([1e-300, 0], [2], [1], 1e200, 1e200);
+  assert.ok(Math.abs(large[1] / 2e100 - 1) < 2e-15);
+});

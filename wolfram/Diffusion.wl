@@ -9,7 +9,7 @@ positiveQ[x_] := realQ[x] && TrueQ[x > 0];
 decay[sizes_,weights_,mode_] := Module[{r},
   If[!ListQ[mode] || Length[mode] != Length[sizes] ||
      !And @@ MapThread[(IntegerQ[#1] && 0 <= #1 < #2)&, {mode,sizes}], Return[$Failed]];
-  r = Total[MapThread[#3 Sin[Pi Min[#1,#2-#1]/#2]^2 &, {mode,sizes,weights}]];
+  r = Total[MapThread[With[{factor = 4 Sin[Pi Min[#1,#2-#1]/#2]^2}, #3 factor] &, {mode,sizes,weights}]];
   If[realQ[r], r, $Failed]
 ];
 
@@ -17,7 +17,7 @@ PeriodicDiffusion[shape_,spacing_,d_] := Module[{weights,fastest,r},
   If[!ListQ[shape] || Length[shape] == 0 || !ListQ[spacing] || Length[shape] != Length[spacing] ||
      !AllTrue[shape,(IntegerQ[#] && 2 <= # < 2^53)&] || !AllTrue[spacing,positiveQ] || !positiveQ[d],
      Return[$Failed]];
-  weights = (4 (d/#/#)&) /@ spacing;
+  weights = (With[{first = d/#}, first/#]&) /@ spacing;
   If[!AllTrue[weights,positiveQ], Return[$Failed]];
   fastest = Floor[shape/2];
   r = decay[shape,weights,fastest];

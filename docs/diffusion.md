@@ -144,4 +144,22 @@ lean lean/Diffusion.lean
 
 [Lean checks in this kit](../lean/Diffusion.lean) cover folding frequency
 indices into the half-grid and rewriting an Euler update as multiplication
-by the gain.
+by the gain. The theorem `two_cell_exchange` checks the two-cell step at
+the limit. The theorem `scaled_stencil` checks the algebra of evaluating
+the update at a quarter of its size and restoring the scale.
+
+### Numerical range
+
+The factor 4 belongs with the sine squared when computing a rate. For
+three cells it gives 3 at either non-zero mode. With D = 5 × 10³⁰⁷ and
+h = 1, the rate 1.5 × 10³⁰⁸ fits in binary64 even though 4D overflows.
+For two cells both neighbours are the other cell. At the stability limit
+the cells exchange values, since Δt D/h² = 1/2. Tests use D = h = 10⁻²⁰⁰
+and D = h = 10²⁰⁰ in consistent units. Forming Δt D first would lose
+the exchange in both cases. The rate, limiting step and gain checks
+allow 2 × 10⁻¹⁵ relative error for these cases.
+
+The floating-point implementations require each axis coefficient D/h²
+and the limiting step to be positive and finite. A non-zero mode with
+an unresolved rate contribution can be rejected. The exact identities
+give no bound on round-off in nearly cancelling temperature changes.

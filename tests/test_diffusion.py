@@ -29,6 +29,16 @@ class DiffusionTests(unittest.TestCase):
         huge = periodic_diffusion([n], [1], 1)
         self.assertEqual(huge.rate([n-1]), huge.rate([1]))
 
+    def test_extreme_scales(self):
+        # For three cells the largest sine squared is 3/4, even when 4D overflows.
+        odd = periodic_diffusion([3], [1], 5e307)
+        self.assertAlmostEqual(odd.max_rate / 1.5e308, 1, delta=2e-15)
+        self.assertEqual(odd.rate([1]), odd.rate([2]))
+        self.assertAlmostEqual(diffusion_gain(odd.max_rate, odd.max_step), -1, delta=2e-15)
+        for scale in (1e-200, 1e200):
+            even = periodic_diffusion([2], [scale], scale)
+            self.assertAlmostEqual(even.max_step / (scale / 2), 1, delta=2e-15)
+
     def test_invalid(self):
         for args in [([], [], 1), ([2], [1], 0), ([3], [], 1), ([2**53], [1], 1),
                      ([1], [1], 1), ([3], [0], 1), ([3], [1e-300], 1), ([3], [1], True)]:

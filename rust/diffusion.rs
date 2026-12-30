@@ -25,7 +25,7 @@ fn rate(sizes: &[usize], weights: &[f64], mode: &[usize]) -> Result<f64, &'stati
         }
         if k > 0 {
             let angle = std::f64::consts::PI * (k.min(n - k) as f64 / n as f64);
-            sum += positive(w * angle.sin().powi(2))?;
+            sum += positive(w * (4.0 * angle.sin().powi(2)))?;
         }
     }
     sum.is_finite().then_some(sum).ok_or("Decay rate overflows")
@@ -55,7 +55,7 @@ pub fn periodic_diffusion(
         .iter()
         .map(|&h| {
             positive(h)?;
-            positive(diffusivity / h / h * 4.0)
+            positive(diffusivity / h / h)
         })
         .collect::<Result<_, _>>()?;
     let fastest: Vec<usize> = shape.iter().map(|n| n / 2).collect();
@@ -97,6 +97,19 @@ mod tests {
         }
         assert!((maximum - g.max_rate).abs() < 3e-14);
         assert!(diffusion_gain(maximum, g.max_step * 1.00001).unwrap() < -1.0);
+    }
+
+    #[test]
+    fn extreme_scales() {
+        let odd = periodic_diffusion(&[3], &[1.0], 5e307).unwrap();
+        assert!((odd.max_rate / 1.5e308 - 1.0).abs() < 2e-15);
+        assert_eq!(odd.rate(&[1]), odd.rate(&[2]));
+        let gain = diffusion_gain(odd.max_rate, odd.max_step).unwrap();
+        assert!((gain + 1.0).abs() < 2e-15);
+        for scale in [1e-200, 1e200] {
+            let even = periodic_diffusion(&[2], &[scale], scale).unwrap();
+            assert!((even.max_step / (scale / 2.0) - 1.0).abs() < 2e-15);
+        }
     }
 
     #[test]

@@ -32,7 +32,7 @@ def periodic_diffusion(shape, spacing, diffusivity):
     if any(type(n) is not int or not 2 <= n < 2**53 for n in sizes):
         raise ValueError("Expected an integer cell count from 2 to 2**53 - 1")
     widths = [_number(h, positive=True) for h in spacing]
-    weights = [_number(d / h / h * 4, positive=True) for h in widths]
+    weights = [_number(d / h / h, positive=True) for h in widths]
 
     def rate(mode):
         if not isinstance(mode, (tuple, list)) or len(mode) != len(sizes):
@@ -42,7 +42,7 @@ def periodic_diffusion(shape, spacing, diffusivity):
             if type(k) is not int or not 0 <= k < n:
                 raise ValueError("Mode outside the grid")
             if k:
-                total += _number(w * sin(pi * (min(k, n-k) / n))**2, positive=True)
+                total += _number(w * (4 * sin(pi * (min(k, n-k) / n))**2), positive=True)
         return _number(total)
 
     fastest = tuple(n // 2 for n in sizes)
