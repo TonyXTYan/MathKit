@@ -22,7 +22,7 @@ const FILM = {
 
 /** Without `films` it needs no network, for the tests. */
 export function write(out, { films = true } = {}) {
-  const names = build({ kit: KIT, root, out, film: FILM, code: CODE, links: [[`${CODE}docs/subjects.md`, 'Subjects'], [REPO, 'Code']] });
+  const names = build({ kit: KIT, root, out, film: FILM, code: CODE, links: [[`${REPO}/tree/main/docs`, 'Documentation'], [`${CODE}docs/subjects.md`, 'Subjects'], [REPO, 'Code']] });
   if (films) take({ root, out, files: [[FILM.film], [FILM.still]] });
   return names;
 }
