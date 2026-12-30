@@ -1,0 +1,3 @@
+# Symmetric spectral depth (A2)
+
+Staged backend only for #16, #43, #73. Explicit stacked dependency #137 at 54a87a35149dcf000846ef476cc0841a1051acc9; refactor the existing cyclic Jacobi kernel, not duplicate it. Merge order #137 then this draft after retarget and fresh integration review. Plan: bounded scaled 2×2 real eigenclassification, symmetric eigenpairs with diagnostics, selected finite projector/resolvent references, cross-language fixtures independent of implementation, exact Lean certifier and characteristic evidence. No production UI or Pages; all proof/performance limits explicit. Draft only until owner approves.
