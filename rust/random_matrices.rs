@@ -17,19 +17,21 @@ pub fn ensemble_matrix(kind:Ensemble,n:usize,m:usize,z:&[f64])->Result<(Matrix,M
     Ok((re,im))
 }
 fn maxabs(a:&Matrix)->f64{a.iter().flatten().map(|x|x.abs()).fold(0.,f64::max)}
-fn jacobi(mut a:Matrix)->Result<Vec<f64>,&'static str>{
-    let n=a.len();let scale=maxabs(&a);if scale==0.{return Ok(vec![0.;n])}
+fn jacobi_core(mut a:Matrix,vectors:bool)->Result<(Vec<f64>,Matrix,usize),&'static str>{
+    let n=a.len();let scale=maxabs(&a);let mut q=(0..n).map(|i|(0..n).map(|j|if i==j{1.}else{0.}).collect::<Vec<f64>>()).collect::<Matrix>();if scale==0.{return Ok((vec![0.;n],q,0))}
     for row in &mut a{for x in row{*x/=scale}}
     for sweep in 0..=80{
         let mut off: f64=0.;for i in 0..n{for j in i+1..n{off=off.max(a[i][j].abs())}}
-        if off<=2e-15{let mut v=(0..n).map(|i|a[i][i]*scale).collect::<Vec<_>>();v.sort_by(|x,y|x.partial_cmp(y).unwrap());return Ok(v)}
+        if off<=2e-15{let mut ids=(0..n).collect::<Vec<_>>();ids.sort_by(|&i,&j|a[i][i].partial_cmp(&a[j][j]).unwrap());let v=ids.iter().map(|&i|a[i][i]*scale).collect();let q=q.iter().map(|r|ids.iter().map(|&i|r[i]).collect()).collect();return Ok((v,q,sweep))}
         if sweep==80{break}
         for i in 0..n{for j in i+1..n{let b=a[i][j];if b.abs()<=2e-15{continue}let d=a[j][j]-a[i][i];let t=2.*b/(d+if d<0.{-d.hypot(2.*b)}else{d.hypot(2.*b)});let c=1./(1.+t*t).sqrt();let s=t*c;
+            if vectors{for row in &mut q{let (u,v)=(row[i],row[j]);row[i]=c*u-s*v;row[j]=s*u+c*v;}}
             a[i][i]-=t*b;a[j][j]+=t*b;a[i][j]=0.;a[j][i]=0.;
             for k in 0..n{if k!=i&&k!=j{let(u,v)=(a[k][i],a[k][j]);let x=c*u-s*v;let y=s*u+c*v;a[k][i]=x;a[i][k]=x;a[k][j]=y;a[j][k]=y;}}
         }}
     }Err("Jacobi failed to converge")
 }
+fn jacobi(a:Matrix)->Result<Vec<f64>,&'static str>{Ok(jacobi_core(a,false)?.0)}
 #[derive(Debug,PartialEq)]pub struct Histogram{pub counts:Vec<usize>,pub below:usize,pub above:usize}
 pub fn spectral_histogram(values:&[f64],edges:&[f64])->Result<Histogram,&'static str>{
     if values.len()>16||values.iter().any(|x|!x.is_finite())||edges.len()<2||edges.len()>129||edges.iter().any(|x|!x.is_finite())||edges.windows(2).any(|w|w[0]>=w[1]){return Err("bad histogram")}
@@ -73,4 +75,59 @@ pub fn ensemble_spectrum(kind:Ensemble,n:usize,m:usize,z:&[f64],edges:&[f64])->R
         assert!(spectral_histogram(&[],&[0.,0.]).is_err());
         assert!(ensemble_spectrum(Ensemble::Wishart,1,1,&[1e-70],&[-1.,1.]).unwrap().moment2>0.);
     }
+}
+
+const EPS:f64=f64::EPSILON;
+fn spectral_scale(a:&Matrix,limit:usize)->Result<f64,&'static str>{
+    let n=a.len();if n==0||n>limit||a.iter().any(|r|r.len()!=n||r.iter().any(|v|!v.is_finite()||v.abs()>1e100||(*v!=0.&&v.abs()<1e-200))){return Err("bad spectral matrix")}
+    let sc=maxabs(a);let scale=if sc==0.{1.}else{sc};
+    if a.iter().flatten().any(|v|*v!=0.&&(v/scale).abs()<1e-100){return Err("unresolved scale")}Ok(scale)
+}
+#[derive(Debug)]pub struct Eigen2{pub kind:&'static str,pub values:Option<[[f64;2];2]>,pub discriminant_scaled:f64}
+pub fn real_eigen2(a:&Matrix)->Result<Eigen2,&'static str>{
+    let scale=spectral_scale(a,2)?;if a.len()!=2{return Err("expected 2x2")}
+    let (a,b,c,d)=(a[0][0],a[0][1],a[1][0],a[1][1]);let (x,y,z,w)=(a/scale,b/scale,c/scale,d/scale);
+    let h=(x-w)/2.;let m=(x+w)/2.;let exact=[a,b,c,d].iter().all(|v|v.fract()==0.&&v.abs()<=16777216.);
+    let delta=if exact{((a-d)*(a-d)+4.*b*c)/4./scale/scale}else{h*h+y*z};
+    let unresolved=||Eigen2{kind:"unresolved",values:None,discriminant_scaled:delta};
+    let (roots,kind)=if b==0.||c==0.{([[a.min(d),0.],[a.max(d),0.]],if a!=d{"real"}else if b==0.&&c==0.{"scalar"}else{"defective"})}
+    else if !exact&&delta.abs()<=64.*EPS*(h*h+(y*z).abs()){return Ok(unresolved())}
+    else if delta==0.{([[m*scale,0.];2],"defective")}
+    else if delta<0.{([[m*scale,-(-delta).sqrt()*scale],[m*scale,(-delta).sqrt()*scale]],"complex")}
+    else{let r=delta.sqrt();let large=m+if m<0.{-r}else{r};let det=if exact{(a*d-b*c)/scale/scale}else{x*w-y*z};
+        if !exact&&det.abs()<=64.*EPS*((x*w).abs()+(y*z).abs()){return Ok(unresolved())}
+        let u=large*scale;let v=det/large*scale;if u==v{return Ok(unresolved())}([[u.min(v),0.],[u.max(v),0.]],"real")};
+    if roots.iter().flatten().any(|v|!v.is_finite()){return Ok(unresolved())}Ok(Eigen2{kind,values:Some(roots),discriminant_scaled:delta})
+}
+fn sp_dot(a:&[f64],b:&[f64])->f64{let(mut s,mut c)=(0f64,0f64);for (&u,&v) in a.iter().zip(b){let p=u*v;let t=s+p;c+=if s.abs()>=p.abs(){(s-t)+p}else{(p-t)+s};s=t;}s+c}
+fn sp_norm(a:impl Iterator<Item=f64>)->f64{a.fold(0f64,|s,v|s.hypot(v))}
+fn sp_columns(q:&Matrix)->Matrix{(0..q.len()).map(|j|q.iter().map(|r|r[j]).collect()).collect()}
+#[derive(Debug)]pub struct EigenPairs{pub values:Vec<f64>,pub vectors:Matrix,pub scale:f64,pub sweeps:usize,pub residuals_scaled:Vec<f64>,pub orthogonality_residual:f64}
+pub fn symmetric_eigen(a:&Matrix)->Result<EigenPairs,&'static str>{
+    let scale=spectral_scale(a,32)?;let n=a.len();if (0..n).any(|i|(0..n).any(|j|a[i][j]!=a[j][i])){return Err("expected exact stored symmetry")}
+    let s:Matrix=a.iter().map(|r|r.iter().map(|v|v/scale).collect()).collect();let(ls,q,sweeps)=jacobi_core(s.clone(),true)?;let cols=sp_columns(&q);
+    let residuals:Vec<_>=cols.iter().enumerate().map(|(j,v)|sp_norm(s.iter().enumerate().map(|(i,r)|sp_dot(r,v)-ls[j]*v[i]))).collect();
+    let orth=sp_norm(cols.iter().enumerate().flat_map(|(i,u)|cols.iter().enumerate().map(move |(j,v)|sp_dot(u,v)-if i==j{1.}else{0.})));
+    if sp_norm(residuals.iter().copied())>64.*n as f64*EPS||orth>64.*n as f64*EPS{return Err("unresolved eigenpairs")}
+    Ok(EigenPairs{values:ls.iter().map(|v|v*scale).collect(),vectors:q,scale,sweeps,residuals_scaled:residuals,orthogonality_residual:orth})
+}
+fn boundary(v:f64,scale:f64)->Result<f64,&'static str>{let z=v/scale;if !v.is_finite()||v.abs()>1e100||(v!=0.&&v.abs()<1e-200)||!z.is_finite()||(v!=0.&&z.abs()<1e-100){return Err("bad spectral boundary")}Ok(z)}
+#[derive(Debug)]pub struct SpectralProjector{pub projector:Matrix,pub rank:usize,pub indices:Vec<usize>,pub margin_scaled:f64}
+pub fn spectral_projector(a:&Matrix,lo:f64,hi:f64)->Result<SpectralProjector,&'static str>{
+    let e=symmetric_eigen(a)?;let n=a.len();let l=boundary(lo,e.scale)?;let h=boundary(hi,e.scale)?;let ls:Vec<_>=e.values.iter().map(|v|v/e.scale).collect();let margin=64.*n as f64*EPS;
+    if l>=h||ls.iter().any(|v|(v-l).abs().min((v-h).abs())<=margin){return Err("unresolved spectral interval")}
+    let ids:Vec<_>=(0..n).filter(|&i|l<ls[i]&&ls[i]<h).collect();let q=e.vectors;let p=q.iter().map(|r|q.iter().map(|s|sp_dot(&ids.iter().map(|&k|r[k]).collect::<Vec<_>>(),&ids.iter().map(|&k|s[k]).collect::<Vec<_>>())).collect()).collect();
+    Ok(SpectralProjector{projector:p,rank:ids.len(),indices:ids,margin_scaled:margin})
+}
+#[derive(Debug)]pub struct SymmetricResolvent{pub matrix:Matrix,pub distance_scaled:f64,pub residual:f64}
+pub fn symmetric_resolvent(a:&Matrix,shift:f64)->Result<SymmetricResolvent,&'static str>{
+    let e=symmetric_eigen(a)?;let n=a.len();let z=boundary(shift,e.scale)?;let d:Vec<_>=e.values.iter().map(|v|v/e.scale-z).collect();let distance=d.iter().map(|v|v.abs()).fold(f64::INFINITY,f64::min);
+    if distance<=64.*n as f64*EPS{return Err("unresolved spectral shift")}
+    let q=&e.vectors;let r:Matrix=q.iter().map(|row|q.iter().map(|s|sp_dot(&row.iter().zip(&d).map(|(v,t)|v/t).collect::<Vec<_>>(),s)/e.scale).collect()).collect();
+    if r.iter().flatten().any(|v|!v.is_finite()){return Err("unresolved resolvent")}
+    let b:Matrix=a.iter().enumerate().map(|(i,row)|row.iter().enumerate().map(|(j,v)|v/e.scale-if i==j{z}else{0.}).collect()).collect();
+    let c=sp_columns(&r.iter().map(|row|row.iter().map(|v|v*e.scale).collect()).collect());
+    let residual=sp_norm(b.iter().enumerate().flat_map(|(i,row)|c.iter().enumerate().map(move |(j,col)|sp_dot(row,col)-if i==j{1.}else{0.})));
+    if !residual.is_finite()||residual>1e-8{return Err("unresolved resolvent residual")}
+    Ok(SymmetricResolvent{matrix:r,distance_scaled:distance,residual})
 }
