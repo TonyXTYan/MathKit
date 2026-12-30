@@ -29,6 +29,21 @@ report=TestReport[Join[tests,{
  VerificationTest[ComplexBranch[{0,0}],"zero"],
  VerificationTest[WindingNumber[{{-2,-2},{2,-2},{2,2},{-2,2}},{2,0}],$Failed],
  VerificationTest[ComplexExp[{701,0}],$Failed],
+ (* Adjacent stored binary64 bounds and exact input that would round onto a bound. *)
+ VerificationTest[Module[{hi=N[10^100],above,below,rx=700.,iy=1000000.},
+   above=hi+2.^280;below=hi-2.^280;
+   SetPrecision[above,Infinity]-SetPrecision[hi,Infinity]===2^280&&
+   SetPrecision[hi,Infinity]-SetPrecision[below,Infinity]===2^280&&
+   SetPrecision[rx+2.^-43,Infinity]-SetPrecision[rx,Infinity]===2^-43&&
+   SetPrecision[iy+2.^-33,Infinity]-SetPrecision[iy,Infinity]===2^-33&&
+   And@@Table[ComplexAdd[{v,0.},{0.,0.}]=!=$Failed,{v,{-hi,-below,below,hi}}]&&
+   And@@Table[ComplexAdd[{v,0.},{0.,0.}]===$Failed,{v,{-above,above}}]&&
+   ComplexAdd[{SetPrecision[hi,Infinity]+1,0},{0,0}]===$Failed&&
+   And@@Table[ComplexExp[{v,0.}]=!=$Failed,{v,{-rx,-rx+2.^-43,rx-2.^-43,rx}}]&&
+   And@@Table[ComplexExp[{v,0.}]===$Failed,{v,{-rx-2.^-43,rx+2.^-43}}]&&
+   And@@Table[ComplexExp[{0.,v}]=!=$Failed,{v,{-iy,-iy+2.^-33,iy-2.^-33,iy}}]&&
+   And@@Table[ComplexExp[{0.,v}]===$Failed,{v,{-iy-2.^-33,iy+2.^-33}}]&&
+   ComplexExp[{700+2^-100,0}]===$Failed&&ComplexExp[{0,10^6+2^-100}]===$Failed],True],
  VerificationTest[ComplexDivide[{1.,1.}*2.^-1022/2,{1.,1.}],$Failed],
  VerificationTest[ComplexDivide[{10.^100,0.},{10.,$MinMachineNumber/2}],$Failed],
  VerificationTest[near[ComplexDivide[{$MinMachineNumber,$MinMachineNumber},{$MinMachineNumber,$MinMachineNumber}],{1.,0.}],True],

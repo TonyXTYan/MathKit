@@ -8,7 +8,7 @@ calculations for future visualisation, not the complete labs.
 
 A point is z=x+iy, using the same `{x,y}` convention as the JS Fourier
 backend; Python, Rust and Julia use pairs, Wolfram Language lists.
-Public point inputs are finite real components of magnitude ≤10¹⁰⁰.
+Public point inputs are finite real components of magnitude ≤10¹⁰⁰. Wolfram checks explicit magnitude bounds against exact stored values before and after machine conversion, preserving exact input comparisons rather than admitting adjacent out-of-range machine values through approximate inequalities.
 Exact integer geometry has a separate, tighter domain below. Non-finite
 arithmetic, zero divisors and invalid domains throw/return errors. Computed
 results may exceed the public input bound; a later public call can reject
@@ -36,7 +36,7 @@ not a correctly-rounded arbitrary-scale complex library.
   axis, and zero at zero. A scaled modulus avoids loss from forming x²+y²
   for small inputs. These values on the cut are not an analytic extension
   through it; a path crossing it must be marked invalid for that branch.
-  `complexExp` computes eˣ(cos y+i sin y), restricting |x|≤700 and |y|≤10⁶.
+  `complexExp` computes eˣ(cos y+i sin y), restricting |x|≤700 and |y|≤10⁶. Wolfram checks these bounds before and after conversion too; adjacent machine values on either side and exact values just outside are included in its source fixtures.
   No analytic continuation, arbitrary powers or Riemann sheets are implied.
 - `complexPolynomial(coefficients,z)`: 1–33 complex coefficients in ascending
   powers, simultaneous Horner value and formal derivative. `complexRational`

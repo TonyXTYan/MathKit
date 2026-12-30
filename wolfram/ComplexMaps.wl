@@ -16,7 +16,12 @@ LaurentContourIntegral::usage="LaurentContourIntegral[vertices,terms,n] integrat
 Begin["`Private`"];
 require[q_] := If[!TrueQ[q],Throw[$Failed,invalid]];
 finiteQ[x_] := NumberQ[x]&&TrueQ[Im[x]==0];
-point[z_] := Module[{p},require[ListQ[z]&&Length[z]==2&&AllTrue[z,finiteQ[N[#]]&&TrueQ[Abs[#]<=10.^100]&]];p=N[z,MachinePrecision];require[AllTrue[p,MachineNumberQ]];p];
+(* Explicit range gates compare stored values, before and after conversion,
+   not the approximate tolerance of LessEqual at adjacent machine numbers. *)
+rangeBoundQ[x_,limit_] := TrueQ[Abs[If[InexactNumberQ[x],SetPrecision[x,Infinity],x]]<=limit];
+point[z_] := Module[{p,limit=SetPrecision[1.*^100,Infinity]},
+ require[ListQ[z]&&Length[z]==2&&AllTrue[z,finiteQ[N[#]]&&rangeBoundQ[#,limit]&]];
+ p=N[z,MachinePrecision];require[AllTrue[p,MachineNumberQ[#]&&rangeBoundQ[#,limit]&]];p];
 checked[z_] := (require[AllTrue[z,finiteQ]];z);
 add[a_,b_] := checked[a+b];
 sub[a_,b_] := checked[a-b];
@@ -45,7 +50,9 @@ ComplexLog[z_] := Catch[Module[{x,y,m},{x,y}=point[z];m=Max[Abs[x],Abs[y]];requi
 ComplexSqrt[z_] := Catch[Module[{x,y,m,r,t},{x,y}=point[z];m=Max[Abs[x],Abs[y]];If[m==0,Return[{0.,0.}]];
  r=Sqrt[(x/m)^2+(y/m)^2];If[x>=0,t=Sqrt[m] Sqrt[(r+x/m)/2];checked[{t,y/(2 t)}],
  t=Sqrt[m] Sqrt[(r-x/m)/2];checked[{Abs[y]/(2 t),If[y<0,-t,t]}]]],invalid];
-ComplexExp[z_] := Catch[Module[{x,y},{x,y}=point[z];require[Abs[x]<=700&&Abs[y]<=10^6];checked[Exp[x]{Cos[y],Sin[y]}]],invalid];
+ComplexExp[z_] := Catch[Module[{x,y},{x,y}=point[z];
+ require[rangeBoundQ[z[[1]],700]&&rangeBoundQ[z[[2]],10^6]&&rangeBoundQ[x,700]&&rangeBoundQ[y,10^6]];
+ checked[Exp[x]{Cos[y],Sin[y]}]],invalid];
 poly[a_,z_] := Module[{coeff,v,d={0.,0.}},
  require[ListQ[a]&&1<=Length[a]<=33];coeff=point/@a;v=Last[coeff];
  Do[d=add[mul[d,z],v];v=add[mul[v,z],q],{q,Reverse[Most[coeff]]}];
