@@ -1,0 +1,17 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","NetworkFlow.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=If[s=="-",{},integer/@StringSplit[s,","]];
+rows[s_,n_]:=Partition[ints[s],n];
+csv[a_]:=If[a==={},"-",StringRiffle[ToString/@a,","]];
+encode[a_]:=If[a==={},"-",StringRiffle[(StringRiffle[{csv[#["path"]],csv[#["edgeIds"]],csv[#["directions"]],ToString[#["bottleneck"]]},"~"]&/@a),"/"]];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","network-flow.txt"}],"Lines"];
+checks=Table[Module[{a=StringSplit[line,"|"],n,s,t,e,r},{n,s,t}=ints[a[[1]]];e=rows[a[[2]],3];r=MaxFlowCertificate[n,e,s,t];
+ VerificationTest[If[r===$Failed,False,r["flows"]===ints[a[[3]]]&&{r["value"],r["cutCapacity"]}===ints[a[[4]]]&&r["sourceSide"]===ints[a[[5]]]&&r["cutEdges"]===ints[a[[6]]]&&encode[r["augmentations"]]===a[[7]]&&VerifyMaxFlowCertificate[n,e,s,t,r["flows"],r["sourceSide"],r["value"]]&&!VerifyMaxFlowCertificate[n,e,s,t,r["flows"],r["sourceSide"],r["value"]+1]],True]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],130],VerificationTest[MaxFlowCertificate[2,{{0,0,1}},0,1],$Failed],
+ VerificationTest[MaxFlowCertificate[2,ConstantArray[{0,1,16},32],0,1]["value"],512],
+ VerificationTest[VerifyMaxFlowCertificate[2,{{0,1,3}},0,1,{4},{0},3],False],
+ VerificationTest[VerifyMaxFlowCertificate[2,{{0,1,3}},0,1,{3},{1},3],False],
+ VerificationTest[VerifyMaxFlowCertificate[3,{{0,1,3},{1,2,3}},0,2,{3,2},{0},3],False],
+ VerificationTest[VerifyMaxFlowCertificate[2,{{0,1,3}},0,1,{3},{0},3],True]
+}]];Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
