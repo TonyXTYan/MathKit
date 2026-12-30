@@ -35,6 +35,7 @@ things and says nothing about what comes next.
 | [`midpointStep`, `rk4Step`](../js/numerical-analysis/ode.js) | Numerical analysis | [Time integration](ode.md) of coupled oscillators, orbital motion and other systems of ODEs |
 | [`eulerStep`, `heunStep`, `ralstonStep`, `integrateAdaptive`](../js/numerical-analysis/adaptive.js) | Numerical analysis | [Fixed and adaptive explicit integration](adaptive.md) of non-stiff systems |
 | [`periodicDiffusion`, `diffusionGain`, `eulerDiffusion`](../js/numerical-analysis/diffusion.js) | Numerical analysis | [Explicit step limits](diffusion.md) for heat conduction and diffusion |
+| [`poissonFem1D`](../js/numerical-analysis/fem-poisson.js) | Numerical analysis | [Exact P1 Poisson finite elements and energy variation](fem-poisson-variations.md) |
 | [Symplectic Euler, Verlet, Ruth and Yoshida steps](../js/numerical-analysis/symplectic.js) | Numerical analysis | [Separable Hamiltonian dynamics](symplectic.md), particle motion and oscillators |
 | [`solveLinear`](../js/linear-algebra/dense.js) | Linear algebra | [Dense systems](implicit.md), coupled equations and equilibrium calculations |
 | [Gradients, Jacobians, Hessians, Newton and implicit steps](../js/numerical-analysis/implicit.js) | Numerical analysis | [Differentiation, root finding and stiff systems](implicit.md) |
