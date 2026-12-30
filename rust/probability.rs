@@ -26,7 +26,7 @@ fn normalize(w:&[f64])->Checked<Vec<f64>>{
     let z:Vec<_>=w.iter().map(|x|x/scale).collect();
     let total=sum(z.iter().copied())?;
     let p:Vec<_>=z.iter().map(|x|x/total).collect();
-    if p.iter().zip(w).any(|(&x,&v)|x==0.&&v>0.){return Err("Positive weight underflows");}
+    if p.iter().zip(w).any(|(&x,&v)|x<f64::MIN_POSITIVE&&v>0.){return Err("Positive weight is under-resolved");}
     Ok(p)
 }
 fn cdf(p:&[f64])->Vec<f64>{
@@ -56,20 +56,41 @@ pub fn quantile(s:&[f64],w:&[f64],u:f64)->Checked<f64>{
        else if u==1.{s[p.iter().rposition(|&x|x>0.).unwrap()]}
        else{s[cdf(&p).iter().position(|&v|v>=u).unwrap()]})
 }
+fn midpoint(lo:f64,hi:f64)->f64{
+    let span=hi-lo;
+    if span.is_finite(){lo+span/2.}else{lo/2.+hi/2.}
+}
+fn checked_variance(v:f64,spread:bool)->Checked<f64>{
+    if spread&&v<f64::MIN_POSITIVE{Err("Variance is under-resolved")}else{Ok(v)}
+}
 pub fn finite_moments(s:&[f64],w:&[f64])->Checked<(f64,f64)>{
-    let p=pmf(s,w)?;let mean=sum(s.iter().zip(&p).map(|(x,q)|x*q))?;
-    let terms=s.iter().zip(&p).map(|(&x,&q)|{
-        if q==0.{Ok(0.)}else{let a=q.sqrt()*finite(x-mean)?;finite(a*a)}
+    let p=pmf(s,w)?;
+    let lo=s[p.iter().position(|&q|q>0.).unwrap()];
+    let hi=s[p.iter().rposition(|&q|q>0.).unwrap()];
+    let origin=midpoint(lo,hi);
+    let d=s.iter().zip(&p).map(|(&x,&q)|if q==0.{Ok(0.)}else{finite(x-origin)})
+        .collect::<Checked<Vec<_>>>()?;
+    let shifted_mean=sum(d.iter().zip(&p).map(|(x,q)|x*q))?;
+    let terms=d.iter().zip(&p).map(|(&x,&q)|{
+        if q==0.{Ok(0.)}else{let a=q.sqrt()*finite(x-shifted_mean)?;finite(a*a)}
     }).collect::<Checked<Vec<_>>>()?;
-    Ok((mean,sum(terms)?))
+    Ok((sum(s.iter().zip(&p).map(|(x,q)|x*q))?,checked_variance(sum(terms)?,lo!=hi)?))
 }
 pub fn sample_statistics(values:&[f64])->Checked<(usize,f64,Option<f64>,Option<f64>)>{
-    vector(values,MAX_DRAWS)?;let(mut mean,mut m2)=(0.,0.);
-    for (i,&x) in values.iter().enumerate(){let d=finite(x-mean)?;
-        mean=finite(mean+d/(i+1) as f64)?;m2=finite(m2+d*finite(x-mean)?)?;}
+    vector(values,MAX_DRAWS)?;
     let n=values.len();
-    let variance=if n==1{None}else{Some((m2/(n-1) as f64).max(0.))};
-    Ok((n,mean,variance,variance.map(|v|(v/n as f64).sqrt())))
+    let lo=values.iter().copied().fold(f64::INFINITY,f64::min);
+    let hi=values.iter().copied().fold(f64::NEG_INFINITY,f64::max);
+    let origin=midpoint(lo,hi);
+    let d=values.iter().map(|&x|finite(x-origin)).collect::<Checked<Vec<_>>>()?;
+    let shifted_mean=sum(d.iter().map(|x|x/n as f64))?;
+    let mean=finite(origin+shifted_mean)?;
+    if n==1{return Ok((n,mean,None,None));}
+    let scale=1./((n-1) as f64).sqrt();
+    let terms=d.iter().map(|&x|{let a=scale*finite(x-shifted_mean)?;finite(a*a)})
+        .collect::<Checked<Vec<_>>>()?;
+    let v=checked_variance(sum(terms)?,lo!=hi)?;
+    Ok((n,mean,Some(v),Some(v.sqrt()/(n as f64).sqrt())))
 }
 pub fn next_seed(seed:u32)->u32{seed.wrapping_mul(1664525).wrapping_add(1013904223)}
 fn sample_index(edges:&[f64],u:f64)->usize{
@@ -241,6 +262,27 @@ mod tests {
         let h=hitting_times(&[vec![1.,1e-20],vec![0.,1.]],1).unwrap();near(h[0].unwrap(),1e20);near(h[1].unwrap(),0.);
         assert_eq!(quantile(&[0.,1.],&[1.,1e-16],1.).unwrap(),1.);
         assert_eq!(seeded_samples(&[0.,1.],&[1.,0.],7,0).unwrap(),(vec![],7));
+    }
+    #[test]
+    fn centred_moments_and_under_resolution(){
+        let(a,b)=(1e16,1e16+2.);
+        near(finite_moments(&[a,b],&[1.,1.]).unwrap().1,1.);
+        near(finite_moments(&[a,b],&[1.,3.]).unwrap().1,0.75);
+        near(finite_moments(&[-1e308,a,b,1e308],&[0.,1.,1.,0.]).unwrap().1,1.);
+        for values in [[a,b],[b,a]] {
+            let(_,_,v,e)=sample_statistics(&values).unwrap();
+            near(v.unwrap(),2.);near(e.unwrap(),1.);
+        }
+        let(_,_,v,e)=sample_statistics(&[a,a]).unwrap();assert_eq!((v,e),(Some(0.),Some(0.)));
+        let(m,v)=finite_moments(&[0.,1e150],&[1.,1e-20]).unwrap();
+        assert!((m/1e130-1.).abs()<1e-12);near(v,1e280);
+        for tiny in [f64::from_bits(1),f64::from_bits(3)] {
+            assert!(finite_pmf(&[0.,1.],&[2.,tiny]).is_err());
+            assert!(finite_moments(&[0.,1e162],&[2.,tiny]).is_err());
+        }
+        assert!(binomial_pmf(1,f64::from_bits(1)).is_err());
+        assert!(finite_moments(&[0.,1e-162],&[1.,1.]).is_err());
+        assert!(sample_statistics(&[0.,1e-162]).is_err());
     }
     #[test]
     fn invalid(){

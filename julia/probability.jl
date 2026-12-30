@@ -33,7 +33,7 @@ function normalize(w)
     w=vector(w);scale=maximum(w)
     scale>0 && minimum(w)>=0 || throw(ArgumentError("Expected nonnegative weights with positive total"))
     z=w./scale;p=z./checked_sum(z)
-    any(x==0&&v>0 for (x,v) in zip(p,w)) && throw(ArgumentError("Positive weight underflows"))
+    any(x<floatmin(Float64)&&v>0 for (x,v) in zip(p,w)) && throw(ArgumentError("Positive weight is under-resolved"))
     p
 end
 function cdf(p)
@@ -65,18 +65,34 @@ function quantile(s,w,u)
     0<=u<=1 || throw(ArgumentError("Expected quantile in [0,1]"))
     u==0 ? xs[findfirst(>(0),p)] : u==1 ? xs[findlast(>(0),p)] : xs[findfirst(>=(u),cdf(p))]
 end
+function midpoint(lo,hi)
+    span=hi-lo
+    isfinite(span) ? lo+span/2 : lo/2+hi/2
+end
+function checked_variance(v,spread)
+    spread && v<floatmin(Float64) && throw(ArgumentError("Variance is under-resolved"))
+    v
+end
 function finite_moments(s,w)
-    xs,p=pmf(s,w);mean=checked_sum(x*q for (x,q) in zip(xs,p))
-    variance=checked_sum(q==0 ? 0.0 : finite((sqrt(q)*finite(x-mean))^2) for (x,q) in zip(xs,p))
-    mean,variance
+    xs,p=pmf(s,w)
+    lo,hi=xs[findfirst(>(0),p)],xs[findlast(>(0),p)]
+    origin=midpoint(lo,hi)
+    d=[q==0 ? 0.0 : finite(x-origin) for (x,q) in zip(xs,p)]
+    shifted_mean=checked_sum(x*q for (x,q) in zip(d,p))
+    variance=checked_variance(checked_sum(q==0 ? 0.0 :
+        finite((sqrt(q)*finite(x-shifted_mean))^2) for (x,q) in zip(d,p)),lo!=hi)
+    checked_sum(x*q for (x,q) in zip(xs,p)),variance
 end
 function sample_statistics(values)
-    values=vector(values,MAX_DRAWS);mean=m2=0.0
-    for (n,x) in enumerate(values)
-        d=finite(x-mean);mean=finite(mean+d/n);m2=finite(m2+d*finite(x-mean))
-    end
-    n=length(values);variance=n==1 ? nothing : max(0.0,m2/(n-1))
-    n,mean,variance,isnothing(variance) ? nothing : sqrt(variance/n)
+    values=vector(values,MAX_DRAWS);n=length(values)
+    lo,hi=extrema(values);origin=midpoint(lo,hi)
+    d=[finite(x-origin) for x in values]
+    shifted_mean=checked_sum(x/n for x in d)
+    mean=finite(origin+shifted_mean)
+    n==1 && return (n,mean,nothing,nothing)
+    scale=1/sqrt(n-1)
+    variance=checked_variance(checked_sum(finite((scale*finite(x-shifted_mean))^2) for x in d),lo!=hi)
+    n,mean,variance,sqrt(variance)/sqrt(n)
 end
 next_seed(seed)=mod(1664525*_count(seed,RNG_MOD-1)+1013904223,RNG_MOD)
 function sample_index(edges,u)

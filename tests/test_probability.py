@@ -69,5 +69,29 @@ class TestFiniteProbability(unittest.TestCase):
         for f in cases:
             with self.assertRaises(ValueError):f()
 
+    def test_centred_moments_and_under_resolution(self):
+        from math import ulp
+        a,b=1e16,1e16+2
+        self.near(P.finite_moments([a,b],[1,1])[1],1)
+        self.near(P.finite_moments([a,b],[1,3])[1],.75)
+        self.near(P.finite_moments([-1e308,a,b,1e308],[0,1,1,0])[1],1)
+        for v in ([a,b],[b,a]):
+            _,_,variance,error=P.sample_statistics(v)
+            self.near(variance,2);self.near(error,1)
+        self.assertEqual(P.sample_statistics([a,a])[2:],(0,0))
+        m,v=P.finite_moments([0,1e150],[1,1e-20])
+        self.assertLess(abs(m/1e130-1),1e-12);self.near(v,1e280)
+        for tiny in (ulp(0.),3*ulp(0.)):
+            with self.assertRaisesRegex(ValueError,"under-resolved"):
+                P.finite_pmf([0,1],[2,tiny])
+            with self.assertRaisesRegex(ValueError,"under-resolved"):
+                P.finite_moments([0,1e162],[2,tiny])
+        with self.assertRaisesRegex(ValueError,"under-resolved"):
+            P.binomial_pmf(1,ulp(0.))
+        with self.assertRaisesRegex(ValueError,"Variance is under-resolved"):
+            P.finite_moments([0,1e-162],[1,1])
+        with self.assertRaisesRegex(ValueError,"Variance is under-resolved"):
+            P.sample_statistics([0,1e-162])
+
 
 if __name__=="__main__":unittest.main()

@@ -25,9 +25,13 @@ vector[a_,limit_:4096]:=(require[ListQ[a]&&1<=Length[a]<=limit];finite /@ a);
 count[n_,maxn_:1000000]:=(require[IntegerQ[n]&&0<=n<=maxn];n);
 checkedSum[a_]:=Module[{s=0.,c=0.,y,t},
   Do[y=finite[x-c];t=finite[s+y];c=finite[(t-s)-y];s=t,{x,a}];s];
-normalize[w_]:=Module[{a=vector[w],scale,z,p},
-  scale=Max[a];require[scale>0&&Min[a]>=0];z=a/scale;p=z/checkedSum[z];
-  require[!(Or@@MapThread[(#1==0&&#2>0)&,{p,a}])];p];
+normalize[w_]:=Module[{a=vector[w],scale,z,p,stored,total},
+  scale=Max[a];require[scale>0&&Min[a]>=0];
+  stored=asStored /@ a;total=Total[stored];
+  (* Check precise stored magnitudes before machine division can flush or round tiny mass. *)
+  require[!(Or@@MapThread[(TrueQ[asStored[#1]>0]&&TrueQ[#2<asStored[$MinMachineNumber] total])&,{w,stored}])];
+  z=a/scale;p=z/checkedSum[z];
+  require[!(Or@@MapThread[(asStored[#1]<asStored[$MinMachineNumber]&&asStored[#2]>0)&,{p,a}])];p];
 cumulative[p_]:=Module[{s=0.,c=0.,prev=0.,last,y,t},
   last=Last[Select[Range[Length[p]],p[[#]]>0&]];
   Table[If[i>=last,prev=1.,If[p[[i]]!=0,y=p[[i]]-c;t=s+y;c=(t-s)-y;s=t;prev=Max[prev,Min[1.,s]]]];prev,{i,Length[p]}]];
@@ -42,11 +46,22 @@ FiniteQuantile[s_,w_,u_]:=Catch[Module[{xs,p,t=finite[u],edges},{xs,p}=pmf[s,w];
   If[t==0, xs[[First[Select[Range[Length[p]],p[[#]]>0&]]]],
     If[t==1,xs[[Last[Select[Range[Length[p]],p[[#]]>0&]]]],
       edges=cumulative[p];xs[[First[Select[Range[Length[p]],edges[[#]]>=t&]]]]]]],probabilityFailure];
-FiniteMoments[s_,w_]:=Catch[Module[{xs,p,mean},{xs,p}=pmf[s,w];mean=checkedSum[xs p];
-  {mean,checkedSum[MapThread[If[#2==0,0.,finite[(Sqrt[#2] finite[#1-mean])^2]]&,{xs,p}]]}],probabilityFailure];
-FiniteSampleStatistics[values_]:=Catch[Module[{a=vector[values,maxDraws],mean=0.,m2=0.,d,n,v},
-  Do[d=finite[a[[i]]-mean];mean=finite[mean+d/i];m2=finite[m2+d finite[a[[i]]-mean]],{i,Length[a]}];
-  n=Length[a];v=If[n==1,Null,Max[0.,m2/(n-1)]];{n,mean,v,If[n==1,Null,Sqrt[v/n]]}],probabilityFailure];
+(* Compare stored machine values for support spread, rather than approximate equality. *)
+asStored[x_]:=If[MachineNumberQ[x],SetPrecision[x,Infinity],x];
+midpoint[lo_,hi_]:=If[TrueQ[Abs[asStored[hi]-asStored[lo]]<=asStored[$MaxMachineNumber]],
+  finite[lo+(hi-lo)/2],finite[lo/2+hi/2]];
+checkedVariance[v_,spread_]:=(require[!spread||v>=$MinMachineNumber];v);
+FiniteMoments[s_,w_]:=Catch[Module[{xs,p,support,lo,hi,origin,d,m,v},{xs,p}=pmf[s,w];
+  support=Pick[xs,Map[#>0&,p],True];lo=First[support];hi=Last[support];origin=midpoint[lo,hi];
+  d=MapThread[If[#2==0,0.,finite[#1-origin]]&,{xs,p}];m=checkedSum[d p];
+  v=checkedVariance[checkedSum[MapThread[If[#2==0,0.,finite[(Sqrt[#2] finite[#1-m])^2]]&,{d,p}]],
+    asStored[lo]!=asStored[hi]];{checkedSum[xs p],v}],probabilityFailure];
+FiniteSampleStatistics[values_]:=Catch[Module[{a=vector[values,maxDraws],lo,hi,origin,d,m,mean,n,v,scale},
+  n=Length[a];lo=Min[a];hi=Max[a];origin=midpoint[lo,hi];
+  d=finite /@ (a-origin);m=checkedSum[d/n];mean=finite[origin+m];
+  If[n==1,Return[{n,mean,Null,Null}]];scale=1/Sqrt[n-1.];
+  v=checkedVariance[checkedSum[finite[(scale finite[#-m])^2]& /@ d],asStored[lo]!=asStored[hi]];
+  {n,mean,v,Sqrt[v]/Sqrt[n]}],probabilityFailure];
 nextSeed[s_]:=Mod[1664525 count[s,rngMod-1]+1013904223,rngMod];
 NextSeed[s_]:=Catch[nextSeed[s],probabilityFailure];
 sampleIndex[edges_,u_]:=Module[{lo=1,hi=Length[edges]+1,m},
@@ -54,7 +69,10 @@ sampleIndex[edges_,u_]:=Module[{lo=1,hi=Length[edges]+1,m},
 SeededSamples[s_,w_,seed_,n_]:=Catch[Module[{xs,p,edges,z=count[seed,rngMod-1],nn=count[n],values},
   {xs,p}=pmf[s,w];edges=cumulative[p];values=Table[z=nextSeed[z];xs[[sampleIndex[edges,N[z/rngMod]]]],{nn}];{values,z}],probabilityFailure];
 BinomialPMF[n_,p_]:=Catch[Module[{nn=count[n,512],q=finite[p],support,w,mode},
-  require[0<=q<=1];support=Range[0,nn];w=ConstantArray[0.,nn+1];
+  require[0<=q<=1];
+  If[nn>0,require[!(asStored[q]==0&&TrueQ[asStored[p]>0])&&
+    !(asStored[q]==1&&TrueQ[asStored[p]<1])]];
+  support=Range[0,nn];w=ConstantArray[0.,nn+1];
   If[q==0||q==1,w[[If[q==0,1,nn+1]]]=1.;Return[{support,w}]];
   mode=Min[nn,Floor[(nn+1)q]];w[[mode+1]]=1.;
   Do[w[[i]]=finite[w[[i+1]](i/(nn-i+1))((1-q)/q)],{i,mode,1,-1}];

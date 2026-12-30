@@ -243,6 +243,29 @@ theorem variance_nonnegative (x p : Nat → Rat) (n : Nat)
     rw [eq] at q
     exact q
 
+-- Translation preserves the exact variance and shifts the expectation.
+-- The numerical code computes centred deviations before returning its rounded mean.
+theorem expectation_shift (x p : Nat → Rat) (n : Nat) (origin : Rat)
+    (hm : total p n=1) :
+    expectation (fun i => x i-origin) p n = expectation x p n-origin := by
+  unfold expectation
+  have h : total (fun i => p i*(x i-origin)) n =
+      total (fun i => p i*x i + (-origin)*p i) n := by
+    apply total_congr
+    intro i hi
+    grind
+  rw [h,total_add,total_scale,hm]
+  grind
+
+theorem variance_shift (x p : Nat → Rat) (n : Nat) (origin : Rat)
+    (hm : total p n=1) :
+    variance (fun i => x i-origin) p n = variance x p n := by
+  unfold variance
+  rw [expectation_shift x p n origin hm]
+  apply total_congr
+  intro i hi
+  grind
+
 -- Welford's single update recentered sum-of-squares identity.
 theorem welford_update (K : Type) [Field K] (n oldMean x m2 : K)
     (hn : n+1≠0) :

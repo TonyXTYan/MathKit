@@ -84,3 +84,26 @@ end
     @test_throws ArgumentError markov_path([[1]],1,0,1)
     @test_throws ArgumentError hitting_times([[1]],1)
 end
+
+@testset "Centred moments and under-resolution" begin
+    a,b=1e16,1e16+2
+    @test near(finite_moments([a,b],[1,1])[2],1)
+    @test near(finite_moments([a,b],[1,3])[2],.75)
+    @test near(finite_moments([-1e308,a,b,1e308],[0,1,1,0])[2],1)
+    for values in ([a,b],[b,a])
+        _,_,v,e=sample_statistics(values)
+        @test near(v,2)
+        @test near(e,1)
+    end
+    @test sample_statistics([a,a])[3:4]==(0.,0.)
+    m,v=finite_moments([0,1e150],[1,1e-20])
+    @test abs(m/1e130-1)<1e-12
+    @test near(v,1e280)
+    for tiny in (nextfloat(0.0),3*nextfloat(0.0))
+        @test_throws ArgumentError finite_pmf([0,1],[2,tiny])
+        @test_throws ArgumentError finite_moments([0,1e162],[2,tiny])
+    end
+    @test_throws ArgumentError binomial_pmf(1,nextfloat(0.0))
+    @test_throws ArgumentError finite_moments([0,1e-162],[1,1])
+    @test_throws ArgumentError sample_statistics([0,1e-162])
+end

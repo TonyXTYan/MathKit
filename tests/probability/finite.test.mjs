@@ -64,3 +64,23 @@ test('reject invalid probability and Markov inputs',()=>{
   ];
   bad.forEach(f=>assert.throws(f,RangeError));
 });
+
+test('centred moments preserve small variance at huge offsets and reject under-resolved scales',()=>{
+  const a=1e16, b=a+2;
+  const m=P.finiteMoments([a,b],[1,1]);near(m.variance,1);
+  near(P.finiteMoments([a,b],[1,3]).variance,.75);
+  near(P.finiteMoments([-1e308,a,b,1e308],[0,1,1,0]).variance,1);
+  for (const v of [[a,b],[b,a]]) {
+    const s=P.sampleStatistics(v);near(s.variance,2);near(s.standardError,1);
+  }
+  const s=P.sampleStatistics([a,a]);assert.equal(s.variance,0);assert.equal(s.standardError,0);
+  const rare=P.finiteMoments([0,1e150],[1,1e-20]);
+  assert.ok(Math.abs(rare.mean/1e130-1)<1e-12);near(rare.variance,1e280);
+  for (const tiny of [Number.MIN_VALUE,3*Number.MIN_VALUE]) {
+    assert.throws(()=>P.finitePMF([0,1],[2,tiny]),/under-resolved/);
+    assert.throws(()=>P.finiteMoments([0,1e162],[2,tiny]),/under-resolved/);
+  }
+  assert.throws(()=>P.binomialPMF(1,Number.MIN_VALUE),/under-resolved/);
+  assert.throws(()=>P.finiteMoments([0,1e-162],[1,1]),/Variance is under-resolved/);
+  assert.throws(()=>P.sampleStatistics([0,1e-162]),/Variance is under-resolved/);
+});

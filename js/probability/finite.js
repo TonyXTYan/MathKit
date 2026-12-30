@@ -1,7 +1,7 @@
 import { solveLinear } from '../linear-algebra/dense.js';
 
 const MAX_SUPPORT=4096, MAX_STATES=128, MAX_DRAWS=1_000_000, TOL=1e-12;
-const RNG_MOD=4294967296;
+const RNG_MOD=4294967296, MIN_NORMAL=2**-1022;
 function finite(x) {
   if (!Number.isFinite(x)) throw new RangeError('Expected finite real numbers');
   return x;
@@ -26,7 +26,7 @@ function normalize(w) {
   if (scale===0) throw new RangeError('All weights are zero');
   const z=w.map(x=>x/scale),total=sum(z);
   const p=z.map(x=>x/total);
-  if (p.some((x,i)=>x===0 && w[i]>0)) throw new RangeError('Positive weight underflows');
+  if (p.some((x,i)=>x<MIN_NORMAL && w[i]>0)) throw new RangeError('Positive weight is under-resolved');
   return p;
 }
 function cdf(p) {
@@ -61,23 +61,42 @@ export function quantile(s,w,u) {
   if(u===1) return xs[p.findLastIndex(x=>x>0)];
   return xs[cdf(p).findIndex(v=>v>=u)];
 }
+// Centre on a midpoint without overflowing the span. Keep the mean in
+// local coordinates until after calculating variance; the public mean can
+// round to an endpoint even when the variance is well resolved.
+function midpoint(lo,hi) {
+  const span=hi-lo;
+  return Number.isFinite(span)?lo+span/2:lo/2+hi/2;
+}
+function checkedVariance(v,spread) {
+  if (spread && v<MIN_NORMAL) throw new RangeError('Variance is under-resolved');
+  return v;
+}
 export function finiteMoments(s,w) {
   const [xs,p]=pmf(s,w);
-  const mean=sum(xs.map((v,i)=>v*p[i]));
-  const variance=sum(xs.map((v,i)=>p[i]===0?0:finite((Math.sqrt(p[i])*finite(v-mean))**2)));
-  return {mean,variance};
+  const lo=xs[p.findIndex(q=>q>0)],hi=xs[p.findLastIndex(q=>q>0)];
+  const origin=midpoint(lo,hi);
+  const d=xs.map((x,i)=>p[i]===0?0:finite(x-origin));
+  const shiftedMean=sum(d.map((x,i)=>x*p[i]));
+  const variance=checkedVariance(sum(d.map((x,i)=>p[i]===0?0:
+    finite((Math.sqrt(p[i])*finite(x-shiftedMean))**2))),lo!==hi);
+  // Direct expectation avoids cancellation when the true mean is near zero
+  // relative to the centre (e.g. one very rare distant atom).
+  return {mean:sum(xs.map((x,i)=>x*p[i])),variance};
 }
 export function sampleStatistics(values) {
   values=vector(values,MAX_DRAWS);
-  let mean=0,m2=0,n=0;
-  for(const x of values) {
-    n++;
-    const delta=finite(x-mean);
-    mean=finite(mean+delta/n);
-    m2=finite(m2+delta*finite(x-mean));
-  }
-  const variance=n===1?null:Math.max(0,m2/(n-1));
-  return {count:n,mean,variance,standardError:variance===null?null:Math.sqrt(variance/n)};
+  const n=values.length;
+  let lo=values[0],hi=values[0];
+  for(const x of values) {lo=Math.min(lo,x);hi=Math.max(hi,x);}
+  const origin=midpoint(lo,hi);
+  const d=values.map(x=>finite(x-origin));
+  const shiftedMean=sum(d.map(x=>x/n));
+  const mean=finite(origin+shiftedMean);
+  const scale=n===1?0:1/Math.sqrt(n-1);
+  const variance=n===1?null:checkedVariance(sum(d.map(x=>
+    finite((scale*finite(x-shiftedMean))**2))),lo!==hi);
+  return {count:n,mean,variance,standardError:variance===null?null:Math.sqrt(variance)/Math.sqrt(n)};
 }
 function seed32(seed) { return count(seed,RNG_MOD-1); }
 /** Teaching reference LCG; exact 32-bit modular arithmetic, not cryptographic. */

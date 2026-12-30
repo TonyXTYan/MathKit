@@ -43,4 +43,16 @@ check[FinitePMF[{0,0},{1,1}]===$Failed&&FinitePMF[{0,1},{0,0}]===$Failed&&
   MarkovStep[{{.1,.2},{.3,.7}},{1,0}]===$Failed&&MarkovStep[{{1,0},{0,1}},{1,1}]===$Failed&&
   MarkovPropagate[{{1}},{1},10001]===$Failed&&MarkovPath[{{1}},1,0,1]===$Failed&&FiniteHittingTimes[{{1}},1]===$Failed,
   "invalid inputs"];
+a=10.^16;b=a+2;
+check[near[FiniteMoments[{a,b},{1,1}][[2]],1]&&near[FiniteMoments[{a,b},{1,3}][[2]],.75]&&
+  near[FiniteMoments[{-1.*^308,a,b,1.*^308},{0,1,1,0}][[2]],1],"centred weighted moments"];
+Do[got=FiniteSampleStatistics[values];check[near[got[[3]],2]&&near[got[[4]],1],"sample order"],
+  {values,{{a,b},{b,a}}}];
+check[FiniteSampleStatistics[{a,a}][[3;;4]]=={0.,0.},"constant sample"];
+{m,v}=FiniteMoments[{0,1.*^150},{1,10^-20}];
+check[Abs[m/10.^130-1]<10^-12&&near[v,10.^280],"rare weighted mean"];
+Do[check[FinitePMF[{0,1},{2,tiny}]===$Failed&&FiniteMoments[{0,1.*^162},{2,tiny}]===$Failed,
+  "under-resolved normalized probability"],{tiny,{2^-1074,3*2^-1074}}];
+check[BinomialPMF[1,2^-1074]===$Failed&&FiniteMoments[{0,1.*^-162},{1,1}]===$Failed&&
+  FiniteSampleStatistics[{0,1.*^-162}]===$Failed,"under-resolved variance"];
 Print[Length[lines]," shared probability fixtures and additional checks passed"];

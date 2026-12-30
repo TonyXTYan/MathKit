@@ -1,5 +1,6 @@
 """Finite probability, deterministic reference sampling and row-stochastic chains."""
 from math import isfinite, sqrt, floor, gcd
+from sys import float_info
 from .implicit import solve_linear
 
 MAX_SUPPORT, MAX_STATES, MAX_DRAWS, RNG_MOD, TOL = 4096, 128, 1_000_000, 2**32, 1e-12
@@ -46,8 +47,8 @@ def _normalize(w):
     z = [x/scale for x in w]
     total = _sum(z)
     p = [x/total for x in z]
-    if any(x == 0 and v > 0 for x,v in zip(p,w)):
-        raise ValueError("Positive weight underflows")
+    if any(x < float_info.min and v > 0 for x,v in zip(p,w)):
+        raise ValueError("Positive weight is under-resolved")
     return p
 
 
@@ -99,27 +100,48 @@ def quantile(s,w,u):
     return xs[next(i for i,v in enumerate(_cdf(p)) if v>=u)]
 
 
+def _midpoint(lo,hi):
+    span=hi-lo
+    return lo+span/2 if isfinite(span) else lo/2+hi/2
+
+
+def _variance(value,spread):
+    if spread and value < float_info.min:
+        raise ValueError("Variance is under-resolved")
+    return value
+
+
 def finite_moments(s,w):
     xs,p = _pmf(s,w)
-    mean = _sum(x*q for x,q in zip(xs,p))
+    support=[x for x,q in zip(xs,p) if q>0]
+    lo,hi=support[0],support[-1]
+    origin=_midpoint(lo,hi)
+    d=[0.0 if q==0 else _finite(x-origin) for x,q in zip(xs,p)]
+    shifted_mean=_sum(x*q for x,q in zip(d,p))
     terms=[]
-    for x,q in zip(xs,p):
+    for x,q in zip(d,p):
         if q==0: terms.append(0.0)
         else:
-            a = sqrt(q)*_finite(x-mean)
+            a = sqrt(q)*_finite(x-shifted_mean)
             terms.append(_finite(a*a))
-    return mean,_sum(terms)
+    return _sum(x*q for x,q in zip(xs,p)),_variance(_sum(terms),lo!=hi)
 
 
 def sample_statistics(values):
     values = _vector(values,MAX_DRAWS)
-    mean=m2=0.0
-    for n,x in enumerate(values,1):
-        delta=_finite(x-mean)
-        mean=_finite(mean+delta/n)
-        m2=_finite(m2+delta*_finite(x-mean))
-    variance=None if n==1 else max(0.0,m2/(n-1))
-    return n,mean,variance,None if variance is None else sqrt(variance/n)
+    n=len(values)
+    lo,hi=min(values),max(values)
+    origin=_midpoint(lo,hi)
+    d=[_finite(x-origin) for x in values]
+    shifted_mean=_sum(x/n for x in d)
+    mean=_finite(origin+shifted_mean)
+    if n==1:return n,mean,None,None
+    scale=1/sqrt(n-1)
+    def term(x):
+        a=scale*_finite(x-shifted_mean)
+        return _finite(a*a)
+    variance=_variance(_sum(term(x) for x in d),lo!=hi)
+    return n,mean,variance,sqrt(variance)/sqrt(n)
 
 
 def next_seed(seed):

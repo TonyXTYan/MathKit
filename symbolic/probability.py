@@ -138,7 +138,7 @@ def write_fixtures():
          "# chain matrix initial steps distribution period stationary target hittingTimes",
          "# path matrix start seed steps states finalSeed",
          "# stats values count mean sampleVariance standardError"]
-    for xs,w,t,u in [([0,1,2],[1,2,1],1,"0.25"),([-2,0,3],[0,2,0],-1,0),([-2,0,3],[0,2,0],3,1),([-3,-1,5],[1,0,3],-1,"0.250000001"),([7],[2],6,"0.5"),([0,1,2],[1,0,1],1,"0.5")]:
+    for xs,w,t,u in [([0,1,2],[1,2,1],1,"0.25"),([-2,0,3],[0,2,0],-1,0),([-2,0,3],[0,2,0],3,1),([-3,-1,5],[1,0,3],-1,"0.250000001"),([7],[2],6,"0.5"),([0,1,2],[1,0,1],1,"0.5"),([10**16,10**16+2],[1,1],10**16,"0.5"),([10**16,10**16+2],[1,3],10**16,"0.25")]:
         p=pmf(w);m,v=moment(xs,p);C=sum(q for x,q in zip(xs,p) if x<=rat(t));Q=quantile(xs,p,rat(u))
         out.append('\t'.join(["pmf",raw(xs),raw(w),arr(p),arr(cdf(p)),f(m),f(v),str(t),f(C),str(u),f(Q)]))
     for xs,w,seed,n in [([0,1,2],[1,0,3],1,12),([-1,0,1],[0,2,1],0,8),([5],[1],4294967295,4),([0,1],[1,1],42,16)]:
@@ -163,16 +163,34 @@ def write_fixtures():
     for m,start,seed,n in [(chains[0][0],0,1,12),(chains[1][0],0,42,8),(chains[2][0],0,4,8),(chains[4][0],1,0,0)]:
         P=s.Matrix([[rat(v) for v in row] for row in m]);states,end=chain_path(P,start,seed,n)
         out.append('\t'.join(["path",';'.join(raw(row) for row in m),str(start),str(seed),str(n),raw(states),str(end)]))
-    for xs in [[1,2,3,4],[7],[1000000000001,1000000000002,1000000000003]]:
+    for xs in [[1,2,3,4],[7],[1000000000001,1000000000002,1000000000003],[10**16,10**16+2],[10**16+2,10**16]]:
         vals=list(map(rat,xs))
         out.append('\t'.join(["stats",raw(xs),*map(f,stats(vals))]))
     path=Path(__file__).resolve().parents[1]/"tests"/"probability-fixtures.tsv"
     path.write_text('\n'.join(out)+'\n')
 
 
+def check_adverse_scales():
+    # Exact independent rationals, not rounded numerical PMF.
+    a=s.Integer(10)**16
+    assert moment([a,a+2],pmf([1,1]))==(a+1,1)
+    assert moment([a,a+2],pmf([1,3]))==(a+s.Rational(3,2),s.Rational(3,4))
+    for xs in ([a,a+2],[a+2,a]):
+        assert stats(xs)==(2,a+1,2,1)
+    unit=s.Rational(1,2**1074)
+    x=s.Rational(*float(1e162).as_integer_ratio())
+    for tiny in (unit,3*unit):
+        p=pmf([2,tiny])
+        assert 0<p[1]<s.Rational(1,2**1022)
+        _,v=moment([0,x],p)
+        assert v==p[0]*p[1]*x**2
+        assert abs(float(v)-float(tiny*x**2/2))<1e-12
+    assert abs(float(moment([0,x],pmf([2,3*unit]))[1])-7.410984687618695)<1e-12
+
 if __name__=="__main__":
     import sys
     if "--write-fixtures" in sys.argv:
         write_fixtures()
     checked=list(fixtures())
+    check_adverse_scales()
     print(f"{len(checked)} exact probability fixtures checked with SymPy")

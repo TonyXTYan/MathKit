@@ -31,7 +31,13 @@ values (at most 4096). Supply one nonnegative finite weight per point,
 with at least one weight positive. `finitePMF` divides weights by their
 largest value and uses a compensated sum before normalising. This
 avoids overflow for, e.g., [10³⁰⁸,10³⁰⁸]. A positive weight whose
-normalised probability underflows to zero is rejected. All main numerical
+normalised probability is subnormal or rounds to zero is conservatively
+rejected (binary64 minimum normal probability is 2⁻¹⁰²²). Even a nonzero
+rounded subnormal can have a large relative error that a later moment
+calculation amplifies. For weights [2,3·2⁻¹⁰⁷⁴] on [0,10¹⁶²], the exact
+variance for the supplied binary64 values is about 7.41, but normalising
+in binary64 would round the tiny probability upward by one third. Refuse
+that case rather than return the wrong variance. All main numerical
 implementations use binary64; Wolfram Language uses numeric evaluation.
 Formal identities concern exact rationals, not rounded probabilities.
 
@@ -45,13 +51,28 @@ return the low/high endpoint of *positive* support, even when a
 floating-point prefix has rounded to one before the last positive bin.
 
 `finiteMoments` returns the expectation Σpᵢxᵢ and population variance
-Σpᵢ(xᵢ−μ)². It sums with compensation and scales the squared deviation
-by √pᵢ first. Large differences or a variance exceeding the representable
-range are refused, not silently replaced by zero or Infinity.
-`sampleStatistics` uses Welford's recurrence to return count, mean,
-unbiased sample variance (n−1 denominator) and the estimated standard
-error of the sample mean √(s²/n); for n=1 the last two are absent/null.
-It rejects empty/nonfinite samples. The uncertainty interpretation
+Σpᵢ(xᵢ−μ)². It uses compensated sums. For the variance it translates
+the positive support by an overflow-safe midpoint, computes the mean
+of the translated values and subtracts that local mean, then scales
+each deviation by √pᵢ before squaring. The returned expectation uses
+the direct weighted sum, so a near-zero mean is not lost by subtracting
+two large translated quantities. Zero-mass atoms are skipped before
+calculating deviations. This avoids a rounded absolute mean spoiling
+variance: [10¹⁶,10¹⁶+2] with equal weights has exact variance 1, even
+though its exact mean is not representable in binary64.
+
+`sampleStatistics` uses a compensated two-pass centred calculation
+instead of updating deviations around a rounded absolute mean. It
+returns count, mean, unbiased sample variance (n−1 denominator) and the
+estimated standard error of the sample mean √(s²/n), evaluated as
+√s²/√n to avoid premature underflow. For n=1 the last two are absent/null.
+Both orders of the two-point example above give sample variance 2 and
+standard error 1. Empty/nonfinite samples, nonfinite intermediate
+deviations or sums, and nonconstant data whose resulting variance is
+subnormal or zero are refused; a genuine constant sample has variance
+zero. These are conservative range and centring safeguards, not a
+general relative error bound for all floating-point inputs. Distributions
+with extreme cancellation may still require higher precision. The uncertainty interpretation
 assumes independent samples of finite variance; it is **not** an
 assertion of independence of the deterministic reference PRNG, or a
 proof of the LLN or CLT. The sample mean is an estimate rather than an
@@ -63,7 +84,7 @@ min(n,⌊(n+1)p⌋), then evaluate adjacent ratios away from the mode:
 `wₖ₊₁/wₖ = ((n−k)/(k+1)) (p/(1−p))`
 and its reciprocal on the lower side. Normalise the finite weights.
 This avoids directly forming factorials and tiny complete products;
-when a theoretically positive term underflows, reject the requested
+when a theoretically positive term underflows to zero or normalisation yields a subnormal probability, reject the requested
 range rather than silently truncate the tail. Bernoulli is n=1. These
 are finite distributions; infinite-support geometric/Poisson and
 continuous uniform/exponential/normal models remain separate work.
@@ -172,20 +193,20 @@ FiniteStationaryDistribution and FiniteHittingTimes, returning
 The independent [SymPy reference](../symbolic/probability.py) uses rational
 normalisation and sums, the binomial closed formula, exact integer RNG
 steps, exact matrix powers and independent finite reachability and linear
-system calculations. It checks 30 shared [fixtures](../tests/probability-fixtures.tsv)
+system calculations. It checks 34 shared [fixtures](../tests/probability-fixtures.tsv)
 and can regenerate them with `--write-fixtures`. Numerical implementations
 compare numeric fixture entries to a 10⁻¹² absolute/relative tolerance,
-with exact integer outcomes and final seeds; separate checks cover invalid
+with exact integer outcomes and final seeds; exact rational adverse-scale checks and supplementary regressions cover large offsets, sample order, under-resolved probabilities and variance; other checks cover invalid
 data, finite mass, stationary residuals, deterministic cycles, infinite
 hitting times, rare transitions, and sample uncertainty.
 
-[Lean](../lean/Probability.lean) compiles 34 exact algorithm and
+[Lean](../lean/Probability.lean) compiles 36 exact algorithm and
 characteristic theorems: normalisation and mass/nonnegativity,
 cumulative endpoint and half-open inverse-CDF witness using structural
 selection (the runtime binary-searches equivalent cumulative edges),
 modular RNG state bounds, independent binomial convolution support and
 normalisation with an exact adjacent identity underlying mode-outward
-evaluation, variance nonnegativity and the Welford update identity,
+evaluation, variance nonnegativity, expectation and variance translation identities underlying the centred calculation, and the Welford update identity (an alternative exact algorithm, not the numerical implementation),
 finite row-stochastic propagation invariants and stationary iteration,
 nonnegative/monotone truncated hitting and an exact Bellman upper-bound
 certificate, the geometric residual for a one-state transient,
@@ -206,12 +227,12 @@ physics library toolchain version; no new repository pin).
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 73 tests passed, including existing local site-build checks |
-| `python3 -m unittest discover -s tests -p 'test_*.py'` | 36 tests passed |
-| `python3 symbolic/probability.py` | 30 exact fixtures passed |
-| `rustc --test rust/probability.rs -o /tmp/probability && /tmp/probability` | 3 new groups and 4 reused implicit tests passed; full 9 Rust modules, 35 executed tests (31 distinct) |
-| `julia --startup-file=no tests/probability.jl` | 125 new assertions passed; all 9 Julia suites, 480 assertions passed |
-| `lean lean/Probability.lean`, all other Lean modules | all compiled; 34 new theorems, 113 total |
+| `npm test` | 74 tests passed, including existing local site-build checks |
+| `python3 -m unittest discover -s tests -p 'test_*.py'` | 37 tests passed |
+| `python3 symbolic/probability.py` | 34 exact fixtures and adverse-scale references passed |
+| `rustc --test rust/probability.rs -o /tmp/probability && /tmp/probability` | 4 new groups and 4 reused implicit tests passed; full 9 Rust modules, 36 executed tests (32 distinct) |
+| `julia --startup-file=no tests/probability.jl` | 154 new assertions passed; all 9 Julia suites, 509 assertions passed |
+| `lean lean/Probability.lean`, all other Lean modules | all compiled; 36 new theorems, 115 total |
 | Lean `#print axioms` for each new theorem | no axioms beyond propext, Classical.choice and Quot.sound; no sorryAx |
 | `wolframscript -file tests/probability.wl` | supplied but **not executed** (licensed runtime unavailable) |
 
