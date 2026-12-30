@@ -1,0 +1,4 @@
+{
+  "line": "Paint with heat, push the time step too far and save the picture. Then beat the limit in a puzzle.",
+  "docs": ["docs/diffusion.md", "", "Derive the step limit"]
+}

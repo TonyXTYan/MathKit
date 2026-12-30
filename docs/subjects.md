@@ -34,6 +34,7 @@ things and says nothing about what comes next.
 | [`lissajous`, `fourierCoefficients`, `fourierPoint`](../js/analysis/fourier.js) | Harmonic analysis | Frequency ratios, Fourier epicycles, periodic signal reconstruction |
 | [`midpointStep`, `rk4Step`](../js/numerical-analysis/ode.js) | Numerical analysis | [Time integration](ode.md) of coupled oscillators, orbital motion and other systems of ODEs |
 | [`eulerStep`, `heunStep`, `ralstonStep`, `integrateAdaptive`](../js/numerical-analysis/adaptive.js) | Numerical analysis | [Fixed and adaptive explicit integration](adaptive.md) of non-stiff systems |
+| [`periodicDiffusion`, `diffusionGain`, `eulerDiffusion`](../js/numerical-analysis/diffusion.js) | Numerical analysis | [Explicit step limits](diffusion.md) for heat conduction and diffusion |
 | [Symplectic Euler, Verlet, Ruth and Yoshida steps](../js/numerical-analysis/symplectic.js) | Numerical analysis | [Separable Hamiltonian dynamics](symplectic.md), particle motion and oscillators |
 | [`solveLinear`](../js/linear-algebra/dense.js) | Linear algebra | [Dense systems](implicit.md), coupled equations and equilibrium calculations |
 | [Gradients, Jacobians, Hessians, Newton and implicit steps](../js/numerical-analysis/implicit.js) | Numerical analysis | [Differentiation, root finding and stiff systems](implicit.md) |

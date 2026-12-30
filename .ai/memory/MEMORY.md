@@ -8,6 +8,7 @@ Index of active memory files. One line per file.
 
 ## Results (`results/`)
 
+- [When diffusion grows](results/2026-12-29-diffusion.md) is the first interactive lab, a game (29 Dec 2026, settled 30 Dec).
 - [Phases II–V](results/2026-12-29-phases-two-to-five.md) cover implicit integration, solver comparisons and dynamical systems (29 Dec 2026, settled).
 - [Time integrators](results/2026-12-29-integrators.md) extend the explicit, adaptive and symplectic methods (29 Dec 2026, settled).
 - [Earlier lab backends](results/2026-12-29-oscillations.md) cover Lissajous curves, Fourier epicycles and elliptic integrals (29 Dec 2026, settled).
