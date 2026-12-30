@@ -1,14 +1,20 @@
 # When diffusion grows
 
-Start with a wave on a periodic grid. A heat equation should smooth it out.
-Why can a computer give a growing wave instead?
+Heat spreads and evens out. Why can a computer show a warm spot breaking into
+a sawtooth of hot and cold cells instead?
 
-In the [lab](../labs/diffusion/), choose **At limit** and **Next step**.
-The shortest wave turns upside down at every step. Choose **Above** and step
-again. The alternating peaks get taller, while a constant temperature stays put.
-The vertical axes show values relative to a unit initial peak, with a common
-scale that expands as needed. The dashed trace is the starting profile.
-The horizontal axis counts cells, with the first cell repeated on the right.
+In the [lab](../labs/diffusion/), play the warm spot with **Just below**, then with
+**Just above**. At first the two look alike. Then the long step brings up a wave that
+alternates from cell to cell, and it grows until it hides the heat. The mean
+temperature stays put throughout. The dashed line solves the same grid with exact time.
+
+The lower plot gives the reason before you play. Every wave that fits the ring is
+multiplied by its own gain at each step. Inside the band from −1 to 1 it shrinks or
+holds. Below −1 it flips and grows. The shortest wave leaves the band first.
+
+Drag across the upper plot to draw a start of your own. A start may hold none of the
+growing waves. With eight cells and a hot half, the step can be 5% too long and nothing goes
+wrong in exact arithmetic. Rounding can still set the growth off.
 
 ## Spatial frequencies
 
@@ -46,6 +52,21 @@ grid.maxStep;                                  // 0.25 seconds
 diffusionGain(grid.rate([4, 3]), grid.maxStep); // -1
 ```
 
+To follow the values themselves on one periodic axis, compare the two functions below.
+
+```js
+import { eulerDiffusion, exactDiffusion } from './js/numerical-analysis/index.js';
+
+// Values, spacing, diffusivity, step and number of steps.
+eulerDiffusion([1, 0, 0, 0], 1, 1, 0.25, 2); // [0.375, 0.25, 0.125, 0.25]
+// The same two half seconds with exact time.
+exactDiffusion([1, 0, 0, 0], 1, 1, 0.5);     // ≈ [0.4678, 0.2162, 0.0999, 0.2162]
+```
+
+`eulerDiffusion` takes unstable steps too, since showing them is the point. It refuses a
+result that overflows. `exactDiffusion` fades each wave by exp(−r t) and takes a time
+proportional to the square of the number of cells.
+
 Use arrays with one entry per axis. In SI units give metres and m²/s.
 The [implementation](../js/numerical-analysis/diffusion.js) rejects invalid
 indices, non-positive spacings and unresolved rate scales. The lab evaluates
@@ -56,7 +77,9 @@ comparison. Leave a safety margin in applications.
 The [tests](../tests/numerical-analysis/diffusion.test.mjs) enumerate all
 modes on grids of one to four dimensions. They apply the spatial stencil to
 cosines at the origin and compare rates within 3 × 10⁻¹⁴ in the tested units.
-They also check the exact sign reversal on an even grid.
+They also check the exact sign reversal on an even grid. The values after several
+Euler steps are compared with the gain of each wave, below and above the limit, and
+the exact values with the limit of short steps.
 
 ## Lean proof
 

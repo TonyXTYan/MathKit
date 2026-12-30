@@ -7,38 +7,53 @@
 .demo input { width: 100%; margin: 0; grid-column: 1 / -1; accent-color: var(--accent); min-height: 28px; }
 .demo output { font-variant-numeric: tabular-nums; color: var(--accent); }
 .demo .presets { display: flex; flex-wrap: wrap; gap: 8px; }
-.demo button { padding: 7px 12px; min-height: 40px; }
+.demo button { padding: 7px 12px; min-height: 44px; }
 .demo button:hover { border-color: var(--accent); }
+.demo button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.demo .run { display: grid; grid-template-columns: auto auto minmax(110px, 1fr); gap: 8px 12px; align-items: center; margin-top: 12px; }
+.demo #play { border-color: var(--accent); min-width: 5.6em; }
 .demo .stage { text-align: left; }
-.demo svg { background: var(--well); border-radius: var(--corner); }
+.demo .stage svg { background: var(--well); border-radius: var(--corner); user-select: none; -webkit-user-select: none; }
 .demo text { font: 14px var(--sans); fill: var(--text); }
-.demo .readings { display: flex; gap: 10px 32px; flex-wrap: wrap; border-block: 1px solid var(--line); padding: 12px 0; }
+.demo .draw { fill: transparent; cursor: crosshair; touch-action: pan-y; }
+.demo .readings { display: flex; gap: 10px 32px; flex-wrap: wrap; border-block: 1px solid var(--line); padding: 12px 0; margin-top: 14px; }
 .demo .readings span { color: var(--soft); font-size: 14px; }
 .demo .readings b { display: block; font: 18px var(--mono); color: var(--ink); }
-.demo h2 { font-size: 1.45rem; margin-top: 1em; }
+.demo h2 { font-size: 1.45rem; margin-top: 14px; }
 .demo p { margin-top: 6px; }
 </style>
 <section class="demo">
   <div class="stage">
-    <svg role="img" aria-label="Constant and fastest cosine modes on a periodic grid, with their initial shapes dashed"></svg>
-    <div class="readings">
-      <span>Step limit (s)<b id="limit"></b></span>
-      <span>Step Δt (s)<b id="dt"></b></span>
-      <span>Fastest gain<b id="gain"></b></span>
-      <span>After n steps<b id="amplitude"></b></span>
+    <svg>
+      <g id="scene" role="img" aria-label="Above, the temperature of each cell on the ring as bars, with the exact answer as a dashed line. Below, the gain in one step of each wave that fits the ring, with a shaded band from −1 to 1."></g>
+      <rect class="draw"/>
+    </svg>
+    <div class="run">
+      <button id="play">Play</button><button id="next">One step</button>
+      <div class="control"><label for="steps">Steps</label><output for="steps"></output><input type="range" id="steps" min="0" max="80" value="0"></div>
     </div>
     <h2 id="state" aria-live="polite"></h2>
     <p id="why"></p>
+    <div class="readings">
+      <span>Largest stable step (s)<b id="limit"></b></span>
+      <span>Your step (s)<b id="dt"></b></span>
+      <span>Hottest<b id="hot"></b></span>
+      <span>Coldest<b id="cold"></b></span>
+      <span>Mean<b id="mean"></b></span>
+    </div>
   </div>
   <div class="panel">
-    <div class="control"><label for="cells">Periodic cells</label><output for="cells"></output><input type="range" id="cells" min="4" max="24" value="15"></div>
-    <div class="control"><label for="percent">Step / limit</label><output for="percent"></output><input type="range" id="percent" min="0" max="110" value="95"></div>
-    <div class="presets">
-      <button data-fraction="50">Half</button><button data-fraction="100">At limit</button><button data-fraction="105">Above</button>
+    <div class="control"><label for="percent">Step, against the limit</label><output for="percent"></output><input type="range" id="percent" min="5" max="120" value="105"></div>
+    <div class="presets" role="group" aria-label="Steps to try">
+      <button data-percent="50">Half</button><button data-percent="95">Just below</button>
+      <button data-percent="100">At the limit</button><button data-percent="105">Just above</button>
     </div>
-    <div class="control"><label for="steps">Steps n</label><output for="steps"></output><input type="range" id="steps" min="0" max="16" value="5"></div>
-    <div class="presets"><button id="next">Next step</button><button id="reset">Reset</button></div>
-    <p>Cell spacing is 1 m and diffusivity is 1 m²/s. Each mode starts with unit amplitude. Dashed lines show the initial values. The last sample repeats the first.</p>
-    <p>Try an even cell count at the limit, then remove one cell. What happens to the largest allowed step?</p>
+    <div class="control"><label for="cells">Cells round the ring</label><output for="cells"></output><input type="range" id="cells" min="4" max="40" value="24"></div>
+    <div class="presets" role="group" aria-label="Starting temperatures">
+      <button data-shape="spot">Warm spot</button><button data-shape="half">Hot half</button><button data-shape="wave">Shortest wave</button>
+    </div>
+    <p>Or draw your own start: drag across the upper plot.</p>
+    <p>Each cell is 1 m wide and the diffusivity is 1 m²/s. The last cell is next to the first.</p>
+    <p>Set the step just above the limit and play. Which wave takes over, and could you have told from the lower plot?</p>
   </div>
 </section>
