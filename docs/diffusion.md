@@ -93,3 +93,55 @@ derives the stencil on a cosine, locates a fastest mode on every axis
 and proves the sharp modal bound in `stable_iff`. The theorem
 `gain_at_limit` explains the persistent sign flip. These results use
 exact real arithmetic. The JavaScript tests cover rounding separately.
+
+## Other backends
+
+The following implementations compute the spectrum and the signed gain.
+The field update `eulerDiffusion` is available in JavaScript. Use one entry
+per axis and number modes from zero in every language. Cell counts must
+be integers from 2 to 2⁵³ − 1.
+
+[Python](../python/diffusion.py), [Rust](../rust/diffusion.rs) and
+[Julia](../julia/diffusion.jl) use `periodic_diffusion` and `diffusion_gain`.
+The fields are `fastest`, `max_rate` and `max_step`. Evaluate a decay rate
+with `grid.rate(mode)`. In Rust pass slices, then check the returned `Result`.
+Python raises `ValueError` and Julia raises `ArgumentError` for invalid inputs.
+
+```python
+from python.diffusion import periodic_diffusion, diffusion_gain
+
+grid = periodic_diffusion([5, 4], [1, 0.5], 1)
+assert grid.fastest == (2, 2)
+assert grid.rate((2, 2)) == grid.rate((3, 2))
+assert diffusion_gain(grid.max_rate, 1.01 * grid.max_step) < -1
+```
+
+In [Wolfram Language](../wolfram/Diffusion.wl), call
+`g = PeriodicDiffusion[{8,6},{1,1},1]`, then
+`DiffusionGain[g["rate"][{4,3}], g["maxStep"]]`. The other association
+keys are `"fastest"` and `"maxRate"`. Invalid inputs return `$Failed`.
+The example checks run under Mathics, independently of a Wolfram installation.
+
+## Checks
+
+The [Python tests](../tests/test_diffusion.py) enumerate every mode of grids
+in one to four dimensions. They apply the stencil to cosines at the origin
+and compare rates within 3 × 10⁻¹⁴ in the tested units. Rust, [Julia](../tests/diffusion.jl)
+and [Wolfram Language](../tests/diffusion.wl) include the mixed 5 by 4 case
+and check the same sign reversal on the 8 by 6 grid. The [SymPy check](../symbolic/diffusion.py)
+constructs the periodic stencil matrices for 2 through 6 cells and compares
+their exact characteristic polynomials with the predicted spectra.
+
+```sh
+npm test
+python3 -m unittest discover -s tests -p 'test_diffusion.py'
+rustc --test rust/diffusion.rs -o /tmp/mathkit-diffusion && /tmp/mathkit-diffusion
+julia tests/diffusion.jl
+mathics -q -f tests/diffusion.wl
+python3 symbolic/diffusion.py
+lean lean/Diffusion.lean
+```
+
+[Lean checks in this kit](../lean/Diffusion.lean) cover folding frequency
+indices into the half-grid and rewriting an Euler update as multiplication
+by the gain.
