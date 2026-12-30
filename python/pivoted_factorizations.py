@@ -24,6 +24,11 @@ def _dot(a,b):
     for x,y in zip(a,b):
         v=_prod(x,y);t=_checked(s+v);c=_checked(c+((s-t)+v if abs(s)>=abs(v) else (v-t)+s));s=t
     return _checked(s+c)
+def _dot_mass(a,b):
+    s=0.
+    for x,y in zip(a,b):s=_checked(s+abs(_prod(x,y)))
+    return s
+def _near_cancel(value,mass,n):return mass>0 and abs(value)<=8*max(1,n)*EPS*mass
 def _mat(m,n,f):return [[f(i,j)+0. for j in range(n)] for i in range(m)]
 def _col(A,j,start=0):return [r[j] for r in A[start:]]
 def _flat(A):return [x for r in A for x in r]
@@ -99,23 +104,27 @@ def _rhs(b,m):
     if not _array(b) or len(b)!=m:raise ValueError('bad right-hand side')
     return _scale(b)
 def _back(U,b,n):
-    x=[0.]*n
-    for i in reversed(range(n)):x[i]=_div(_checked(b[i]-_dot(U[i][i+1:n],x[i+1:n])),U[i][i])
-    return x
-def _diagnostics(A,bscaled,bscale,ascale,normScaled,xscaled,Q):
+    x=[0.]*n;risk=False
+    for i in reversed(range(n)):
+        row,tail=U[i][i+1:n],x[i+1:n];v=_checked(b[i]-_dot(row,tail));risk=risk or _near_cancel(v,_checked(abs(b[i])+_dot_mass(row,tail)),n);x[i]=_div(v,U[i][i])
+    return x,risk
+def _diagnostics(A,bscaled,bscale,ascale,normScaled,xscaled,Q,cancellationRisk):
     ratio=_div(bscale,ascale);coefficients=[_prod(z,ratio) for z in xscaled];actual=[_div(z,ratio) for z in coefficients];S=[[_div(v,ascale) for v in r] for r in A]
     pred=[_dot(row,actual) for row in S];r=[_checked(v-p) for v,p in zip(bscaled,pred)];rn=_norm(r);bn=_norm(bscaled);xn=_norm(actual);den=_checked(_prod(normScaled,xn)+bn)
-    return dict(coefficients=coefficients,projection=[_prod(v,bscale) for v in pred],residual=[_prod(v,bscale) for v in r],residualNormScaled=rn,relativeResidual=(0. if rn==0 else None) if bn==0 else _div(rn,bn),backwardError=(0. if rn==0 else None) if den==0 else _div(rn,den),orthogonalityResidual=(0. if bn==0 else _div(_norm([_dot(_col(Q,i),r) for i in range(len(Q[0]))]),bn)) if Q is not None else None)
+    return dict(coefficients=coefficients,cancellationRisk=cancellationRisk,projection=[_prod(v,bscale) for v in pred],residual=[_prod(v,bscale) for v in r],residualNormScaled=rn,relativeResidual=(0. if rn==0 else None) if bn==0 else _div(rn,bn),backwardError=(0. if rn==0 else None) if den==0 else _div(rn,den),orthogonalityResidual=(0. if bn==0 else _div(_norm([_dot(_col(Q,i),r) for i in range(len(Q[0]))]),bn)) if Q is not None else None)
 def solve_pivoted_lu(A,b,tol=None):
     f=pivoted_lu(A,tol)
     if not f['fullRank']:raise ValueError('LU rank unresolved')
-    scaled,scale=_rhs(b,len(A));v=[0.]*len(A)
-    for i in range(len(v)):v[i]=_checked(scaled[f['permutation'][i]]-_dot(f['L'][i][:i],v[:i]))
-    return dict(**_diagnostics(A,scaled,scale,f['scale'],f['normScaled'],_back(f['U'],v,len(v)),None),factor=f)
+    scaled,scale=_rhs(b,len(A));v=[0.]*len(A);risk=False
+    for i in range(len(v)):
+        row,head,b0=f['L'][i][:i],v[:i],scaled[f['permutation'][i]];v[i]=_checked(b0-_dot(row,head));risk=risk or _near_cancel(v[i],_checked(abs(b0)+_dot_mass(row,head)),len(v))
+    x,backrisk=_back(f['U'],v,len(v));return dict(**_diagnostics(A,scaled,scale,f['scale'],f['normScaled'],x,None,risk or backrisk),factor=f)
 def least_squares_qr(A,b,tol=None):
     f=pivoted_qr(A,tol);m,n=len(A),len(A[0])
     if m<n or f['rank']!=n or f['ambiguous']:raise ValueError('QR requires unambiguous full column rank; use SVD for minimum norm')
-    scaled,scale=_rhs(b,m);y=[_dot(_col(f['Q'],j),scaled) for j in range(n)];v=_back(f['R'],y,n);x=[0.]*n
+    scaled,scale=_rhs(b,m);y=[_dot(_col(f['Q'],j),scaled) for j in range(n)];mass=[_dot_mass(_col(f['Q'],j),scaled) for j in range(n)];risk=any(_near_cancel(v,w,m) for v,w in zip(y,mass))
+    if risk and _norm(y)<=8*m*EPS*_norm(scaled):raise ValueError('unresolved projected RHS cancellation')
+    v,backrisk=_back(f['R'],y,n);x=[0.]*n
     for j in range(n):x[f['permutation'][j]]=v[j]
-    return dict(**_diagnostics(A,scaled,scale,f['scale'],f['normScaled'],x,f['Q']),factor=f)
+    return dict(**_diagnostics(A,scaled,scale,f['scale'],f['normScaled'],x,f['Q'],risk or backrisk),factor=f)
 basis_projection=least_squares_qr

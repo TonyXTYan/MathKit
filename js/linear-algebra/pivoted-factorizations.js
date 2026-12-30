@@ -11,6 +11,8 @@ function dot(a,b){
   for(let i=0;i<a.length;i++){const v=prod(a[i],b[i]),t=checked(s+v);c=checked(c+(Math.abs(s)>=Math.abs(v)?(s-t)+v:(v-t)+s));s=t;}
   return checked(s+c);
 }
+const dotMass=(a,b)=>a.reduce((s,x,i)=>checked(s+Math.abs(prod(x,b[i]))),0);
+const nearCancel=(value,mass,n)=>mass>0&&Math.abs(value)<=8*Math.max(1,n)*EPS*mass;
 const mat=(m,n,f)=>Array.from({length:m},(_,i)=>Array.from({length:n},(_,j)=>f(i,j)+0));
 const col=(A,j,start=0)=>A.slice(start).map(r=>r[j]);
 function scaleArray(a){
@@ -74,27 +76,30 @@ export function pivotedQR(A,tol){
     factorResidual:factorResidual(S,Q,R,permutation,true),orthogonalityResidual:norm(gram.flat())};
 }
 function rhs(b,m){if(!asArray(b)||b.length!==m)throw new RangeError('bad right-hand side');return scaleArray(Array.from(b));}
-function backSub(U,b,n){const x=Array(n).fill(0);for(let i=n-1;i>=0;i--)x[i]=div(checked(b[i]-dot(U[i].slice(i+1,n),x.slice(i+1,n))),U[i][i]);return x;}
-function diagnostics(A,bscaled,bscale,ascale,normScaled,xscaled,Q){
+function backSub(U,b,n){const x=Array(n).fill(0);let risk=false;for(let i=n-1;i>=0;i--){const row=U[i].slice(i+1,n),tail=x.slice(i+1,n),v=checked(b[i]-dot(row,tail));risk ||= nearCancel(v,checked(Math.abs(b[i])+dotMass(row,tail)),n);x[i]=div(v,U[i][i]);}return {x,risk};}
+function diagnostics(A,bscaled,bscale,ascale,normScaled,xscaled,Q,cancellationRisk){
   const ratio=div(bscale,ascale),coefficients=xscaled.map(z=>prod(z,ratio));
   const actual=coefficients.map(z=>div(z,ratio)),S=A.map(r=>Array.from(r,v=>div(v,ascale)));
   const pred=S.map(r=>dot(r,actual)),r=bscaled.map((v,i)=>checked(v-pred[i])),rn=norm(r),bn=norm(bscaled),xn=norm(actual);
   const den=checked(prod(normScaled,xn)+bn);
-  return {coefficients,projection:pred.map(v=>prod(v,bscale)),residual:r.map(v=>prod(v,bscale)),
+  return {coefficients,cancellationRisk,projection:pred.map(v=>prod(v,bscale)),residual:r.map(v=>prod(v,bscale)),
     residualNormScaled:rn,relativeResidual:bn===0?(rn===0?0:null):div(rn,bn),backwardError:den===0?(rn===0?0:null):div(rn,den),
     orthogonalityResidual:Q?(bn===0?0:div(norm(Q[0].map((_,i)=>dot(col(Q,i),r))),bn)):null};
 }
 export function solvePivotedLU(A,b,tol){
   const f=pivotedLU(A,tol);if(!f.fullRank)throw new RangeError('LU rank unresolved');
-  const {scaled,scale}=rhs(b,A.length),v=Array(A.length).fill(0);
-  for(let i=0;i<v.length;i++)v[i]=checked(scaled[f.permutation[i]]-dot(f.L[i].slice(0,i),v.slice(0,i)));
-  return {...diagnostics(A,scaled,scale,f.scale,f.normScaled,backSub(f.U,v,v.length),null),factor:f};
+  const {scaled,scale}=rhs(b,A.length),v=Array(A.length).fill(0);let risk=false;
+  for(let i=0;i<v.length;i++){const row=f.L[i].slice(0,i),head=v.slice(0,i),b0=scaled[f.permutation[i]];v[i]=checked(b0-dot(row,head));risk ||= nearCancel(v[i],checked(Math.abs(b0)+dotMass(row,head)),v.length);}
+  const back=backSub(f.U,v,v.length);return {...diagnostics(A,scaled,scale,f.scale,f.normScaled,back.x,null,risk||back.risk),factor:f};
 }
 export function leastSquaresQR(A,b,tol){
   const f=pivotedQR(A,tol),m=A.length,n=A[0].length;
   if(m<n||f.rank!==n||f.ambiguous)throw new RangeError('QR requires unambiguous full column rank; use SVD for minimum norm');
-  const {scaled,scale}=rhs(b,m),y=f.Q[0].map((_,j)=>dot(col(f.Q,j),scaled)),v=backSub(f.R,y,n),x=Array(n).fill(0);
-  for(let j=0;j<n;j++)x[f.permutation[j]]=v[j];
-  return {...diagnostics(A,scaled,scale,f.scale,f.normScaled,x,f.Q),factor:f};
+  const {scaled,scale}=rhs(b,m),y=f.Q[0].map((_,j)=>dot(col(f.Q,j),scaled)),mass=f.Q[0].map((_,j)=>dotMass(col(f.Q,j),scaled));
+  const risk=y.some((v,j)=>nearCancel(v,mass[j],m));
+  if(risk&&norm(y)<=8*m*EPS*norm(scaled))throw new RangeError("unresolved projected RHS cancellation");
+  const back=backSub(f.R,y,n),x=Array(n).fill(0);
+  for(let j=0;j<n;j++)x[f.permutation[j]]=back.x[j];
+  return {...diagnostics(A,scaled,scale,f.scale,f.normScaled,x,f.Q,risk||back.risk),factor:f};
 }
 export const basisProjection=leastSquaresQR;
