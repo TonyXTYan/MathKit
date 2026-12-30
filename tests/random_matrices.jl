@@ -24,8 +24,9 @@ end
     @test_throws ArgumentError ensemble_matrix("goe",typemin(Int),1,[])
     @test_throws ArgumentError ensemble_matrix("goe",typemax(UInt),1,[])
     @test_throws ArgumentError ensemble_matrix("goe",true,1,[0])
-    @test_throws ArgumentError ensemble_matrix("goe",1,1,[1e-101])
+    @test_throws ArgumentError ensemble_matrix("goe",1,1,[1e-71])
     @test_throws ArgumentError ensemble_matrix("goe",1,1,[true])
     @test_throws ArgumentError ensemble_matrix("goe",1,1,[Inf])
     @test_throws ArgumentError spectral_histogram([],[0,0])
+    @test ensemble_spectrum("wishart",1,1,[1e-70],[-1,1]).moment2>0
 end

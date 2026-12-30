@@ -10,7 +10,7 @@ pub fn ensemble_normals(kind:Ensemble,n:usize,m:usize,mut seed:u32)->Result<Vec<
 }
 pub type Matrix=Vec<Vec<f64>>;
 pub fn ensemble_matrix(kind:Ensemble,n:usize,m:usize,z:&[f64])->Result<(Matrix,Matrix),&'static str>{
-    let count=shape(kind,n,m)?;if z.len()!=count||z.iter().any(|x|!x.is_finite()||x.abs()>1e6||(*x!=0.&&x.abs()<1e-100)){return Err("bad normal variates")}
+    let count=shape(kind,n,m)?;if z.len()!=count||z.iter().any(|x|!x.is_finite()||x.abs()>1e6||(*x!=0.&&x.abs()<1e-70)){return Err("bad normal variates")}
     let mut re=vec![vec![0.;n];n];let mut im=re.clone();let mut p=0;
     if kind==Ensemble::Wishart{for i in 0..n{for j in i..n{let mut v=0.;for k in 0..m{v+=z[i*m+k]*z[j*m+k]/m as f64}re[i][j]=v;re[j][i]=v}}}
     else{for i in 0..n{for j in i..n{let scale=match(kind,i==j){(Ensemble::Goe,true)=>(2./n as f64).sqrt(),(Ensemble::Gue,false)=>1./(2.*n as f64).sqrt(),_=>1./(n as f64).sqrt()};let v=z[p]*scale;p+=1;re[i][j]=v;re[j][i]=v;if kind==Ensemble::Gue&&i!=j{let v=z[p]*scale;p+=1;im[i][j]=v;im[j][i]=-v}}}}
@@ -63,9 +63,10 @@ pub fn ensemble_spectrum(kind:Ensemble,n:usize,m:usize,z:&[f64],edges:&[f64])->R
     #[test]fn guards(){
         assert_eq!(spectral_histogram(&[-2.,-1.,0.,1.,2.],&[-1.,0.,1.]).unwrap(),Histogram{counts:vec![1,2],below:1,above:1});
         assert_eq!(ensemble_normals(Ensemble::Gue,3,3,42),ensemble_normals(Ensemble::Gue,3,3,42));
-        assert!(ensemble_matrix(Ensemble::Goe,1,1,&[1e-101]).is_err());
+        assert!(ensemble_matrix(Ensemble::Goe,1,1,&[1e-71]).is_err());
         assert!(ensemble_matrix(Ensemble::Goe,1,1,&[f64::INFINITY]).is_err());
         assert!(ensemble_matrix(Ensemble::Goe,usize::MAX,1,&[]).is_err());
         assert!(spectral_histogram(&[],&[0.,0.]).is_err());
+        assert!(ensemble_spectrum(Ensemble::Wishart,1,1,&[1e-70],&[-1.,1.]).unwrap().moment2>0.);
     }
 }

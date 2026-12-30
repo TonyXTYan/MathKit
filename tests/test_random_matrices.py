@@ -17,8 +17,9 @@ class TestRandomMatrices(unittest.TestCase):
     def test_bounds(self):
         self.assertEqual(spectral_histogram([-2,-1,0,1,2],[-1,0,1]),dict(counts=[1,2],below=1,above=1))
         self.assertEqual(ensemble_normals('gue',3,3,42),ensemble_normals('gue',3,3,42))
-        for args in [('goe',1,2,[0]),('goe',17,17,[]),('gue',2,2,[0,0,0]),('goe',1,1,[1e-101]),('goe',1,1,[True]),('goe',1,1,[float('inf')]),('goe',True,1,[0])]:
+        for args in [('goe',1,2,[0]),('goe',17,17,[]),('gue',2,2,[0,0,0]),('goe',1,1,[1e-71]),('goe',1,1,[True]),('goe',1,1,[float('inf')]),('goe',True,1,[0])]:
             with self.assertRaises(ValueError): ensemble_matrix(*args)
         for edges in [[0,0],[0,float('nan')],[1,0]]:
             with self.assertRaises(ValueError): spectral_histogram([],edges)
         with self.assertRaises(ValueError): ensemble_normals('goe',1,1,-1)
+        self.assertGreater(ensemble_spectrum('wishart',1,1,[1e-70],[-1,1])['moment2'],0)

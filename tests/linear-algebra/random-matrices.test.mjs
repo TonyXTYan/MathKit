@@ -16,7 +16,8 @@ test('ensemble domain, exact histogram boundaries and seeded replay',()=>{
   assert.deepEqual(spectralHistogram([-2,-1,0,1,2],[-1,0,1]),{counts:[1,2],below:1,above:1});
   assert.deepEqual(ensembleNormals('gue',3,3,42),ensembleNormals('gue',3,3,42));
   assert.notDeepEqual(ensembleNormals('gue',3,3,42),ensembleNormals('gue',3,3,43));
-  for(const args of [['goe',1,2,[0]],['goe',17,17,[]],['gue',2,2,[0,0,0]],['goe',1,1,[1e-101]],['goe',1,1,[true]],['goe',1,1,[Infinity]],['goe',1,1,Array(1)]])assert.throws(()=>ensembleMatrix(...args));
+  for(const args of [['goe',1,2,[0]],['goe',17,17,[]],['gue',2,2,[0,0,0]],['goe',1,1,[1e-71]],['goe',1,1,[true]],['goe',1,1,[Infinity]],['goe',1,1,Array(1)]])assert.throws(()=>ensembleMatrix(...args));
   for(const edges of [[0,0],[0,NaN],[1,0]])assert.throws(()=>spectralHistogram([],edges));
   assert.throws(()=>ensembleNormals('goe',1,1,-1));
+  assert.ok(ensembleSpectrum('wishart',1,1,[1e-70],[-1,1]).moment2>0);
 });

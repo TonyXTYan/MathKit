@@ -15,7 +15,7 @@ export function ensembleNormals(kind,n,m,seed) {
 }
 export function ensembleMatrix(kind,n,m,z) {
   const count=shape(kind,n,m);
-  if(!Array.isArray(z)||z.length!==count||Array.from(z).some(x=>!Number.isFinite(x)||Math.abs(x)>1e6||(x!==0&&Math.abs(x)<1e-100))) throw new RangeError('bad normal variates');
+  if(!Array.isArray(z)||z.length!==count||Array.from(z).some(x=>!Number.isFinite(x)||Math.abs(x)>1e6||(x!==0&&Math.abs(x)<1e-70))) throw new RangeError('bad normal variates');
   const re=Array.from({length:n},()=>Array(n).fill(0)), im=re.map(r=>r.slice());
   let p=0;
   if(kind==='wishart') {

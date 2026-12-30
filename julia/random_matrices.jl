@@ -21,7 +21,7 @@ function ensemble_normals(kind,n,m,seed)
 end
 function ensemble_matrix(kind,n,m,z)
     n,m,count=shape(kind,n,m)
-    z isa Union{AbstractVector,Tuple} && length(z)==count && all(x->x isa Union{Integer,AbstractFloat} && !(x isa Bool) && isfinite(x) && -1e6<=x<=1e6 && (x==0 || abs(Float64(x))>=1e-100),z) || throw(ArgumentError("bad normal variates"))
+    z isa Union{AbstractVector,Tuple} && length(z)==count && all(x->x isa Union{Integer,AbstractFloat} && !(x isa Bool) && isfinite(x) && -1e6<=x<=1e6 && (x==0 || abs(Float64(x))>=1e-70),z) || throw(ArgumentError("bad normal variates"))
     z=Float64[x for x in z]; re=zeros(n,n); im=zeros(n,n); p=1
     for i in 1:n, j in i:n
         if kind=="wishart"
