@@ -8,7 +8,8 @@
     "./dynamical-systems": "./js/dynamical-systems/index.js",
     "./linear-algebra": "./js/linear-algebra/index.js",
     "./numerical-analysis": "./js/numerical-analysis/index.js",
-    "./special-functions": "./js/special-functions/index.js"
+    "./special-functions": "./js/special-functions/index.js",
+    "./algebra-number-theory": "./js/algebra-number-theory/index.js"
   },
   "scripts": {
     "test": "node --test 'tests/**/*.test.mjs'"
