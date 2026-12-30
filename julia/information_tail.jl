@@ -78,7 +78,7 @@ function huffman_decode_exact(input,bits)
 end
 logs(p)=p<=SCALE÷2 ? (log(p/SCALE),log1p(-p/SCALE)) : (log1p(-(SCALE-p)/SCALE),log((SCALE-p)/SCALE))
 function bernoulli_cgf_reference(p,theta)
-    p=integer(p,0,SCALE);theta isa Real&&!(theta isa Bool)&&isfinite(theta)&&abs(theta)<=1000||throw(ArgumentError("invalid tilt"))
+    p=integer(p,0,SCALE);theta isa Real&&!(theta isa Bool)&&isfinite(theta)&&-1000<=theta<=1000||throw(ArgumentError("invalid tilt"))
     t=Float64(theta);isfinite(t)&&t==theta||throw(ArgumentError("tilt must be representable in binary64"))
     p==0&&return (cgf=0.0,tiltedMean=0.0,tiltedVariance=0.0)
     p==SCALE&&return (cgf=t,tiltedMean=1.0,tiltedVariance=0.0)

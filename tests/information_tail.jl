@@ -59,3 +59,24 @@ end
     @test huffman_decode_exact(UInt8[250,250],huffman_encode_exact(UInt8[250,250],UInt8[0,1,0]))==[0,1,0]
     @test binomial_tail_rate_reference(UInt16(4096),UInt16(2049),UInt32(500000))==binomial_tail_rate_reference(4096,2049,500000)
 end
+
+@testset "Tilt interval before integer conversion" begin
+    for T in (Int16,Int32,Int64,Int128)
+        @test_throws ArgumentError bernoulli_cgf_reference(1000000,typemin(T))
+        @test_throws ArgumentError bernoulli_cgf_reference(500000,typemin(T))
+        @test_throws ArgumentError bernoulli_cgf_reference(500000,T(-1001))
+        @test_throws ArgumentError bernoulli_cgf_reference(500000,T(1001))
+        for t in (-1000,1000)
+            @test bernoulli_cgf_reference(500000,T(t))==bernoulli_cgf_reference(500000,Float64(t))
+        end
+    end
+    for t in (typemin(Int8),typemax(Int8),UInt8(255),UInt16(1000),UInt64(1000),UInt128(1000),big(-1000),big(1000))
+        @test bernoulli_cgf_reference(500000,t)==bernoulli_cgf_reference(500000,Float64(t))
+    end
+    for t in (UInt16(1001),typemax(UInt64),typemax(UInt128),big(-1001),big(1001),-big(2)^200,big(2)^200,true,false,prevfloat(-1000.0),nextfloat(1000.0))
+        @test_throws ArgumentError bernoulli_cgf_reference(500000,t)
+    end
+    for p in (0,500000,1000000), t in (-1000.0,1000.0)
+        @test bernoulli_cgf_reference(p,BigInt(t))==bernoulli_cgf_reference(p,t)
+    end
+end
