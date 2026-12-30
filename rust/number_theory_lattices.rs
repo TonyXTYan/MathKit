@@ -30,3 +30,20 @@ pub fn reduce_lattice(a:V,b:V)->Result<Reduced,&'static str>{
         v=w;
     }Err("Gauss step budget exhausted")
 }
+#[cfg(test)]mod tests{
+    use super::*;
+    fn arr(s:&str)->Vec<i64>{s.split(',').map(|x|x.parse().unwrap()).collect()}
+    fn vec2(s:&str)->V{let a=arr(s);[a[0],a[1]]}
+    fn pair(s:&str)->[V;2]{let a=arr(s);[[a[0],a[1]],[a[2],a[3]]]}
+    #[test]fn fixtures(){for l in include_str!("../tests/fixtures/number-theory-lattices.txt").lines(){
+        let p=l.split('|').collect::<Vec<_>>();
+        if p[0]=="cf"{let v=p[3].split(';').map(|s|{let a=arr(s);[a[0],a[1],a[2],a[3],a[4]]}).collect::<Vec<_>>();assert_eq!(continued_fraction(p[1].parse().unwrap(),p[2].parse().unwrap()).unwrap(),v);}
+        else{assert_eq!(reduce_lattice(vec2(p[1]),vec2(p[2])).unwrap(),Reduced{basis:pair(p[3]),transform:pair(p[4]),determinant:p[5].parse().unwrap(),reciprocal_numerators:pair(p[6]),reciprocal_denominator:p[7].parse().unwrap(),steps:p[8].parse().unwrap()});}
+    }}
+    #[test]fn guards(){
+        assert_eq!(continued_fraction(-1,2).unwrap(),vec![[-1,-1,1,1,2],[2,-1,2,0,4]]);
+        for &(a,b) in &[(1,0),(1,-1),(1000001,1),(i64::MIN,1)]{assert!(continued_fraction(a,b).is_err());}
+        for &(a,b) in &[([1,2],[2,4]),([10001,0],[0,1]),([i64::MIN,0],[0,1])]{assert!(reduce_lattice(a,b).is_err());}
+        assert_eq!(reduce_lattice([2,0],[1,2]).unwrap().steps,0);
+    }
+}

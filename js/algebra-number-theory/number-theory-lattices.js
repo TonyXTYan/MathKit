@@ -2,6 +2,7 @@
 const isInt=(x,cap)=>Number.isSafeInteger(x)&&Math.abs(x)<=cap;
 export function continuedFraction(a,b) {
   if(!isInt(a,1e6)||!isInt(b,1e6)||b<=0)throw new RangeError('bad rational');
+  a+=0;
   let n=a,d=b,p0=0,p1=1,q0=1,q1=0;
   const rows=[];
   while(d!==0) {
@@ -19,15 +20,16 @@ export function reduceLattice(a,b) {
   if(!validVec(a)||!validVec(b))throw new RangeError('bad lattice coordinates');
   const determinant=det(a,b);
   if(determinant===0)throw new RangeError('dependent basis');
+  a=a.map(x=>x+0);b=b.map(x=>x+0);
   let u=a.slice(),v=b.slice();
   for(let steps=0;steps<=128;steps++) {
     if(norm(v)<norm(u))[u,v]=[v,u];
     const s=norm(u),d=dot(u,v);
     if(2*Math.abs(d)<=s) {
-      const coeff=w=>[det(w,b)/determinant,det(a,w)/determinant];
+      const coeff=w=>[det(w,b)/determinant+0,det(a,w)/determinant+0];
       const D=det(u,v),sign=Math.sign(D);
       return {basis:[u,v],transform:[coeff(u),coeff(v)],determinant:D,
-        reciprocalNumerators:[[sign*v[1],-sign*v[0]],[-sign*u[1],sign*u[0]]],
+        reciprocalNumerators:[[sign*v[1]+0,-sign*v[0]+0],[-sign*u[1]+0,sign*u[0]+0]],
         reciprocalDenominator:Math.abs(D),steps};
     }
     if(steps===128)break;
