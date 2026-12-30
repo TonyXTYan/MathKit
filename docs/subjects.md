@@ -30,6 +30,7 @@ things and says nothing about what comes next.
 | Entry | Subject | Used for |
 | --- | --- | --- |
 | [`crossProductMatrix`, `rotationMatrix`](../js/linear-algebra/rotation.js) | Linear algebra | Rigid bodies, angular velocity, changes of frame, computer graphics |
+| [Complex maps and Laurent contours](complex-contours.md) | Complex analysis | Domain colouring, conformal maps, winding, residue predictions and contour quadrature |
 | [`ellipticK`, `ellipticKFromComplement`, `ellipticE`](../js/special-functions/elliptic.js) | Special functions | Nonlinear pendulum periods, perimeters of ellipses |
 | [`lissajous`, `fourierCoefficients`, `fourierPoint`](../js/analysis/fourier.js) | Harmonic analysis | Frequency ratios, Fourier epicycles, periodic signal reconstruction |
 | [`midpointStep`, `rk4Step`](../js/numerical-analysis/ode.js) | Numerical analysis | [Time integration](ode.md) of coupled oscillators, orbital motion and other systems of ODEs |
