@@ -1,0 +1,24 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","Sl2Clifford.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=integer/@StringSplit[s,","];
+fmt[x_]:=If[StringQ[x],x,ToString[x,InputForm]];
+csv[a_]:=StringRiffle[fmt/@a,","];
+mat[a_]:=StringRiffle[csv/@a,";"];
+towers[s_]:=StringRiffle[(ToString[#["highestWeight"]]<>","<>ToString[#["casimir"]]<>":"<>StringRiffle[mat/@#["tower"],"~"]&/@s),"/"];
+rr[r_Association]:={ToString[r["highestWeight"]],ToString[r["dimension"]],csv[r["weights"]],csv[r["raising"]],csv[r["lowering"]],csv[r["metricDiagonal"]],csv[r["commutatorDiagonal"]],csv[r["casimirDiagonal"]]};
+tr[r_Association]:={ToString[r["dimension"]],towers[r["summands"]]};
+cr[r_Association]:=Module[{p=r["pauliRepresentation"]},Join[csv/@(r/@{"product","reverseA","reverseB","reverseProduct","normA","normB"}),{If[p===Null,"null",StringRiffle[mat/@(p/@{"left","right","product","matrixProduct"}),"/"]]}]];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","sl2-clifford.txt"}],"Lines"];
+checks=Table[Module[{f=StringSplit[line,"|"],r},Switch[f[[1]],
+ "R",r=Sl2Representation[integer[f[[2]]]];VerificationTest[If[r===$Failed,$Failed,rr[r]],Drop[f,2]],
+ "T",r=Sl2TensorDecomposition[integer[f[[2]]],integer[f[[3]]]];VerificationTest[If[r===$Failed,$Failed,tr[r]],Drop[f,3]],
+ "C",r=CliffordProduct[ints[f[[2]]],ints[f[[3]]],ints[f[[4]]]];VerificationTest[If[r===$Failed,$Failed,cr[r]],Drop[f,4]]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],122],
+ VerificationTest[Sl2Representation[13],$Failed],
+ VerificationTest[Sl2TensorDecomposition[7,1],$Failed],
+ VerificationTest[CliffordProduct[{0},{0,0},{0,0}],$Failed],
+ VerificationTest[CliffordProduct[{1},{0,True},{0,0}],$Failed],
+ VerificationTest[CliffordProduct[{-1},{0,1},{0,1}]["product"],{-1,0}]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
