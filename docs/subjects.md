@@ -42,3 +42,5 @@ things and says nothing about what comes next.
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
+
+See [distribution pairing and finite Haar](distribution-haar.md) for exact polynomial pairings, box approximate identities, weak jump boundaries and dyadic wavelet energy.
