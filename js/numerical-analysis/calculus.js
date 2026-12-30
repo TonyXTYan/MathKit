@@ -47,12 +47,18 @@ function quadrature(f, lo, hi, n, simpson) {
   let sum = 0, correction = 0, previous = lo;
   for (let i = 0; i <= n; i++) {
     const x = i === n ? hi : finite(lo+i*h);
-    if (i > 0 && !(x > previous && x <= hi)) throw new RangeError('Grid spacing is unresolved');
+    if (i > 0 && !(x > previous && x <= hi &&
+        Math.abs((x-previous)/h-1) <= 1e-8))
+      throw new RangeError('Grid spacing is unresolved or materially unequal');
     previous = x;
     // Sum a weighted average first, to avoid overflowing n large function values.
     const w = simpson ? ((i === 0 || i === n ? 1 : i%2 ? 4 : 2)/(3*n))
                       : ((i === 0 || i === n ? 0.5 : 1)/n);
-    const term = finite(w*finite(f(x)) - correction), next = finite(sum+term);
+    const value = finite(f(x)), weighted = finite(w*value);
+    // Later multiplication by a wide interval could amplify a lost term.
+    if (value !== 0 && Math.abs(weighted) < 2**-1022)
+      throw new RangeError('Weighted quadrature term is under-resolved');
+    const term = finite(weighted-correction), next = finite(sum+term);
     correction = finite((next-sum)-term);
     sum = next;
   }

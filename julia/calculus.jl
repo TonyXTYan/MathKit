@@ -35,7 +35,16 @@ function derivative_coefficients(a)
     a = vector(a)
     length(a) == 1 ? [0.0] : [finite((i-1)*a[i]) for i in 2:length(a)]
 end
-antiderivative_coefficients(a) = [0.0; [v/i for (i,v) in enumerate(vector(a))]]
+function antiderivative_coefficients(a)
+    result = [0.0]
+    for (i,v) in enumerate(vector(a))
+        c = v/i
+        i > 1 && v != 0 && abs(c) < floatmin(Float64) &&
+            throw(ArgumentError("Primitive coefficient is under-resolved"))
+        push!(result,c)
+    end
+    result
+end
 function polynomial_integral(a,lo,hi)
     a,lo,hi = vector(a),finite(lo),finite(hi)
     lo == hi && return 0.0
@@ -92,11 +101,16 @@ function quadrature(f,lo,hi,n,use_simpson)
     previous = lo
     for i in 0:n
         x = i == n ? hi : finite(lo+i*h)
-        (i == 0 || previous < x <= hi) || throw(ArgumentError("Grid spacing is unresolved"))
+        (i == 0 || (previous < x <= hi && abs((x-previous)/h-1) <= 1e-8)) ||
+            throw(ArgumentError("Grid spacing is unresolved or materially unequal"))
         previous = x
         w = use_simpson ? ((i == 0 || i == n ? 1 : isodd(i) ? 4 : 2)/(3*n)) :
                           ((i == 0 || i == n ? 0.5 : 1)/n)
-        term = finite(w*finite(f(x))-correction)
+        value = finite(f(x))
+        weighted = finite(w*value)
+        value != 0 && abs(weighted) < floatmin(Float64) &&
+            throw(ArgumentError("Weighted quadrature term is under-resolved"))
+        term = finite(weighted-correction)
         nxt = finite(total+term)
         correction = finite((nxt-total)-term)
         total = nxt

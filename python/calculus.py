@@ -1,5 +1,6 @@
 """Polynomial calculus, Newton interpolation, fixed-grid quadrature."""
 from math import isfinite
+from sys import float_info
 
 
 def _finite(x):
@@ -44,7 +45,14 @@ def derivative_coefficients(a):
 
 
 def antiderivative_coefficients(a):
-    return [0.0] + [v/(i+1) for i, v in enumerate(_vector(a))]
+    result = [0.0]
+    for i, v in enumerate(_vector(a), 1):
+        c = v/i
+        # Under-resolved coefficient division can be amplified by evaluation.
+        if i > 1 and v != 0 and abs(c) < float_info.min:
+            raise ValueError("Primitive coefficient is under-resolved")
+        result.append(c)
+    return result
 
 
 def polynomial_integral(a, lo, hi):
@@ -106,14 +114,18 @@ def _quadrature(f, lo, hi, n, use_simpson):
     previous = lo
     for i in range(n+1):
         x = hi if i == n else _finite(lo+i*h)
-        if i and not previous < x <= hi:
-            raise ValueError("Grid spacing is unresolved")
+        if i and not (previous < x <= hi and abs((x-previous)/h-1) <= 1e-8):
+            raise ValueError("Grid spacing is unresolved or materially unequal")
         previous = x
         if use_simpson:
             w = (1 if i in (0, n) else 4 if i % 2 else 2)/(3*n)
         else:
             w = (0.5 if i in (0, n) else 1)/n
-        term = _finite(w*_finite(f(x))-correction)
+        value = _finite(f(x))
+        weighted = _finite(w*value)
+        if value != 0 and abs(weighted) < float_info.min:
+            raise ValueError("Weighted quadrature term is under-resolved")
+        term = _finite(weighted-correction)
         nxt = _finite(total+term)
         correction = _finite((nxt-total)-term)
         total = nxt

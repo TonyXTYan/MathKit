@@ -66,3 +66,24 @@ test('reject sparse, malformed, nonfinite, collapsed-grid and overflowing operat
   assert.throws(()=>trapezoid(()=>Infinity,0,1,1),RangeError);
   assert.throws(()=>simpson(()=>1e308,0,2,2),RangeError);
 });
+
+test('reject materially unequal rounded grids and under-resolved scale conversions',()=>{
+  const a=1e16, b=a+6; // ideal middle offset 3; binary64 rounds it to 4.
+  for (const rule of [trapezoid,simpson]) {
+    assert.throws(()=>rule(x=>x-a,a,b,2),/materially unequal/);
+    assert.throws(()=>rule(x=>x-a,b,a,2),/materially unequal/);
+    assert.throws(()=>rule(()=>Number.MIN_VALUE,0,1e308,8),/Weighted quadrature term/);
+    assert.throws(()=>rule(()=>2**-1022,1e308,0,8),/Weighted quadrature term/);
+    near(rule(x=>1+x,0,1,10000),1.5); // ordinary decimal spacing still usable.
+    near(rule(x=>1+x,1,0,10000),-1.5);
+    assert.equal(rule(()=>0,0,1e308,8),0);
+  }
+  for (const v of [Number.MIN_VALUE,3*Number.MIN_VALUE,-Number.MIN_VALUE,-3*Number.MIN_VALUE]) {
+    assert.throws(()=>antiderivativeCoefficients([0,v]),/Primitive coefficient/);
+    assert.throws(()=>polynomialIntegral([0,v],0,1e162),/Primitive coefficient/);
+    assert.throws(()=>polynomialIntegral([0,v],1e162,0),/Primitive coefficient/);
+  }
+  // Divisor one, the exact zero coefficient, and zero width need no lossy normalisation.
+  assert.deepEqual(antiderivativeCoefficients([Number.MIN_VALUE,0]),[0,Number.MIN_VALUE,0]);
+  assert.equal(polynomialIntegral([0,Number.MIN_VALUE],1,1),0);
+});

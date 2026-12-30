@@ -72,6 +72,36 @@ def fixture_rows():
         yield kind
 
 
+def check_under_resolution_references():
+    # Exact binary64 inputs: the adverse affine middle point is 10^16+3
+    # and cannot be represented, but both ideal-grid rules integrate it exactly.
+    base, span = s.Integer(10)**16, s.Integer(6)
+    a = [-base, s.S.One]
+    assert quadrature_reference(a, base, base+span, 2) == (18, 18)
+    assert quadrature_reference(a, base+span, base, 2) == (-18, -18)
+    assert integral(a, base, base+span) == 18
+    assert float(base+3) == float(base+4)  # the realised node is materially unequal.
+
+    # Tiny input coefficients are exact rationals; primitive normalisation
+    # underflows in binary64, although the integrals are order-one.
+    unit = s.Rational(1, 2**1074)
+    hi = s.Rational(*float(1e162).as_integer_ratio())
+    for m, expected in ((1,2.4703282292062325),(3,7.410984687618697)):
+        p = [s.S.Zero, m*unit]
+        exact = integral(p, s.S.Zero, hi)
+        assert exact == m*unit*hi**2/2
+        assert abs(float(exact)-expected) < 1e-14
+        assert integral(p, hi, s.S.Zero) == -exact
+
+    # An ordinary-sized constant integral can hide subnormal weighted terms.
+    width = s.Rational(*float(1e308).as_integer_ratio())
+    tiny_normal = s.Rational(1, 2**1022)
+    exact = integral([tiny_normal], s.S.Zero, width)
+    assert exact == tiny_normal*width and 2 < exact < 3
+    assert quadrature_reference([tiny_normal], s.S.Zero, width, 8) == (exact, exact)
+
+
 if __name__ == "__main__":
     checked = list(fixture_rows())
-    print(f"{len(checked)} exact calculus fixtures checked with SymPy")
+    check_under_resolution_references()
+    print(f"{len(checked)} exact calculus fixtures and adverse-scale references checked with SymPy")

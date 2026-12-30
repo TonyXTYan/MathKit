@@ -37,7 +37,16 @@ pub fn derivative_coefficients(a: &[f64]) -> CalcResult<Vec<f64>> {
 }
 pub fn antiderivative_coefficients(a: &[f64]) -> CalcResult<Vec<f64>> {
     vector(a)?;
-    Ok(std::iter::once(0.0).chain(a.iter().enumerate().map(|(i,&v)| v/(i+1) as f64)).collect())
+    let mut c = Vec::with_capacity(a.len()+1);
+    c.push(0.0);
+    for (i,&v) in a.iter().enumerate() {
+        let q = v/(i+1) as f64;
+        if i > 0 && v != 0.0 && q.abs() < f64::MIN_POSITIVE {
+            return Err("Primitive coefficient is under-resolved");
+        }
+        c.push(q);
+    }
+    Ok(c)
 }
 pub fn polynomial_integral(a: &[f64], lo: f64, hi: f64) -> CalcResult<f64> {
     vector(a)?; finite(lo)?; finite(hi)?;
@@ -93,14 +102,21 @@ fn quadrature(f: impl Fn(f64) -> f64, mut lo: f64, mut hi: f64, n: usize, simpso
     let (mut total,mut correction,mut previous) = (0.0,0.0,lo);
     for i in 0..=n {
         let x = if i == n { hi } else { finite(lo+i as f64*h)? };
-        if i > 0 && !(x > previous && x <= hi) { return Err("Grid spacing is unresolved"); }
+        if i > 0 && !(x > previous && x <= hi && ((x-previous)/h-1.0).abs() <= 1e-8) {
+            return Err("Grid spacing is unresolved or materially unequal");
+        }
         previous = x;
         let w = if simpson {
             (if i == 0 || i == n {1.0} else if i%2 != 0 {4.0} else {2.0})/(3.0*n as f64)
         } else {
             (if i == 0 || i == n {0.5} else {1.0})/n as f64
         };
-        let term = finite(w*finite(f(x))?-correction)?;
+        let value = finite(f(x))?;
+        let weighted = finite(w*value)?;
+        if value != 0.0 && weighted.abs() < f64::MIN_POSITIVE {
+            return Err("Weighted quadrature term is under-resolved");
+        }
+        let term = finite(weighted-correction)?;
         let next = finite(total+term)?;
         correction = finite((next-total)-term)?;
         total = next;
@@ -163,6 +179,34 @@ mod tests {
         assert_eq!(derivative_coefficients(&[2.0]).unwrap(),vec![0.0]);
         assert_eq!(trapezoid(|_|panic!("zero width"),3.0,3.0,1).unwrap(),0.0);
         near(trapezoid(|_|1e308,0.0,0.1,100).unwrap(),1e307);
+    }
+    #[test]
+    fn under_resolved_grid_and_scale() {
+        let (a,b) = (1e16,1e16+6.0);
+        let min = f64::from_bits(1);
+        let shifted = |x| x-1e16;
+        let tiny = |_| f64::from_bits(1);
+        let normal = |_| f64::MIN_POSITIVE;
+        let affine = |x| 1.0+x;
+        let zero = |_| 0.0;
+        type Rule = fn(fn(f64)->f64,f64,f64,usize)->CalcResult<f64>;
+        let rules: [Rule;2] = [|f,a,b,n| trapezoid(f,a,b,n), |f,a,b,n| simpson(f,a,b,n)];
+        for rule in rules {
+            assert_eq!(rule(shifted,a,b,2),Err("Grid spacing is unresolved or materially unequal"));
+            assert_eq!(rule(shifted,b,a,2),Err("Grid spacing is unresolved or materially unequal"));
+            assert_eq!(rule(tiny,0.0,1e308,8),Err("Weighted quadrature term is under-resolved"));
+            assert_eq!(rule(normal,1e308,0.0,8),Err("Weighted quadrature term is under-resolved"));
+            near(rule(affine,0.0,1.0,10000).unwrap(),1.5);
+            near(rule(affine,1.0,0.0,10000).unwrap(),-1.5);
+            assert_eq!(rule(zero,0.0,1e308,8).unwrap(),0.0);
+        }
+        for v in [min,3.0*min,-min,-3.0*min] {
+            assert_eq!(antiderivative_coefficients(&[0.0,v]),Err("Primitive coefficient is under-resolved"));
+            assert_eq!(polynomial_integral(&[0.0,v],0.0,1e162),Err("Primitive coefficient is under-resolved"));
+            assert_eq!(polynomial_integral(&[0.0,v],1e162,0.0),Err("Primitive coefficient is under-resolved"));
+        }
+        assert_eq!(antiderivative_coefficients(&[min,0.0]).unwrap(),vec![0.0,min,0.0]);
+        assert_eq!(polynomial_integral(&[0.0,min],1.0,1.0).unwrap(),0.0);
     }
     #[test]
     fn invalid() {

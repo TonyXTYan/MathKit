@@ -33,14 +33,23 @@ reject nonfinite intermediates instead of returning NaN or Infinity.
   d ← xd + v, v ← xv + aᵢ, starting at zero. These are p″, p′ and p.
   The loop is linear in the number of coefficients.
 - `derivativeCoefficients(a)` returns [(i+1)aᵢ₊₁]; constants return [0].
-  `antiderivativeCoefficients(a)` returns [0,a₀,a₁/2,…].
+  `antiderivativeCoefficients(a)` returns [0,a₀,a₁/2,…]. In binary64
+  it conservatively refuses any nonzero coefficient whose division by an
+  integer greater than one would produce a subnormal result or round to
+  zero. This may refuse some exactly representable subnormal coefficients,
+  but avoids silent severe relative errors when the primitive is evaluated
+  on a wide interval. Exact Wolfram inputs retain exact normalisation.
 - `polynomialIntegral(a,lo,hi)` integrates the polynomial exactly in real
   arithmetic. Instead of subtracting two potentially close primitive values
   F(hi)−F(lo), it carries the divided difference q of each Horner tail:
   q ← lo q + p, p ← hi p + cᵢ, where c normalises coefficients of F.
   Return (hi−lo)q. This avoids one source of endpoint cancellation; it
-  does not eliminate poor conditioning, underflow or overflow. Equal limits
-  give zero, reversed limits negate the exact result.
+  does not eliminate poor conditioning, other underflow or overflow. The
+  normalisation guard above also applies to this integral: for example
+  p(x) = 2⁻¹⁰⁷⁴ x integrated from zero to binary64 10¹⁶² is about 2.47,
+  even though its primitive coefficient 2⁻¹⁰⁷⁵ rounds to zero in binary64.
+  This input is refused rather than returning zero. Equal limits give zero,
+  reversed limits negate the exact result.
 - `newtonCoefficients(nodes,values)` builds the divided-difference table in
   place, descending i for every order k: cᵢ ← (cᵢ−cᵢ₋₁)/(xᵢ−xᵢ₋ₖ).
   `evaluateNewton(nodes,c,t)` uses nested evaluation with factors (t−xᵢ).
@@ -51,13 +60,24 @@ reject nonfinite intermediates instead of returning NaN or Infinity.
   can yield a very ill-conditioned result (the Runge phenomenon remains).
 - `trapezoid(f,lo,hi,n)` and `simpson(f,lo,hi,n)` use 1–1,000,000 equal
   panels (even n for Simpson). The numerical grid is ascending, with exact
-  supplied endpoints, and the sign is applied last. Unresolved floating
-  point grid spacing is rejected. Equal endpoints give zero without
-  sampling f. Each samples n+1 finite function values, using a compensated
-  weighted average before multiplying by interval width. This avoids a
-  potentially overflowing unscaled sum; individual evaluation, underflow
-  and cancellation are still subject to finite-precision limits. No
-  absolute error guarantee is inferred from the number of panels.
+  supplied endpoints, and the sign is applied last. The realised grid must
+  be strictly ascending, and each realised panel width divided by the
+  intended spacing must differ from one by at most 10⁻⁸. A distinct but
+  materially unequal grid is also unresolved: on [10¹⁶, 10¹⁶+6] with two
+  panels, binary64 realises offsets 0, 4, 6 rather than 0, 3, 6. Equal-rule
+  weights on that grid are invalid. Use a well-scaled variable, a different
+  grid or higher precision if the guard rejects it. The relative threshold
+  is a grid acceptance rule, not an integration error bound.
+  Equal endpoints give zero without sampling f. Each samples n+1 finite
+  function values, using a compensated weighted average before multiplying
+  by interval width. For a nonzero sample, a weighted term that is subnormal
+  or rounds to zero in binary64 is refused, instead of allowing a large
+  interval width to amplify the lost precision. Exact Wolfram inputs
+  retain exact weights and do not need this machine-range guard; its grid
+  checks compare stored machine values, not approximate equality of
+  large endpoints. Individual function evaluation, other underflow and
+  cancellation remain subject to finite-precision limits. No absolute
+  error guarantee is inferred from the number of panels.
 
 For exact arithmetic, the trapezoid rule integrates every affine function
 and the composite Simpson rule integrates every cubic polynomial. On a
@@ -82,10 +102,15 @@ Python and Julia raise an exception for rejected inputs. JavaScript throws
 
 [SymPy](../symbolic/calculus.py) independently differentiates, integrates,
 interpolates and sums the exact local panels; it checks the shared
-[15 fixtures](../tests/calculus-fixtures.tsv) using rational arithmetic
-against decimal-rendered reference values. The numerical suites share a
+[17 fixtures](../tests/calculus-fixtures.tsv) using rational arithmetic
+against decimal-rendered reference values, including ordinary non-binary
+grid spacing and reversed limits. It also checks exact adverse-scale
+references separately: the shifted affine rule would integrate to 18
+on its intended grid, and the tiny coefficients and wide intervals above
+have ordinary-sized exact integrals. The numerical suites share a
 1e−12 absolute/relative scale tolerance and additionally check error ratios,
-reversed and zero-width intervals, cancellation, overflow and invalid grids.
+reversed and zero-width intervals, cancellation, overflow, materially unequal
+grids, and subnormal or lost normalised/weighted terms.
 
 ## Lean: algorithm and characteristics
 
@@ -107,8 +132,9 @@ The proof of general divided-difference table equivalence to the
 incremental Newton certificate remains separate work. The composite exact
 model sums local panels; shared-node weights and compensation in the
 binary64 implementation are numerical, not machine-arithmetic proofs.
-No full smooth-function quadrature bound or floating-point stability
-guarantee follows from these field identities. Structural recursion
+The numerical grid and subnormal-range guards are tested, not proved by
+these exact-arithmetic identities. No full smooth-function quadrature
+bound or floating-point stability guarantee follows from them. Structural recursion
 terminates; the numerical loops have the stated finite panel/node bounds.
 
 ## Execution record and scope
@@ -120,11 +146,11 @@ toolchain version; no new repository pin):
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 73 tests passed, including existing local site-build checks |
-| `python3 -m unittest discover -s tests -p 'test_*.py'` | 36 tests passed |
-| `python3 symbolic/calculus.py` | All 15 exact shared fixtures passed |
-| `rustc --test rust/calculus.rs -o /tmp/calculus && /tmp/calculus` | 3 groups passed; all 9 Rust modules, 31 tests passed |
-| `julia --startup-file=no tests/calculus.jl` | 82 assertions passed; all 9 Julia suites, 437 assertions passed |
+| `npm test` | 74 tests passed, including existing local site-build checks |
+| `python3 -m unittest discover -s tests -p 'test_*.py'` | 37 tests passed |
+| `python3 symbolic/calculus.py` | All 17 exact shared fixtures and adverse-scale reference checks passed |
+| `rustc --test rust/calculus.rs -o /tmp/calculus && /tmp/calculus` | 4 groups passed; all 9 Rust modules, 32 tests passed |
+| `julia --startup-file=no tests/calculus.jl` | 114 assertions passed; all 9 Julia suites, 469 assertions passed |
 | `lean lean/Calculus.lean`, all existing Lean files | 25 new theorems, 104 total, all modules compiled |
 | Lean `#print axioms` on each of the 25 new theorems | Only propext, Classical.choice and Quot.sound; no sorryAx |
 | `wolframscript -file tests/calculus.wl` | Implementation and tests supplied; **not run** because the licensed runtime is unavailable |

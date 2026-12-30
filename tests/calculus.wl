@@ -30,4 +30,27 @@ check[PolynomialJet[{},1] === $Failed && PolynomialJet[{Infinity},1] === $Failed
   NewtonCoefficients[{0,0},{1,2}] === $Failed && EvaluateNewton[{0,1},{1},0] === $Failed &&
   CompositeSimpson[Identity,0,1,1] === $Failed && CompositeSimpson[Identity,0,1,1000001] === $Failed &&
   CompositeTrapezoid[Function[t,Infinity],0,1,1] === $Failed,"invalid inputs"];
+a=10.^16; b=a+6; exactTiny=2^-1074;
+tiny=Quiet[N[exactTiny], General::munfl];
+check[MachineNumberQ[tiny] && SetPrecision[tiny,Infinity]==exactTiny,"machine subnormal fixture"];
+Do[
+  check[rule[Function[t,t-a],a,b,2] === $Failed &&
+    rule[Function[t,t-a],b,a,2] === $Failed,"unequal grid"],
+  {rule,{CompositeTrapezoid,CompositeSimpson}}];
+Do[
+  check[rule[Function[t,tiny],0,1.*^308,8] === $Failed &&
+    rule[Function[t,$MinMachineNumber],1.*^308,0,8] === $Failed,"weighted under-resolution"];
+  check[near[rule[Function[t,1+t],0.,1.,10000],1.5] &&
+    near[rule[Function[t,1+t],1.,0.,10000],-1.5],"ordinary grid"];
+  check[rule[Function[t,0],0,1.*^308,8]==0 &&
+    rule[Function[t,exactTiny],0,10^308,8]==exactTiny*10^308,"zero and exact weighting"],
+  {rule,{CompositeTrapezoid,CompositeSimpson}}];
+Do[
+  check[AntiderivativeCoefficients[{0,v}] === $Failed &&
+    PolynomialIntegral[{0,v},0,1.*^162] === $Failed &&
+    PolynomialIntegral[{0,v},1.*^162,0] === $Failed,"primitive under-resolution"],
+  {v,Quiet[{tiny,3 tiny,-tiny,-3 tiny}, General::munfl]}];
+check[PolynomialIntegral[{0,tiny},1,1]==0 &&
+  PolynomialIntegral[{0,exactTiny},0,10^162]==exactTiny*10^324/2,
+  "zero width and exact primitive"];
 Print[Length[lines]," shared calculus fixtures and additional checks passed"];

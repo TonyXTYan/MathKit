@@ -33,7 +33,14 @@ export function derivativeCoefficients(a) {
 }
 
 export function antiderivativeCoefficients(a) {
-  return [0, ...coefficients(a).map((v, i) => v/(i+1))];
+  return [0, ...coefficients(a).map((v, i) => {
+    const c = v/(i+1);
+    // A tiny normalised coefficient can be amplified on a wide interval.
+    // Do not silently lose bits (or all information) in this division.
+    if (i > 0 && v !== 0 && Math.abs(c) < 2**-1022)
+      throw new RangeError('Primitive coefficient is under-resolved');
+    return c;
+  })];
 }
 
 /** Signed polynomial integral, via a Horner divided difference of the primitive. */

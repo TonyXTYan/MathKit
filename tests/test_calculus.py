@@ -67,6 +67,32 @@ class TestCalculus(unittest.TestCase):
         for f in cases:
             with self.assertRaises(ValueError):f()
 
+    def test_under_resolved_grid_and_scale(self):
+        from math import ulp
+        from sys import float_info
+        a,b=1e16,1e16+6
+        for rule in (trapezoid,simpson):
+            with self.assertRaisesRegex(ValueError,"materially unequal"):
+                rule(lambda x:x-a,a,b,2)
+            with self.assertRaisesRegex(ValueError,"materially unequal"):
+                rule(lambda x:x-a,b,a,2)
+            with self.assertRaisesRegex(ValueError,"Weighted quadrature term"):
+                rule(lambda x:ulp(0.0),0,1e308,8)
+            with self.assertRaisesRegex(ValueError,"Weighted quadrature term"):
+                rule(lambda x:float_info.min,1e308,0,8)
+            self.near(rule(lambda x:1+x,0,1,10000),1.5)
+            self.near(rule(lambda x:1+x,1,0,10000),-1.5)
+            self.assertEqual(rule(lambda x:0,0,1e308,8),0)
+        for v in (ulp(0.0),3*ulp(0.0),-ulp(0.0),-3*ulp(0.0)):
+            with self.assertRaisesRegex(ValueError,"Primitive coefficient"):
+                antiderivative_coefficients([0,v])
+            with self.assertRaisesRegex(ValueError,"Primitive coefficient"):
+                polynomial_integral([0,v],0,1e162)
+            with self.assertRaisesRegex(ValueError,"Primitive coefficient"):
+                polynomial_integral([0,v],1e162,0)
+        self.assertEqual(antiderivative_coefficients([ulp(0.0),0]),[0,ulp(0.0),0])
+        self.assertEqual(polynomial_integral([0,ulp(0.0)],1,1),0)
+
 
 if __name__=="__main__":
     unittest.main()

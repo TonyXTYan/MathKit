@@ -54,3 +54,24 @@ end
     @test_throws ArgumentError trapezoid(x->Inf,0,1,1)
     @test_throws ArgumentError simpson(x->1e308,0,2,2)
 end
+
+@testset "Under-resolved grid and scale" begin
+    a,b=1e16,1e16+6
+    tiny=nextfloat(0.0)
+    for rule in (trapezoid,simpson)
+        @test_throws ArgumentError rule(x->x-a,a,b,2)
+        @test_throws ArgumentError rule(x->x-a,b,a,2)
+        @test_throws ArgumentError rule(x->tiny,0,1e308,8)
+        @test_throws ArgumentError rule(x->floatmin(Float64),1e308,0,8)
+        @test near(rule(x->1+x,0,1,10000),1.5)
+        @test near(rule(x->1+x,1,0,10000),-1.5)
+        @test rule(x->0,0,1e308,8)==0
+    end
+    for v in (tiny,3*tiny,-tiny,-3*tiny)
+        @test_throws ArgumentError antiderivative_coefficients([0,v])
+        @test_throws ArgumentError polynomial_integral([0,v],0,1e162)
+        @test_throws ArgumentError polynomial_integral([0,v],1e162,0)
+    end
+    @test antiderivative_coefficients([tiny,0])==[0,tiny,0]
+    @test polynomial_integral([0,tiny],1,1)==0
+end
