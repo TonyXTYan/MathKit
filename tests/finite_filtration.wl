@@ -24,8 +24,30 @@ checks2=Flatten[Table[
     "E",Values[exponentialDistributionReference[real[aa],real[bb]]],
     "G",Values[geometricDistributionReference[real[aa],integer[bb]]]];
   Table[VerificationTest[close[got[[i]],want[[i]],kind!="Q"&&MemberQ[{4,5},i]],True],{i,Length[want]}],{line,num}]];
-TestReport[Join[checks,checks2,{VerificationTest[Length[lines],70],VerificationTest[Length[num],136],
+lowerBound=N[10^-100,MachinePrecision];
+lowerExact=SetPrecision[lowerBound,Infinity];
+report=TestReport[Join[checks,checks2,{VerificationTest[Length[lines],70],VerificationTest[Length[num],136],
   VerificationTest[finiteConditionalMeanExact[{1,2},{1,0},{0,0}],{{1,3},{1,3}}],
   VerificationTest[finiteConditionalMeanExact[{1,0},{1,0},{0,0}],$Failed],
   VerificationTest[exponentialQuantileReference[1,1],$Failed],
-  VerificationTest[geometricDistributionReference[0.5,-1],$Failed]}]]
+  VerificationTest[geometricDistributionReference[0.5,-1],$Failed],
+  (* Exact pre-conversion domain and representability checks. *)
+  VerificationTest[geometricDistributionReference[1+2^-54,0],$Failed],
+  VerificationTest[geometricDistributionReference[1-2^-55,0],$Failed],
+  VerificationTest[geometricDistributionReference[1,0]["pmf"],1.],
+  VerificationTest[geometricDistributionReference[1-2^-53,0]["pmf"],N[1-2^-53,MachinePrecision]],
+  VerificationTest[geometricDistributionReference[1/2,0]["pmf"],0.5],
+  VerificationTest[geometricDistributionReference[1/3,0],$Failed],
+  VerificationTest[geometricDistributionReference[lowerBound,0]["pmf"],lowerBound],
+  VerificationTest[geometricDistributionReference[lowerExact-2^-385,0],$Failed],
+  VerificationTest[exponentialQuantileReference[1,1+2^-54],$Failed],
+  VerificationTest[exponentialQuantileReference[1,1-2^-55],$Failed],
+  VerificationTest[TrueQ[exponentialQuantileReference[1,1-2^-53]>0],True],
+  VerificationTest[exponentialDistributionReference[2^53+1,0],$Failed],
+  VerificationTest[exponentialDistributionReference[2^53,0]["pdf"],N[2^53,MachinePrecision]],
+  VerificationTest[exponentialDistributionReference[lowerBound,0]["pdf"],lowerBound]
+}]];
+Print[report];
+(* Vendor-documented ReportSucceeded includes failed tests and non-test runtime failures. *)
+If[!TrueQ[report["ReportSucceeded"]],Exit[1]];
+Exit[0];

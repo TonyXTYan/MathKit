@@ -31,11 +31,17 @@ finiteFiltrationCertificate[w_,partitions_,values_,stops_]:=Catch[Module[
     "stopped"->stopped,"stoppedAdapted"->sa,"stoppedMartingale"->sm,"initialExpectation"->ffMean[ww,First[x]],
     "terminalExpectation"->ffMean[ww,Last[x]],"stoppedExpectation"->ffMean[ww,Last[stopped]]|>],"finiteFiltration"];
 
-ffReal[x_,l_,u_]:=Module[{m,r,original},
+ffReal[x_,l_,u_]:=Module[{m,r,original,lower,upper},
   If[!(IntegerQ[x]||Head[x]===Rational||Head[x]===Real),Throw[$Failed,"finiteFiltration"]];
-  original=If[Head[x]===Real,SetPrecision[x,Infinity],x];m=N[x,MachinePrecision];If[!MachineNumberQ[m],Throw[$Failed,"finiteFiltration"]];
+  (* Compare exact stored values, including the binary64-rounded domain bounds.
+     Validate before conversion: an exact out-of-range input must not become valid by rounding. *)
+  original=If[Head[x]===Real,SetPrecision[x,Infinity],x];
+  lower=SetPrecision[N[l,MachinePrecision],Infinity];upper=SetPrecision[N[u,MachinePrecision],Infinity];
+  If[original<lower||original>upper,Throw[$Failed,"finiteFiltration"]];
+  m=N[x,MachinePrecision];If[!MachineNumberQ[m],Throw[$Failed,"finiteFiltration"]];
   r=SetPrecision[m,Infinity];
-  If[r<SetPrecision[N[l,MachinePrecision],Infinity]||r>SetPrecision[N[u,MachinePrecision],Infinity]||(original!=0&&r==0),Throw[$Failed,"finiteFiltration"]];
+  (* Match Julia's exact conversion: non-binary64 inputs must be explicitly rounded by the caller. *)
+  If[r<lower||r>upper||original!=r,Throw[$Failed,"finiteFiltration"]];
   r];
 ffNonTiny[x_]:=If[x!=0&&Abs[x]<SetPrecision[N[10^-100,MachinePrecision],Infinity],Throw[$Failed,"finiteFiltration"],x];
 ffRate[r_]:=ffReal[r,10^-100,10^100];
