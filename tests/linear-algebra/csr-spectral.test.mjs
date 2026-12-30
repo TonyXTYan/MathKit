@@ -42,3 +42,24 @@ test('CSR malformed pointers, duplicates, explicit zero, spectral and SPD domain
   assert.throws(()=>m.csrConjugateGradient(a,[1,2],3,NaN));
   assert.deepEqual(m.csrMatvecExact({rows:2,cols:3,rowPtr:[0,0,0],columns:[],values:[]},[1,2,3]),[0,0]);
 });
+
+test('exact initial nullspace, signed true residual and conservative CG stop',()=>{
+  const nullA={rows:3,cols:3,rowPtr:[0,3,6,9],columns:[0,1,2,0,1,2,0,1,2],values:[1,2,-3,2,4,-6,-3,-6,9]};
+  for(const initial of [[1,1,1],[-1,-1,-1],[2,2,2]]){
+    const p=m.csrPowerSequence(nullA,initial,128);
+    assert.equal(p.status,'zero-image');assert.equal(p.iterations,0);assert.deepEqual(p.trace,[{rayleigh:0,residual:0}]);
+  }
+  const a={rows:2,cols:2,rowPtr:[0,2,4],columns:[0,1,0,1],values:[954,-953,-953,954]};
+  assert.equal(m.csrConjugateGradient(a,[1,2],0,1-2**-53).status,'iterations');
+  for(const b of [[709868,782892],[-709868,-782892],[782892,709868]]){
+    const p=m.csrConjugateGradient(a,b,2,1e-12),last=p.trace.at(-1);
+    assert.equal(p.status,'iterations');
+    assert.ok(Math.abs(last.residual-1.0701193052383245e-6)<3e-21);
+    assert.ok(last.residual>Math.hypot(...b)*1e-12);
+    const q=m.csrConjugateGradient(a,b,128,1e-12);assert.equal(q.status,'converged');assert.ok(q.trace.at(-1).residual<=Math.hypot(...b)*1e-12);
+  }
+  for(const b of [1,-1]){
+    const p=m.csrConjugateGradient({rows:1,cols:1,rowPtr:[0,1],columns:[0],values:[3]},[b],4,1e-12);
+    assert.equal(p.trace.at(-1).residual,2**-54);assert.equal(p.trace.at(-1).errorBound,2**-54/3);
+  }
+});

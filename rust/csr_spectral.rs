@@ -67,6 +67,31 @@ fn norm(a:&[f64])->f64{a.iter().fold(0_f64,|s,v|s.hypot(*v))}
 fn float_matvec(m:&Csr,x:&[f64])->Vec<f64>{
     (0..m.rows).map(|i|sum((m.row_ptr[i]..m.row_ptr[i+1]).map(|j|m.values[j] as f64*x[m.columns[j]]))).collect()
 }
+fn true_residual(m:&Csr,b:&[f64],x:&[f64])->f64{
+    let mut out=vec![];
+    for i in 0..m.rows{
+        let mut partials:Vec<f64>=vec![];
+        let mut add=|mut v:f64|{
+            let mut j=0;
+            for k in 0..partials.len(){
+                let mut y=partials[k];
+                if v.abs()<y.abs(){std::mem::swap(&mut v,&mut y);}
+                let hi=v+y;let lo=y-(hi-v);
+                if lo!=0.{partials[j]=lo;j+=1;}
+                v=hi;
+            }
+            partials.truncate(j);partials.push(v);
+        };
+        add(b[i]);
+        for k in m.row_ptr[i]..m.row_ptr[i+1]{
+            let a=-(m.values[k] as f64);let v=x[m.columns[k]];
+            if v.abs()>2_f64.powi(500){return f64::NAN;}
+            let product=a*v;add(product);add(a.mul_add(v,-product));
+        }
+        out.push(sum(partials));
+    }
+    norm(&out)
+}
 #[derive(Debug)]
 pub struct EigenTrace{pub rayleigh:f64,pub residual:f64}
 #[derive(Debug)]
@@ -76,13 +101,19 @@ pub fn csr_power_sequence(m:&Csr,initial:&[i64],iterations:usize)->Res<Power>{
     if iterations>128{return Err("Invalid iteration count");}
     let v0:Vec<_>=initial.iter().map(|&v|v as f64).collect();let vn=norm(&v0);
     if vn==0.{return Err("Zero initial direction");}
-    let mut v:Vec<_>=v0.iter().map(|x|x/vn).collect();let mut trace=vec![];
-    for k in 0..=iterations{
+    let mut v:Vec<_>=v0.iter().map(|x|x/vn).collect();
+    let image0=exact_matvec(m,initial);let xx=dot_exact(initial,initial);let xy=dot_exact(initial,&image0);let yy=dot_exact(&image0,&image0);
+    let mut trace=vec![EigenTrace{rayleigh:xy as f64/xx as f64,residual:((yy*xx-xy*xy) as f64/(xx*xx) as f64).sqrt()}];
+    let image0:Vec<_>=image0.iter().map(|&x|x as f64).collect();let w0=norm(&image0);
+    if w0==0.||iterations==0{return Ok(Power{status:if w0==0.{"zero-image"}else{"iterations"},iterations:0,vector:v,trace,lower,upper});}
+    v=image0.iter().map(|x|x/w0).collect();
+    for k in 1..=iterations{
         let image=float_matvec(m,&v);let w=norm(&image);let rayleigh=dot(&v,&image)/dot(&v,&v);
         let r:Vec<_>=image.iter().zip(&v).map(|(u,x)|u-rayleigh*x).collect();let residual=norm(&r)/norm(&v);
         if !rayleigh.is_finite()||!residual.is_finite(){return Err("Nonfinite iteration");}
         trace.push(EigenTrace{rayleigh,residual});
-        if w==0.||k==iterations{return Ok(Power{status:if w==0.{"zero-image"}else{"iterations"},iterations:k,vector:v,trace,lower,upper});}
+        let ambiguous=w<=64.*f64::EPSILON*(lower.abs().max(upper.abs()) as f64);
+        if ambiguous||k==iterations{return Ok(Power{status:if ambiguous{"unresolved-image"}else{"iterations"},iterations:k,vector:v,trace,lower,upper});}
         v=image.iter().map(|x|x/w).collect();
     }
     Err("Internal power failure")
@@ -99,7 +130,7 @@ pub fn csr_conjugate_gradient(m:&Csr,rhs:&[i64],iterations:usize,tolerance:f64)-
     let b:Vec<_>=rhs.iter().map(|&v|v as f64).collect();let mut x=vec![0.;m.cols];let mut r=b.clone();let mut p=r.clone();let mut rr=dot(&r,&r);
     let bnorm=norm(&b);let mut trace=vec![CgTrace{residual:bnorm,error_bound:bnorm/lower as f64}];
     let done=|status,solution,trace:Vec<CgTrace>|Ok(Cg{status,iterations:trace.len()-1,solution,trace,lower,upper});
-    if bnorm==0.||bnorm<=tolerance*bnorm{return done("converged",x,trace);}
+    if bnorm==0.||tolerance==1.{return done("converged",x,trace);}
     for _ in 0..iterations{
         let ap=float_matvec(m,&p);let den=dot(&p,&ap);
         if !(den>0.&&rr>0.&&den.is_finite()&&rr.is_finite()){return done("breakdown",x,trace);}
@@ -107,10 +138,10 @@ pub fn csr_conjugate_gradient(m:&Csr,rhs:&[i64],iterations:usize,tolerance:f64)-
         let next:Vec<_>=x.iter().zip(&p).map(|(v,d)|v+alpha*d).collect();
         let rn:Vec<_>=r.iter().zip(&ap).map(|(v,d)|v-alpha*d).collect();
         if !next.iter().chain(&rn).all(|v|v.is_finite()){return done("breakdown",x,trace);}
-        let tr:Vec<_>=b.iter().zip(float_matvec(m,&next)).map(|(v,u)|v-u).collect();let residual=norm(&tr);
+        let residual=true_residual(m,&b,&next);
         if !residual.is_finite(){return done("breakdown",x,trace);}
         x=next;trace.push(CgTrace{residual,error_bound:residual/lower as f64});
-        if residual<=tolerance*bnorm{return done("converged",x,trace);}
+        if residual<=tolerance*bnorm*(1.-16.*f64::EPSILON){return done("converged",x,trace);}
         let rrn=dot(&rn,&rn);if !(rrn>0.&&rrn.is_finite()){return done("breakdown",x,trace);}
         let beta=rrn/rr;p=rn.iter().zip(&p).map(|(v,u)|v+beta*u).collect();r=rn;rr=rrn;
         if !p.iter().all(|v|v.is_finite()){return done("breakdown",x,trace);}
@@ -173,4 +204,25 @@ mod tests{
         assert!(csr_conjugate_gradient(&a,&[1,2],3,f64::NAN).is_err());
         let z=Csr{rows:2,cols:3,row_ptr:vec![0,0,0],columns:vec![],values:vec![]};assert_eq!(csr_matvec_exact(&z,&[1,2,3]).unwrap(),vec![0,0]);
     }
+    #[test]fn exact_nullspace_and_stored_residual(){
+        let a=Csr{rows:3,cols:3,row_ptr:vec![0,3,6,9],columns:vec![0,1,2,0,1,2,0,1,2],values:vec![1,2,-3,2,4,-6,-3,-6,9]};
+        for x in [[1,1,1],[-1,-1,-1],[2,2,2]]{
+            let p=csr_power_sequence(&a,&x,128).unwrap();assert_eq!((p.status,p.iterations),("zero-image",0));assert_eq!((p.trace[0].rayleigh,p.trace[0].residual),(0.,0.));
+        }
+        let a=Csr{rows:2,cols:2,row_ptr:vec![0,2,4],columns:vec![0,1,0,1],values:vec![954,-953,-953,954]};
+        assert_eq!(csr_conjugate_gradient(&a,&[1,2],0,1.-2_f64.powi(-53)).unwrap().status,"iterations");
+        for b in [[709868,782892],[-709868,-782892],[782892,709868]]{
+            let p=csr_conjugate_gradient(&a,&b,2,1e-12).unwrap();let r=p.trace.last().unwrap().residual;
+            assert_eq!(p.status,"iterations");assert!((r-1.0701193052383245e-6).abs()<3e-21);
+            assert!(r>(b[0] as f64).hypot(b[1] as f64)*1e-12);
+            let p=csr_conjugate_gradient(&a,&b,128,1e-12).unwrap();assert_eq!(p.status,"converged");
+        }
+        let a=Csr{rows:1,cols:1,row_ptr:vec![0,1],columns:vec![0],values:vec![3]};
+        for b in [1,-1]{
+            let p=csr_conjugate_gradient(&a,&[b],4,1e-12).unwrap();
+            assert_eq!(p.trace.last().unwrap().residual,2_f64.powi(-54));
+            assert_eq!(p.trace.last().unwrap().error_bound,2_f64.powi(-54)/3.);
+        }
+    }
+
 }

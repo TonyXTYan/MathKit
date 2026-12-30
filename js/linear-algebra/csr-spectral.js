@@ -84,6 +84,33 @@ function floatMatvec(m,x){
   }
   return out;
 }
+// Exact-product expansion for integer coefficients times stored binary64 values.
+// Split only finite bounded iterates; each high/low mantissa times an integer <=1000 is exact.
+function trueResidual(m,b,x){
+  const out=[];
+  for(let i=0;i<m.rows;i++){
+    let partials=[];
+    const add=v=>{
+      let j=0;
+      for(let y of partials){
+        if(Math.abs(v)<Math.abs(y))[v,y]=[y,v];
+        const hi=v+y,lo=y-(hi-v);
+        if(lo!==0)partials[j++]=lo;
+        v=hi;
+      }
+      partials.length=j;partials.push(v);
+    };
+    add(b[i]);
+    for(let k=m.rowPtr[i];k<m.rowPtr[i+1];k++){
+      const a=-m.values[k],v=x[m.columns[k]],product=a*v;
+      if(Math.abs(v)>2**500)return NaN;
+      const t=134217729*v,hi=t-(t-v),lo=v-hi;
+      add(product);add((a*hi-product)+a*lo);
+    }
+    out.push(sum(partials));
+  }
+  return norm(out);
+}
 function inspect(m,v){
   const image=floatMatvec(m,v),vn=norm(v),rayleigh=dot(v,image)/dot(v,v);
   const residual=norm(image.map((u,i)=>u-rayleigh*v[i]))/vn;
@@ -95,10 +122,15 @@ export function csrPowerSequence(input,initial,iterations){
   int(iterations,0,128);
   const vn=norm(v0);
   if(vn===0)throw new RangeError('Zero initial direction');
-  let v=v0.map(x=>x/vn);const trace=[];
-  for(let k=0;k<=iterations;k++){
+  let v=v0.map(x=>x/vn);
+  const image0=exactMatvec(m,v0),xx=dotBig(v0,v0),xy=dotBig(v0,image0),yy=dotBig(image0,image0);
+  const trace=[{rayleigh:Number(xy)/Number(xx),residual:Math.sqrt(Number(yy*xx-xy*xy)/Number(xx*xx))}];
+  const w0=norm(image0);
+  if(w0===0||iterations===0)return {status:w0===0?'zero-image':'iterations',iterations:0,vector:v,trace,lower,upper};
+  v=image0.map(x=>x/w0);
+  for(let k=1;k<=iterations;k++){
     const r=inspect(m,v),w=norm(r.image);trace.push({rayleigh:r.rayleigh,residual:r.residual});
-    if(w===0)return {status:'zero-image',iterations:k,vector:v,trace,lower,upper};
+    if(w<=64*Number.EPSILON*Math.max(Math.abs(lower),Math.abs(upper)))return {status:'unresolved-image',iterations:k,vector:v,trace,lower,upper};
     if(k===iterations)return {status:'iterations',iterations:k,vector:v,trace,lower,upper};
     v=r.image.map(x=>x/w);
   }
@@ -114,17 +146,17 @@ export function csrConjugateGradient(input,rhs,iterations,tolerance){
   let x=Array(m.cols).fill(0),r=b.slice(),p=r.slice(),rr=dot(r,r);
   const bnorm=norm(b),trace=[{residual:bnorm,errorBound:bnorm/lower}];
   function done(status){return {status,iterations:trace.length-1,solution:x,trace,lower,upper};}
-  if(bnorm===0||bnorm<=tolerance*bnorm)return done('converged');
+  if(bnorm===0||tolerance===1)return done('converged');
   for(let k=0;k<iterations;k++){
     const ap=floatMatvec(m,p),den=dot(p,ap);
     if(!(den>0&&rr>0&&Number.isFinite(den)&&Number.isFinite(rr)))return done('breakdown');
     const alpha=rr/den;
     const next=x.map((v,i)=>v+alpha*p[i]),rn=r.map((v,i)=>v-alpha*ap[i]);
     if(!next.every(Number.isFinite)||!rn.every(Number.isFinite))return done('breakdown');
-    const trueR=norm(floatMatvec(m,next).map((v,i)=>b[i]-v));
+    const trueR=trueResidual(m,b,next);
     if(!Number.isFinite(trueR))return done('breakdown');
     x=next;trace.push({residual:trueR,errorBound:trueR/lower});
-    if(trueR<=tolerance*bnorm)return done('converged');
+    if(trueR<=tolerance*bnorm*(1-16*Number.EPSILON))return done('converged');
     const rrn=dot(rn,rn);
     if(!(rrn>0&&Number.isFinite(rrn)))return done('breakdown');
     const beta=rrn/rr; p=rn.map((v,i)=>v+beta*p[i]);r=rn;rr=rrn;

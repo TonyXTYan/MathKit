@@ -29,3 +29,17 @@ exact=StringSplit[Import["tests/linear-algebra/csr-exact-fixtures.tsv","Text"],"
 numeric=StringSplit[Import["tests/linear-algebra/csr-numeric-fixtures.tsv","Text"],"\n"];
 If[!TrueQ[AllTrue[exact,ExactFixture]&&AllTrue[numeric,NumericFixture]],Print["CSR fixture check failed"];Exit[1]];
 Print["CSR exact and iterative checks passed"];
+
+nullA=<|"rows"->3,"cols"->3,"rowPtr"->{0,3,6,9},"columns"->{0,1,2,0,1,2,0,1,2},"values"->{1,2,-3,2,4,-6,-3,-6,9}|>;
+If[!AllTrue[{{1,1,1},{-1,-1,-1},{2,2,2}},Function[x,r=CSRPowerSequence[nullA,x,128];r["status"]==="zero-image"&&r["iterations"]==0&&First[r["trace"]]["residual"]==0]],Exit[1]];
+cgA=<|"rows"->2,"cols"->2,"rowPtr"->{0,2,4},"columns"->{0,1,0,1},"values"->{954,-953,-953,954}|>;
+Do[r=CSRConjugateGradient[cgA,b,steps,1.*^-12];xs=SetPrecision[#,Infinity]& /@ r["solution"];
+  ref=N[Norm[b-{{954,-953},{-953,954}}.xs]];
+  If[!TrueQ[Abs[Last[r["trace"]]["residual"]-ref]<=2^-50 Max[ref,2^-1022]],Exit[1]];
+  If[r["status"]==="converged"&&!TrueQ[SetPrecision[ref,Infinity]<=SetPrecision[1.*^-12,Infinity] Norm[b]],Exit[1]],
+  {b,{{709868,782892},{-709868,-782892},{782892,709868}}},{steps,{2,128}}];
+Do[r=CSRConjugateGradient[<|"rows"->1,"cols"->1,"rowPtr"->{0,1},"columns"->{0},"values"->{3}|>,{b},4,1.*^-12];
+  If[SetPrecision[Last[r["trace"]]["residual"],Infinity]=!=2^-54,Exit[1]],{b,{1,-1}}];
+If[CSRConjugateGradient[cgA,{1,2},1,N[SetPrecision[1.*^-12,Infinity]-2^-92]]=!=$Failed,Exit[1]];
+
+If[CSRConjugateGradient[cgA,{1,2},0,1-2^-53]["status"]=!="iterations",Exit[1]];

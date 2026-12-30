@@ -84,6 +84,31 @@ end
 dot(a,b)=sumterms(x*y for (x,y) in zip(a,b))
 normv(a)=hypot(a...)
 float_matvec(m,x)=[sumterms(m.values[k]*x[m.columns[k]+1] for k in m.rowPtr[i]+1:m.rowPtr[i+1]) for i in 1:m.rows]
+function true_residual(m,b,x)
+    out=Float64[]
+    for i in 1:m.rows
+        partials=Float64[]
+        function add(v)
+            j=1
+            for k in eachindex(partials)
+                y=partials[k]
+                if abs(v)<abs(y);v,y=y,v;end
+                hi=v+y;lo=y-(hi-v)
+                if lo!=0;partials[j]=lo;j+=1;end
+                v=hi
+            end
+            resize!(partials,j-1);push!(partials,v)
+        end
+        add(b[i])
+        for k in m.rowPtr[i]+1:m.rowPtr[i+1]
+            a=-Float64(m.values[k]);v=x[m.columns[k]+1]
+            abs(v)<=2.0^500||return NaN
+            product=a*v;add(product);add(fma(a,v,-product))
+        end
+        push!(out,sumterms(partials))
+    end
+    normv(out)
+end
 function inspect(m,v)
     image=float_matvec(m,v);vn=normv(v);rayleigh=dot(v,image)/dot(v,v);residual=normv(image.-rayleigh.*v)/vn
     isfinite(rayleigh)&&isfinite(residual)||throw(ArgumentError("Nonfinite iteration"))
@@ -92,11 +117,19 @@ end
 function csr_power_sequence(a,initial,iterations)
     m,lower,upper=spectral(a);v0=vector(initial,m.cols,-1000,1000);iterations=int(iterations,0,128)
     vn=normv(Float64.(v0));vn>0||throw(ArgumentError("Zero initial direction"))
-    v=v0./vn;trace=NamedTuple{(:rayleigh,:residual),Tuple{Float64,Float64}}[]
-    for k in 0:iterations
+    v=v0./vn
+    image0=matvec(m,v0);xx=dotexact(v0,v0);xy=dotexact(v0,image0);yy=dotexact(image0,image0)
+    trace=[(rayleigh=Float64(xy)/Float64(xx),residual=sqrt(Float64(yy*xx-xy*xy)/Float64(xx*xx)))]
+    w0=normv(Float64.(image0))
+    if w0==0||iterations==0
+        return (status=w0==0 ? "zero-image" : "iterations",iterations=0,vector=v,trace=trace,lower=lower,upper=upper)
+    end
+    v=image0./w0
+    for k in 1:iterations
         image,rayleigh,residual=inspect(m,v);w=normv(image);push!(trace,(rayleigh=rayleigh,residual=residual))
-        if w==0||k==iterations
-            return (status=w==0 ? "zero-image" : "iterations",iterations=k,vector=v,trace=trace,lower=lower,upper=upper)
+        ambiguous=w<=64*eps(Float64)*max(abs(lower),abs(upper))
+        if ambiguous||k==iterations
+            return (status=ambiguous ? "unresolved-image" : "iterations",iterations=k,vector=v,trace=trace,lower=lower,upper=upper)
         end
         v=image./w
     end
@@ -106,18 +139,19 @@ function csr_conjugate_gradient(a,rhs,iterations,tolerance)
     m,lower,upper=spectral(a);b=Float64.(vector(rhs,m.cols,-CAP,CAP));iterations=int(iterations,0,128)
     lower>0||throw(ArgumentError("CG requires positive Gershgorin lower bound"))
     tolerance isa Real && !(tolerance isa Bool) && 1e-12<=tolerance<=1||throw(ArgumentError("Invalid relative tolerance"))
-    tolerance=Float64(tolerance)
+    tol64=Float64(tolerance)
+    tolerance=tol64>tolerance ? prevfloat(tol64) : tol64
     x=zeros(m.cols);r=copy(b);p=copy(r);rr=dot(r,r);bnorm=normv(b);trace=[(residual=bnorm,errorBound=bnorm/lower)]
     done(status)=(status=status,iterations=length(trace)-1,solution=x,trace=trace,lower=lower,upper=upper)
-    (bnorm==0||bnorm<=tolerance*bnorm)&&return done("converged")
+    (bnorm==0||tolerance==1)&&return done("converged")
     for _ in 1:iterations
         ap=float_matvec(m,p);den=dot(p,ap)
         den>0&&rr>0&&isfinite(den)&&isfinite(rr)||return done("breakdown")
         alpha=rr/den;next_x=x.+alpha.*p;rn=r.-alpha.*ap
         all(isfinite,next_x)&&all(isfinite,rn)||return done("breakdown")
-        true_r=normv(b.-float_matvec(m,next_x));isfinite(true_r)||return done("breakdown")
+        true_r=true_residual(m,b,next_x);isfinite(true_r)||return done("breakdown")
         x=next_x;push!(trace,(residual=true_r,errorBound=true_r/lower))
-        true_r<=tolerance*bnorm&&return done("converged")
+        true_r<=tolerance*bnorm*(1-16*eps(Float64))&&return done("converged")
         rrn=dot(rn,rn)
         rrn>0&&isfinite(rrn)||return done("breakdown")
         beta=rrn/rr;p=rn.+beta.*p;r=rn;rr=rrn

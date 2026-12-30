@@ -36,24 +36,38 @@ CSRRayleighCertificate[a_,x_] := Module[{s=CsrSpectral[a],m,lo,hi,av,xx,xv,yy,r}
 CsrSum[a_List] := Module[{s=0.,c=0.,t},Do[t=s+v;c+=If[Abs[s]>=Abs[v],(s-t)+v,(v-t)+s];s=t,{v,a}];s+c];
 CsrDot[a_List,b_List] := CsrSum[a b];
 CsrFloatMatvec[m_,x_] := Table[CsrSum[Table[m["values"][[j]] x[[m["columns"][[j]]+1]],{j,m["rowPtr"][[i]]+1,m["rowPtr"][[i+1]]}]],{i,m["rows"]}];
-CSRPowerSequence[a_,initial_,iterations_] := Catch[Module[{s=CsrSpectral[a],m,lo,hi,v,vn,image,w,rayleigh,residual,trace={},k},
+(* Preserve exact stored binary real, not a nearby rational. *)
+CsrStored[x_] := If[Head[x]===Real,SetPrecision[x,Infinity],x];
+CsrFiniteQ[x_] := MatchQ[x,_Integer|_Rational|_Real];
+CsrTrueResidual[m_,b_,x_] := Module[{exact},
+  If[!AllTrue[x,CsrFiniteQ[#]&&Abs[CsrStored[#]]<=2^500&],Return[$Failed]];
+  exact=CsrStored /@ x;
+  N[Norm[(CsrStored /@ b)-CsrMatvecInternal[m,exact]]]
+];
+CSRPowerSequence[a_,initial_,iterations_] := Catch[Module[{s=CsrSpectral[a],m,lo,hi,v,vn,image,w,rayleigh,residual,trace={},k,image0,xx,xy,yy,ambiguous},
   If[s===$Failed,Throw[$Failed]];{m,lo,hi}=s;
   If[!CsrVecQ[initial,m["cols"],-1000,1000]||!CsrIntQ[iterations,0,128],Throw[$Failed]];
-  vn=Norm[N[initial]];If[vn==0,Throw[$Failed]];v=N[initial]/vn;
+  vn=Norm[N[initial]];If[CsrStored[vn]==0,Throw[$Failed]];v=N[initial]/vn;
+  image0=CsrMatvecInternal[m,initial];xx=initial.initial;xy=initial.image0;yy=image0.image0;
+  trace={<|"rayleigh"->N[xy/xx],"residual"->N[Sqrt[(yy xx-xy^2)/xx^2]]|>};
+  w=Norm[N[image0]];
+  If[AllTrue[image0,#==0&]||iterations==0,Throw[<|"status"->If[AllTrue[image0,#==0&],"zero-image","iterations"],"iterations"->0,"vector"->v,"trace"->trace,"lower"->lo,"upper"->hi|>]];
+  v=N[image0]/w;
   Do[image=CsrFloatMatvec[m,v];w=Norm[image];rayleigh=CsrDot[v,image]/CsrDot[v,v];residual=Norm[image-rayleigh v]/Norm[v];
     AppendTo[trace,<|"rayleigh"->rayleigh,"residual"->residual|>];
-    If[w==0||k==iterations,Throw[<|"status"->If[w==0,"zero-image","iterations"],"iterations"->k,"vector"->v,"trace"->trace,"lower"->lo,"upper"->hi|>]];
-    v=image/w,{k,0,iterations}];$Failed
+    ambiguous=CsrStored[w]<=64 2^-52 Max[Abs[lo],Abs[hi]];
+    If[ambiguous||k==iterations,Throw[<|"status"->If[ambiguous,"unresolved-image","iterations"],"iterations"->k,"vector"->v,"trace"->trace,"lower"->lo,"upper"->hi|>]];
+    v=image/w,{k,1,iterations}];$Failed
 ]];
 CSRConjugateGradient[a_,rhs_,iterations_,tolerance_] := Catch[Module[{s=CsrSpectral[a],m,lo,hi,b,x,r,p,rr,bnorm,trace,done,ap,den,alpha,next,rn,tr,rrn,beta,k},
   If[s===$Failed,Throw[$Failed]];{m,lo,hi}=s;
-  If[lo<=0||!CsrVecQ[rhs,m["cols"],-1000000,1000000]||!CsrIntQ[iterations,0,128]||!MatchQ[tolerance,_Integer|_Rational|_Real]||!TrueQ[1.*^-12<=tolerance<=1],Throw[$Failed]];
+  If[lo<=0||!CsrVecQ[rhs,m["cols"],-1000000,1000000]||!CsrIntQ[iterations,0,128]||!MatchQ[tolerance,_Integer|_Rational|_Real]||!TrueQ[CsrStored[1.*^-12]<=CsrStored[tolerance]<=1],Throw[$Failed]];
   b=N[rhs];x=ConstantArray[0.,m["cols"]];r=b;p=r;rr=CsrDot[r,r];bnorm=Norm[b];trace={<|"residual"->bnorm,"errorBound"->bnorm/lo|>};
   done[status_]:=<|"status"->status,"iterations"->Length[trace]-1,"solution"->x,"trace"->trace,"lower"->lo,"upper"->hi|>;
-  If[bnorm==0||bnorm<=tolerance bnorm,Throw[done["converged"]]];
-  Do[ap=CsrFloatMatvec[m,p];den=CsrDot[p,ap];If[!(TrueQ[den>0]&&TrueQ[rr>0]),Throw[done["breakdown"]]];
-    alpha=rr/den;next=x+alpha p;rn=r-alpha ap;tr=Norm[b-CsrFloatMatvec[m,next]];
-    x=next;AppendTo[trace,<|"residual"->tr,"errorBound"->tr/lo|>];If[tr<=tolerance bnorm,Throw[done["converged"]]];
-    rrn=CsrDot[rn,rn];If[!TrueQ[rrn>0],Throw[done["breakdown"]]];beta=rrn/rr;p=rn+beta p;r=rn;rr=rrn,{k,iterations}];
+  If[CsrStored[bnorm]==0||CsrStored[tolerance]==1,Throw[done["converged"]]];
+  Do[ap=CsrFloatMatvec[m,p];den=CsrDot[p,ap];If[!(CsrFiniteQ[den]&&CsrFiniteQ[rr]&&TrueQ[CsrStored[den]>0]&&TrueQ[CsrStored[rr]>0]),Throw[done["breakdown"]]];
+    alpha=rr/den;next=x+alpha p;rn=r-alpha ap;tr=CsrTrueResidual[m,b,next];If[tr===$Failed||!AllTrue[rn,CsrFiniteQ],Throw[done["breakdown"]]];
+    x=next;AppendTo[trace,<|"residual"->tr,"errorBound"->tr/lo|>];If[CsrStored[tr]<=CsrStored[tolerance] CsrStored[bnorm] (1-16 2^-52),Throw[done["converged"]]];
+    rrn=CsrDot[rn,rn];If[!CsrFiniteQ[rrn]||!TrueQ[CsrStored[rrn]>0],Throw[done["breakdown"]]];beta=rrn/rr;p=rn+beta p;r=rn;rr=rrn,{k,iterations}];
   done["iterations"]
 ]];

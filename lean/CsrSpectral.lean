@@ -608,4 +608,22 @@ theorem gershgorin_upper {n : Nat} (A : Fin n→Fin n→Rat) (x : Fin n→Rat)
     (fun i=>by rw [off_radius_neg];have h:=hu i;grind)
   rw [quadratic_neg] at hc;grind
 
+-- The initial integer nullspace check precedes normalization; an exact zero image
+-- cannot generate any later direction. This is not a floating-point proof.
+theorem power_zero_image {n : Nat} (A : Fin n→Row n) (x : Fin n→Rat)
+    (h : ∀ i,matvec A x i=0) (k : Nat) (i : Fin n) :
+    powerVector A x (k+1) i=0 := by
+  have h0 : ∀ j,matvec A x j=(0:Rat)*x j := by intro j;rw [h j];grind
+  rw [power_vector_modal A x x 0 rfl h0,Semiring.pow_succ]
+  grind
+
+-- Fresh residual is one signed row sum, including the RHS (not a rounded
+-- matrix-vector result subsequently subtracted). Exact algebra only.
+theorem residual_signed_row {n : Nat} (A : Fin n→Row n) (x b : Fin n→Rat) (i : Fin n) :
+    b i+sumR (fun e=>-e.value*x e.col) (A i)=b i-matvec A x i := by
+  unfold matvec rowDot
+  have h : (fun e : Entry n=>-e.value*x e.col)=(fun e=>(-1:Rat)*(e.value*x e.col)) := by funext e;grind
+  rw [h,sum_scale]
+  grind
+
 end MathKit.CsrSpectral

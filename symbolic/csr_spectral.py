@@ -88,6 +88,40 @@ for M in matrices:
         val=got['solution']+[z for row in got['trace'] for z in (row['residual'],row['errorBound'])]
         tol2=[max(2e-10,abs(v)*2e-10) for v in want]
         nadd('cg',[*pack(a),steps,tol,*b],status,k,lo,hi,want,tol2,val)
+# Independent exact stored binary64 references. Near-stop cases deliberately
+# compare the actual stored solution, not an ideal high-precision CG trajectory.
+from fractions import Fraction as F
+for u in ([1,2,-3],[2,-5,3],[3,-4,1],[-5,2,3]):
+    M=s.Matrix(u)*s.Matrix(u).T;a=csr(M)
+    for x in ([1,1,1],[-1,-1,-1],[2,2,2]):
+        assert M*s.Matrix(x)==s.zeros(3,1)
+        got=csr_power_sequence(a,x,128)
+        assert got['status']=='zero-image' and got['iterations']==0 and got['trace']==[dict(rayleigh=0,residual=0)]
+strict_count=0
+r2=random.Random(291)
+for i in range(1000):
+    n=r2.choice([2,3,4]);M=s.zeros(n)
+    for j in range(n):
+        for k in range(j):
+            M[j,k]=M[k,j]=-r2.randrange(900//(n-1),999//(n-1)+1)
+    for j in range(n):M[j,j]=sum(abs(x) for x in M.row(j))+1
+    b=[r2.choice([-1,1])*r2.randrange(1,1000001) for j in range(n)];a=csr(M)
+    for steps in (2,128):
+        result=csr_conjugate_gradient(a,b,steps,1e-12)
+        stored=list(map(F,result['solution']))
+        exact_components=[F(b[j])-sum(int(M[j,k])*stored[k] for k in range(n)) for j in range(n)]
+        residual=math.hypot(*(float(v) for v in exact_components));actual=result['trace'][-1]['residual']
+        assert abs(residual-actual)<=2*math.ulp(residual),(M,b,stored,residual,actual)
+        if result['status']=='converged':
+            assert sum(v*v for v in exact_components)<=F(1e-12)**2*sum(v*v for v in b)
+        strict_count+=1
+# Specific formerly false-stopping case (exact residual components are signed).
+M=s.Matrix([[954,-953],[-953,954]]);b=[709868,782892];a=csr(M)
+result=csr_conjugate_gradient(a,b,2,1e-12);x,y=map(F,result['solution'])
+r=[F(b[0])-954*x+953*y,F(b[1])+953*x-954*y]
+assert result['status']=='iterations' and sum(v*v for v in r)>F(1e-12)**2*sum(v*v for v in b)
+assert abs(result['trace'][-1]['residual']-1.0701193052383245e-6)<3e-21
+print(f'{strict_count} strict independent exact stored-product CG residual/stop checks and 12 exact nullspace starts')
 root=pathlib.Path(__file__).resolve().parents[1]/'tests/linear-algebra'
 for name,rows in [('csr-exact-fixtures.tsv',exact),('csr-numeric-fixtures.tsv',numeric)]:
     path=root/name

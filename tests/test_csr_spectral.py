@@ -37,3 +37,23 @@ class CsrTests(unittest.TestCase):
         self.assertRaises(ValueError,csr_conjugate_gradient,a,[1,2],3,0)
         self.assertRaises(ValueError,csr_conjugate_gradient,a,[1,2],3,math.nan)
         self.assertEqual(csr_matvec_exact(dict(rows=2,cols=3,rowPtr=[0,0,0],columns=[],values=[]),[1,2,3]),[0,0])
+
+    def test_exact_nullspace_and_stored_residual(self):
+        from fractions import Fraction as F
+        a=dict(rows=3,cols=3,rowPtr=[0,3,6,9],columns=[0,1,2,0,1,2,0,1,2],values=[1,2,-3,2,4,-6,-3,-6,9])
+        for x in ([1,1,1],[-1,-1,-1],[2,2,2]):
+            p=csr_power_sequence(a,x,128)
+            self.assertEqual((p['status'],p['iterations'],p['trace']),('zero-image',0,[dict(rayleigh=0.,residual=0.)]))
+        a=dict(rows=2,cols=2,rowPtr=[0,2,4],columns=[0,1,0,1],values=[954,-953,-953,954])
+        self.assertEqual(csr_conjugate_gradient(a,[1,2],0,math.nextafter(1.,0.))['status'],'iterations')
+        for b in ([709868,782892],[-709868,-782892],[782892,709868]):
+            for steps in (2,128):
+                p=csr_conjugate_gradient(a,b,steps,1e-12);x,y=map(F,p['solution'])
+                exact=math.hypot(float(F(b[0])-954*x+953*y),float(F(b[1])+953*x-954*y))
+                self.assertAlmostEqual(p['trace'][-1]['residual'],exact,delta=math.ulp(exact)*2)
+                self.assertEqual(p['status'],'iterations' if steps==2 else 'converged')
+                self.assertEqual(exact<=math.hypot(*b)*1e-12,steps!=2)
+        for b in (1,-1):
+            p=csr_conjugate_gradient(dict(rows=1,cols=1,rowPtr=[0,1],columns=[0],values=[3]),[b],4,1e-12)
+            self.assertEqual(p['trace'][-1]['residual'],2**-54)
+            self.assertEqual(p['trace'][-1]['errorBound'],2**-54/3)
