@@ -1,0 +1,31 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","AnalysisCertificates.wl"}]];
+csv[x_]:=StringRiffle[ToString/@x,","];
+parseInt[x_]:=If[StringStartsQ[x,"-"],-FromDigits[StringDrop[x,1]],FromDigits[x]];
+vals[x_]:=parseInt/@StringSplit[x,","];
+fields[line_]:=Module[{p=Flatten[StringPosition[line,"\t"][[All,1]]]},
+ {StringTake[line,p[[1]]-1],
+  StringTake[StringDrop[line,p[[1]]],p[[2]]-p[[1]]-1],
+  StringTake[StringDrop[line,p[[2]]],p[[3]]-p[[2]]-1],StringDrop[line,p[[3]]]}];
+errors=0;
+Do[
+ {kind,a,b,want}=fields[line];v=vals[a];
+ got=Switch[kind,
+  "reciprocal"|"half-geometric",n=SequenceWitness[kind,Sequence@@v];
+   If[!TrueQ[CheckSequenceWitness[kind,Sequence@@v,n]]||
+      (n>0&&CheckSequenceWitness[kind,Sequence@@v,n-1]=!=False),errors++];ToString[n],
+  "delta",d=QuadraticDelta@@v;If[!TrueQ[CheckQuadraticDelta@@Join[v,d]],errors++];csv[d],
+  "pointwise",pw=PointwisePowerWitness@@v;If[!TrueQ[CheckPointwisePowerWitness@@Append[v,pw[[2]]]],errors++];csv[pw],
+  "nonuniform",csv[Flatten[NonuniformPowerWitness@@v]],
+  "inner",ToString[PolynomialInnerProductScaled[v,vals[b]]],
+  "projection",p=FiniteLegendreProjection[v,parseInt[b]];
+   If[p["normSquaredScaled"]=!=p["projectionNormSquaredScaled"]+p["residualNormSquaredScaled"]||
+      p["projectionNormSquaredScaled"]<0||p["residualNormSquaredScaled"]<0||
+      !AllTrue[p["residualInnerProductsScaled"],#==0&],errors++];
+   StringRiffle[csv/@{p["basisCoefficientsScaled"],p["projectedScaled"],p["residualScaled"],
+     {p["normSquaredScaled"],p["projectionNormSquaredScaled"],p["residualNormSquaredScaled"]},p["residualInnerProductsScaled"]},";"],
+  _,errors++;""];
+ If[got=!=want,errors++],
+ {line,StringSplit[Import[FileNameJoin[{DirectoryName[$InputFileName],"analysis-certificates.tsv"}],"Text"],"\n"]}];
+If[SequenceWitness["reciprocal",0,1]=!=$Failed||FiniteLegendreProjection[{},1]=!=$Failed||
+ PointwisePowerWitness[2,1,1,2]=!=$Failed,errors++];
+If[errors>0,Print[errors," failed"];Exit[1],Print["analysis certificate fixtures passed"];Exit[0]];
