@@ -9,7 +9,7 @@ function evaluate(k,a)
     field(n)=[poly(n) for _ in 1:n]
     stokes(r)=[r.circulation,r.curlIntegral,r.circulationEdges...]
     if k=="jet"
-        n=scalar();x=take(n);r=polynomial_jet(poly(n),x);return [r.value,r.gradient...,vcat(r.hessian...)...]
+        n=scalar();x=take(n);r=multivariable_polynomial_jet(poly(n),x);return [r.value,r.gradient...,vcat(r.hessian...)...]
     end
     if k=="direction"
         n=scalar();x=take(n);d=take(n);r=polynomial_directional(poly(n),x,d);return [r.derivative,r.tangent]
@@ -39,7 +39,7 @@ end
     end
 end
 @testset "Jets, orientation and invalid domains" begin
-    @test polynomial_jet([[1,2,0],[-1,0,2]],[0,0])==(value="0",gradient=["0","0"],hessian=[["2","0"],["0","-2"]])
+    @test multivariable_polynomial_jet([[1,2,0],[-1,0,2]],[0,0])==(value="0",gradient=["0","0"],hessian=[["2","0"],["0","-2"]])
     @test polynomial_box_integral([[1,4,0]],[0,0],[1,1])=="1/5"
     rot=[[[-1,0,1]],[[1,1,0]]];r=rectangle_theorems(rot,[0,0],[2,3])
     @test r.circulation=="12"
@@ -49,11 +49,11 @@ end
     f=[[],[[-1,0,0,1]],[[1,0,1,0]]]
     @test stokes_rectangle(f,0,2,[0,0],[2,3]).circulation=="12"
     @test stokes_rectangle(f,0,2,[0,0],[2,3],-1).curlIntegral=="-12"
-    @test_throws ArgumentError polynomial_jet([[1,1,4]],[0,0])
-    @test_throws ArgumentError polynomial_jet([[1,-1,0]],[0,0])
-    @test_throws ArgumentError polynomial_jet([[1001,0,0]],[0,0])
-    @test_throws ArgumentError polynomial_jet([[1,0,0]],[101,0])
-    @test_throws ArgumentError polynomial_jet(fill([1,0,0],65),[0,0])
+    @test_throws ArgumentError multivariable_polynomial_jet([[1,1,4]],[0,0])
+    @test_throws ArgumentError multivariable_polynomial_jet([[1,-1,0]],[0,0])
+    @test_throws ArgumentError multivariable_polynomial_jet([[1001,0,0]],[0,0])
+    @test_throws ArgumentError multivariable_polynomial_jet([[1,0,0]],[101,0])
+    @test_throws ArgumentError multivariable_polynomial_jet(fill([1,0,0],65),[0,0])
     @test_throws ArgumentError field_jet([[]],[0,0])
     @test_throws ArgumentError polynomial_directional([],[0,0],[1,2,3])
     @test_throws ArgumentError rectangle_theorems(rot,[0,0],[0,2])

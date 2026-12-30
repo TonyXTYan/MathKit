@@ -6,7 +6,7 @@ eval[k_,a_] := Module[{j=1,n,x,d,lo,hi,o,z,axis,r,take,scalar,poly,field,stokes}
  field[m_] := Table[poly[m],{m}];
  stokes[v_] := Join[Lookup[v,{"circulation","curlIntegral"}],v["circulationEdges"]];
  Switch[k,
- "jet",n=scalar[];x=take[n];r=PolynomialJet[poly[n],x];Join[{r["value"]},r["gradient"],Flatten[r["hessian"]]],
+ "jet",n=scalar[];x=take[n];r=MultivariablePolynomialJet[poly[n],x];Join[{r["value"]},r["gradient"],Flatten[r["hessian"]]],
  "direction",n=scalar[];x=take[n];d=take[n];r=PolynomialDirectional[poly[n],x,d];Lookup[r,{"derivative","tangent"}],
  "field",n=scalar[];x=take[n];r=FieldJet[field[n],x];Join[r["value"],Flatten[r["jacobian"]],{r["divergence"]},r["curl"],{r["determinant"]}],
  "integral",n=scalar[];lo=take[n];hi=take[n];{PolynomialBoxIntegral[poly[n],lo,hi]},
@@ -18,8 +18,8 @@ lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"analysis","fields-fixt
 tests=Table[Module[{f=StringSplit[line,"|"]},
  VerificationTest[eval[f[[1]],ToExpression/@StringSplit[f[[2]],","]],StringSplit[f[[3]],","]]],{line,lines}];
 report=TestReport[Join[tests,{
- VerificationTest[PolynomialJet[{{1,1,4}},{0,0}],$Failed],
- VerificationTest[PolynomialJet[{{1001,0,0}},{0,0}],$Failed],
+ VerificationTest[MultivariablePolynomialJet[{{1,1,4}},{0,0}],$Failed],
+ VerificationTest[MultivariablePolynomialJet[{{1001,0,0}},{0,0}],$Failed],
  VerificationTest[PolynomialBoxIntegral[{{1,4,0}},{0,0},{1,1}],"1/5"],
  VerificationTest[RectangleTheorems[{{},{}},{0,0},{1,1},0],$Failed]
 }]];

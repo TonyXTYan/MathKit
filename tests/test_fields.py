@@ -12,7 +12,7 @@ def evaluate(k,a):
     def field(n):return [poly(n) for _ in range(n)]
     def stokes(r):return [r["circulation"],r["curlIntegral"],*r["circulationEdges"]]
     if k=="jet":
-        n=scalar();x=take(n);r=polynomial_jet(poly(n),x)
+        n=scalar();x=take(n);r=multivariable_polynomial_jet(poly(n),x)
         return [r["value"],*r["gradient"],*[v for row in r["hessian"] for v in row]]
     if k=="direction":
         n=scalar();x=take(n);d=take(n);r=polynomial_directional(poly(n),x,d);return [r["derivative"],r["tangent"]]
@@ -38,11 +38,11 @@ class FieldTests(unittest.TestCase):
         p=[[2,2,1],[-3,0,2],[4,1,0],[1,0,0]];point=[2,-1]
         def f(v):
             x,y=v;return 2*x*x*y-3*y*y+4*x+1
-        exact=polynomial_jet(p,point)
+        exact=multivariable_polynomial_jet(p,point)
         for x,y in zip(gradient(f,point),exact["gradient"]):self.assertAlmostEqual(x,int(y),places=6)
         for a,b in zip(hessian(f,point),exact["hessian"]):
             for x,y in zip(a,b):self.assertLess(abs(x-int(y)),1e-5)
-        self.assertEqual(polynomial_jet([[1,2,0],[-1,0,2]],[0,0]),dict(value="0",gradient=["0","0"],hessian=[["2","0"],["0","-2"]]))
+        self.assertEqual(multivariable_polynomial_jet([[1,2,0],[-1,0,2]],[0,0]),dict(value="0",gradient=["0","0"],hessian=[["2","0"],["0","-2"]]))
         self.assertEqual(polynomial_box_integral([[1,4,0]],[0,0],[1,1]),"1/5")
     def test_orientation_and_domain(self):
         rot=[[[-1,0,1]],[[1,1,0]]];r=rectangle_theorems(rot,[0,0],[2,3])
@@ -51,9 +51,9 @@ class FieldTests(unittest.TestCase):
         f=[[],[[-1,0,0,1]],[[1,0,1,0]]]
         self.assertEqual(stokes_rectangle(f,0,2,[0,0],[2,3])["circulation"],"12")
         self.assertEqual(stokes_rectangle(f,0,2,[0,0],[2,3],-1)["curlIntegral"],"-12")
-        for fun,args in [(polynomial_jet,([[1,1,4]],[0,0])),(polynomial_jet,([[1,-1,0]],[0,0])),
-                         (polynomial_jet,([[1001,0,0]],[0,0])),(polynomial_jet,([[1,0,0]],[101,0])),
-                         (polynomial_jet,([[1,0,0]]*65,[0,0])),(field_jet,([[]],[0,0])),
+        for fun,args in [(multivariable_polynomial_jet,([[1,1,4]],[0,0])),(multivariable_polynomial_jet,([[1,-1,0]],[0,0])),
+                         (multivariable_polynomial_jet,([[1001,0,0]],[0,0])),(multivariable_polynomial_jet,([[1,0,0]],[101,0])),
+                         (multivariable_polynomial_jet,([[1,0,0]]*65,[0,0])),(field_jet,([[]],[0,0])),
                          (polynomial_directional,([],[0,0],[1,2,3])),(rectangle_theorems,(rot,[0,0],[0,2])),
                          (rectangle_theorems,(rot,[0,0],[1,1],0)),(stokes_rectangle,(f,3,0,[0,0],[1,1])),
                          (stokes_rectangle,(f,0,101,[0,0],[1,1]))]:

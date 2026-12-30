@@ -27,7 +27,15 @@ numeric plot, conversion to floating numbers is an explicit consumer choice.
 
 ## Scalar and field jets
 
-- `polynomialJet(terms,point)` computes value, gradient and Hessian.
+The public multivariable jet is deliberately distinct from the univariate
+`polynomialJet` (ascending coefficients, scalar argument) API. Python,
+Rust and Julia use `multivariable_polynomial_jet`; the Wolfram entry point
+is `MultivariablePolynomialJet` in the MathKit Fields context. Its Rust
+result type is `MultivariablePolynomialJet`. There is no ambiguous
+`polynomialJet` alias in the fields module. The mathematical algorithm
+and all result fields are unchanged.
+
+- `multivariablePolynomialJet(terms,point)` computes value, gradient and Hessian.
   Partial differentiation multiplies the coefficient by the selected power
   and decreases that power by one; zero-power terms are dropped. Mixed
   derivatives are applied successively and evaluate exactly. The Hessian
@@ -46,9 +54,9 @@ numeric plot, conversion to floating numbers is an explicit consumer choice.
   global injectivity test.
 
 ```js
-import { polynomialJet, polynomialDirectional, fieldJet } from '@tonyxtyan/mathkit/analysis';
+import { multivariablePolynomialJet, polynomialDirectional, fieldJet } from '@tonyxtyan/mathkit/analysis';
 const saddle = [[1,2,0],[-1,0,2]]; // x²−y²
-polynomialJet(saddle,[0,0]);
+multivariablePolynomialJet(saddle,[0,0]);
 // value="0", gradient=["0","0"], Hessian=[["2","0"],["0","-2"]]
 // Stationarity alone does not imply extremum.
 polynomialDirectional(saddle,[1,2],[3,-1]); // derivative="10", tangent="7"

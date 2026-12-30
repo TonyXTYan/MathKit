@@ -33,10 +33,10 @@ fn partial(p:&Poly,j:usize)->Poly{
 fn gradient(p:&Poly,x:&[i128])->Vec<i128>{(0..x.len()).map(|j|eval(&partial(p,j),x)).collect()}
 fn strings(x:&[i128])->Vec<String>{x.iter().map(|v|v.to_string()).collect()}
 #[derive(Debug,PartialEq,Eq)]
-pub struct PolynomialJet{pub value:String,pub gradient:Vec<String>,pub hessian:Vec<Vec<String>>}
-pub fn polynomial_jet(terms:&Polynomial,point:&[i64])->Checked<PolynomialJet>{
+pub struct MultivariablePolynomialJet{pub value:String,pub gradient:Vec<String>,pub hessian:Vec<Vec<String>>}
+pub fn multivariable_polynomial_jet(terms:&Polynomial,point:&[i64])->Checked<MultivariablePolynomialJet>{
     let x=vector(point,point.len())?;let p=polynomial(terms,x.len())?;
-    Ok(PolynomialJet{value:eval(&p,&x).to_string(),gradient:strings(&gradient(&p,&x)),
+    Ok(MultivariablePolynomialJet{value:eval(&p,&x).to_string(),gradient:strings(&gradient(&p,&x)),
         hessian:(0..x.len()).map(|i|strings(&gradient(&partial(&p,i),&x))).collect()})
 }
 #[derive(Debug,PartialEq,Eq)]
@@ -124,7 +124,7 @@ mod tests{
     fn evaluate(k:&str,a:&[i64])->Vec<String>{
         let mut r=Reader{a,j:0};
         match k{
-            "jet"=>{let n=r.scalar() as usize;let x=r.take(n);let p=polynomial_jet(&r.poly(n),&x).unwrap();
+            "jet"=>{let n=r.scalar() as usize;let x=r.take(n);let p=multivariable_polynomial_jet(&r.poly(n),&x).unwrap();
                 let mut v=vec![p.value];v.extend(p.gradient);v.extend(p.hessian.into_iter().flatten());v},
             "direction"=>{let n=r.scalar() as usize;let x=r.take(n);let d=r.take(n);let p=polynomial_directional(&r.poly(n),&x,&d).unwrap();vec![p.derivative,p.tangent]},
             "field"=>{let n=r.scalar() as usize;let x=r.take(n);let p=field_jet(&r.field(n),&x).unwrap();
@@ -148,7 +148,7 @@ mod tests{
     }
     #[test]fn jets(){
         let p=vec![vec![1,2,0],vec![-1,0,2]];
-        assert_eq!(polynomial_jet(&p,&[0,0]).unwrap(),PolynomialJet{value:"0".into(),gradient:vec!["0".into(),"0".into()],
+        assert_eq!(multivariable_polynomial_jet(&p,&[0,0]).unwrap(),MultivariablePolynomialJet{value:"0".into(),gradient:vec!["0".into(),"0".into()],
             hessian:vec![vec!["2".into(),"0".into()],vec!["0".into(),"-2".into()]]});
         assert_eq!(polynomial_box_integral(&vec![vec![1,4,0]],&[0,0],&[1,1]).unwrap(),"1/5");
     }
@@ -160,11 +160,11 @@ mod tests{
         let f=vec![vec![],vec![vec![-1,0,0,1]],vec![vec![1,0,1,0]]];
         assert_eq!(stokes_rectangle(&f,0,2,&[0,0],&[2,3],1).unwrap().circulation,"12");
         assert_eq!(stokes_rectangle(&f,0,2,&[0,0],&[2,3],-1).unwrap().curl_integral,"-12");
-        assert!(polynomial_jet(&vec![vec![1,1,4]],&[0,0]).is_err());
-        assert!(polynomial_jet(&vec![vec![1,-1,0]],&[0,0]).is_err());
-        assert!(polynomial_jet(&vec![vec![1001,0,0]],&[0,0]).is_err());
-        assert!(polynomial_jet(&vec![vec![1,0,0]],&[101,0]).is_err());
-        assert!(polynomial_jet(&vec![vec![1,0,0];65],&[0,0]).is_err());
+        assert!(multivariable_polynomial_jet(&vec![vec![1,1,4]],&[0,0]).is_err());
+        assert!(multivariable_polynomial_jet(&vec![vec![1,-1,0]],&[0,0]).is_err());
+        assert!(multivariable_polynomial_jet(&vec![vec![1001,0,0]],&[0,0]).is_err());
+        assert!(multivariable_polynomial_jet(&vec![vec![1,0,0]],&[101,0]).is_err());
+        assert!(multivariable_polynomial_jet(&vec![vec![1,0,0];65],&[0,0]).is_err());
         assert!(field_jet(&vec![vec![]],&[0,0]).is_err());
         assert!(polynomial_directional(&vec![],&[0,0],&[1,2,3]).is_err());
         assert!(rectangle_theorems(&rot,&[0,0],&[0,2],1).is_err());

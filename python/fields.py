@@ -39,7 +39,7 @@ def _partial(p,j):
             d=e.copy();d[j]-=1;result.append((c*e[j],d))
     return result
 def _gradient(p,x):return [_eval(_partial(p,j),x) for j in range(len(x))]
-def polynomial_jet(terms,point):
+def multivariable_polynomial_jet(terms,point):
     x=_vector(point);p=_poly(terms,len(x));g=_gradient(p,x)
     return dict(value=str(_eval(p,x)),gradient=list(map(str,g)),hessian=[list(map(str,_gradient(_partial(p,i),x))) for i in range(len(x))])
 def polynomial_directional(terms,point,direction):

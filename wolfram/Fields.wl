@@ -1,6 +1,6 @@
 (* Exact sparse bounded polynomial reference; terms {coefficient,powers...}. *)
 BeginPackage["MathKit`Fields`"];
-PolynomialJet::usage="PolynomialJet[terms,point] gives exact value, gradient and Hessian.";
+MultivariablePolynomialJet::usage="MultivariablePolynomialJet[terms,point] gives exact value, gradient and Hessian.";
 PolynomialDirectional::usage="PolynomialDirectional[terms,point,direction] gives directional and tangent values.";
 FieldJet::usage="FieldJet[components,point] gives values, Jacobian, divergence, curl and determinant.";
 PolynomialBoxIntegral::usage="PolynomialBoxIntegral[terms,lower,upper] gives tensor moment integral.";
@@ -23,7 +23,7 @@ partial[p_,j_] := Table[{t[[1]] t[[2,j]],ReplacePart[t[[2]],j->t[[2,j]]-1]},
  {t,Select[p,#[[2,j]]>0&]}];
 gradient[p_,x_] := Table[evaluate[partial[p,j],x],{j,Length[x]}];
 str[x_] := ToString[x,InputForm];
-PolynomialJet[terms_,point_] := Catch[Module[{x=vector[point,Length[point]],p,g},
+MultivariablePolynomialJet[terms_,point_] := Catch[Module[{x=vector[point,Length[point]],p,g},
  p=polynomial[terms,Length[x]];g=gradient[p,x];
  <|"value"->str[evaluate[p,x]],"gradient"->(str/@g),
  "hessian"->Table[str/@gradient[partial[p,i],x],{i,Length[x]}]|>],invalid];

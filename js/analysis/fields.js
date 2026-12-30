@@ -33,7 +33,7 @@ function partial(p,j){return p.filter(t=>t.e[j]>0).map(t=>{
 });}
 const string=String;
 function gradient(p,x){return x.map((_,j)=>evalPoly(partial(p,j),x));}
-export function polynomialJet(terms,point){
+export function multivariablePolynomialJet(terms,point){
   const x=vector(point),p=polynomial(terms,x.length),g=gradient(p,x);
   return {value:string(evalPoly(p,x)),gradient:g.map(string),
     hessian:x.map((_,i)=>gradient(partial(p,i),x).map(string))};

@@ -1,6 +1,6 @@
 """Exact bounded sparse polynomial jets and oriented vector-field integrals."""
 module Fields
-export polynomial_jet,polynomial_directional,field_jet,polynomial_box_integral,
+export multivariable_polynomial_jet,polynomial_directional,field_jet,polynomial_box_integral,
     rectangle_theorems,box_theorem,stokes_rectangle
 const DEN=big(216000)
 const MD=big(60)
@@ -45,7 +45,7 @@ function partial(p,j)
     result
 end
 gradient(p,x)=[evaluate(partial(p,j),x) for j in eachindex(x)]
-function polynomial_jet(terms,point)
+function multivariable_polynomial_jet(terms,point)
     x=vector(point);p=polynomial(terms,length(x));g=gradient(p,x)
     (value=string(evaluate(p,x)),gradient=string.(g),hessian=[string.(gradient(partial(p,i),x)) for i in eachindex(x)])
 end
