@@ -52,11 +52,11 @@ FiniteModularRing[m_]:=Module[{r,inv},
  "inverses"->inv,"units"->Select[r,inv[[#+1]]=!=Null&],"field"->AllTrue[Rest[inv],#=!=Null&]|>];
 
 ClearAll[CheckFiniteGroupTable];
-CheckFiniteGroupTable[t_,e_,inv_]:=Module[{n,rowQ},
+CheckFiniteGroupTable[t_,e_,inv_]:=Module[{n,rowQ,invalidGroup},
  If[!ListQ[t]||!faIntQ[Length[t],1,120],Return[$Failed]];
  n=Length[t];rowQ[r_]:=ListQ[r]&&Length[r]==n&&AllTrue[r,faIntQ[#,0,n-1]&];
  If[!faIntQ[e,0,n-1]||!rowQ[inv]||!AllTrue[t,rowQ],Return[$Failed]];
- Do[
-  If[t[[e+1,a+1]]!=a||t[[a+1,e+1]]!=a||t[[inv[[a+1]]+1,a+1]]!=e||t[[a+1,inv[[a+1]]+1]]!=e,Return[False]];
-  Do[If[t[[t[[a+1,b+1]]+1,c+1]]!=t[[a+1,t[[b+1,c+1]]+1]],Return[False]],{b,0,n-1},{c,0,n-1}],
- {a,0,n-1}];True];
+ Catch[Do[
+  If[t[[e+1,a+1]]!=a||t[[a+1,e+1]]!=a||t[[inv[[a+1]]+1,a+1]]!=e||t[[a+1,inv[[a+1]]+1]]!=e,Throw[False,invalidGroup]];
+  Do[If[t[[t[[a+1,b+1]]+1,c+1]]!=t[[a+1,t[[b+1,c+1]]+1]],Throw[False,invalidGroup]],{b,0,n-1},{c,0,n-1}],
+ {a,0,n-1}];True,invalidGroup]];

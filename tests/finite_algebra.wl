@@ -31,5 +31,10 @@ Do[
  {line,StringSplit[Import[FileNameJoin[{DirectoryName[$InputFileName],"finite-algebra.tsv"}],"Text"],"\n"]}];
 If[PermutationInverse[{0,0}]=!=$Failed||FiniteModularRing[65]=!=$Failed||
  FinitePermutationSubgroup[2,{{1,0}},{0,0}]=!=$Failed||
- CheckFiniteGroupTable[{{0,1,2},{1,0,1},{2,2,0}},0,{0,1,2}]=!=False,errors++];
+ CheckFiniteGroupTable[{{0,1,2},{1,0,1},{2,2,0}},0,{0,1,2}]=!=False||
+ CheckFiniteGroupTable[{{0,1},{1,0}},1,{0,1}]=!=False||
+ (* Identity and all supplied two-sided inverses pass here; associativity fails. *)
+ CheckFiniteGroupTable[{{0,1,2},{1,0,0},{2,0,0}},0,{0,1,1}]=!=False||
+ CheckFiniteGroupTable[{{0,1},{1,0}},0,{0,1}]=!=True||
+ CheckFiniteGroupTable[{{0,2},{1,0}},0,{0,1}]=!=$Failed,errors++];
 If[errors>0,Print[errors," failed"];Exit[1],Print["finite algebra fixtures passed"];Exit[0]];
