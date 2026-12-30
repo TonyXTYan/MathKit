@@ -1,0 +1,40 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","FiniteAlgebra.wl"}]];
+csv[x_]:=StringRiffle[If[#===Null,"-",ToString[#]]&/@x,","];
+mat[x_]:=StringRiffle[csv/@x,":"];
+truth[x_]:=If[TrueQ[x],"1","0"];
+parseInt[x_]:=If[StringStartsQ[x,"-"],-FromDigits[StringDrop[x,1]],FromDigits[x]];
+vals[x_]:=If[x==="",{},parseInt/@StringSplit[x,","]];
+fields[line_]:=Module[{p=Flatten[StringPosition[line,"\t"][[All,1]]]},
+ {StringTake[line,p[[1]]-1],StringTake[StringDrop[line,p[[1]]],p[[2]]-p[[1]]-1],
+  StringTake[StringDrop[line,p[[2]]],p[[3]]-p[[2]]-1],StringDrop[line,p[[3]]]}];
+groupArgs[s_]:=Module[{p=First[StringPosition[s,";"]][[1]],g},
+ g=StringDrop[s,p];{parseInt[StringTake[s,p-1]],If[g==="",{},vals/@StringSplit[g,":"]]}];
+errors=0;
+Do[
+ {kind,a,b,want}=fields[line];
+ got=Switch[kind,
+  "group",g=FinitePermutationGroup@@groupArgs[a];
+   If[!TrueQ[CheckFiniteGroupTable[g["table"],g["identity"],g["inverses"]]],errors++];
+   StringRiffle[{mat[g["elements"]],mat[g["table"]],csv[g["inverses"]],mat[g["orbits"]],mat[g["conjugacyClasses"]],truth[g["abelian"]]},"~"],
+  "subgroup",h=FinitePermutationSubgroup@@Append[groupArgs[a],vals[b]];
+   StringRiffle[{truth[h["isSubgroup"]],truth[h["normal"]],mat[h["leftCosets"]],mat[h["rightCosets"]],
+      If[h["quotientTable"]===Null,"-",mat[h["quotientTable"]]]},"~"],
+  "compose",csv[PermutationCompose[vals[a],vals[b]]],
+  "inverse",csv[PermutationInverse[vals[a]]],
+  "ring",r=FiniteModularRing[parseInt[a]];StringRiffle[{mat[r["add"]],mat[r["multiply"]],csv[r["inverses"]],csv[r["units"]],truth[r["field"]]},"~"],
+  "ring-summary",r=FiniteModularRing[parseInt[a]];
+   If[!AllTrue[Range[0,r["modulus"]-1],Function[z,(r["inverses"][[z+1]]=!=Null)===(ExactGCD[z,r["modulus"]]==1)]],errors++];
+   StringRiffle[{csv[r["inverses"]],csv[r["units"]],truth[r["field"]]},"~"],
+  "mod",r=ModularArithmetic@@vals[a];csv[Lookup[r,{"a","b","sum","product","negative","gcd","inverse"}]],
+  "gcd",ToString[ExactGCD@@vals[a]],_,errors++;""];
+ If[got=!=want,errors++],
+ {line,StringSplit[Import[FileNameJoin[{DirectoryName[$InputFileName],"finite-algebra.tsv"}],"Text"],"\n"]}];
+If[PermutationInverse[{0,0}]=!=$Failed||FiniteModularRing[65]=!=$Failed||
+ FinitePermutationSubgroup[2,{{1,0}},{0,0}]=!=$Failed||
+ CheckFiniteGroupTable[{{0,1,2},{1,0,1},{2,2,0}},0,{0,1,2}]=!=False||
+ CheckFiniteGroupTable[{{0,1},{1,0}},1,{0,1}]=!=False||
+ (* Identity and all supplied two-sided inverses pass here; associativity fails. *)
+ CheckFiniteGroupTable[{{0,1,2},{1,0,0},{2,0,0}},0,{0,1,1}]=!=False||
+ CheckFiniteGroupTable[{{0,1},{1,0}},0,{0,1}]=!=True||
+ CheckFiniteGroupTable[{{0,2},{1,0}},0,{0,1}]=!=$Failed,errors++];
+If[errors>0,Print[errors," failed"];Exit[1],Print["finite algebra fixtures passed"];Exit[0]];

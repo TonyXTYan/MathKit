@@ -1,0 +1,62 @@
+(* Exact bounded finite permutations and modular rings. *)
+ClearAll[PermutationCompose,PermutationInverse,FinitePermutationGroup,FinitePermutationSubgroup,
+ ExactGCD,ModularArithmetic,FiniteModularRing,faIntQ,faPermQ,faCompose,faInverse,faPartition,faInverseMod];
+faIntQ[x_,lo_,hi_]:=IntegerQ[x]&&lo<=x<=hi;
+faPermQ[p_,n_]:=ListQ[p]&&Length[p]==n&&AllTrue[p,faIntQ[#,0,n-1]&]&&Length[DeleteDuplicates[p]]==n;
+faCompose[p_,q_]:=p[[q+1]];
+faInverse[p_]:=Ordering[p]-1;
+PermutationCompose[p_,q_]:=If[ListQ[p]&&faIntQ[Length[p],1,5]&&faPermQ[p,Length[p]]&&faPermQ[q,Length[p]],faCompose[p,q],$Failed];
+PermutationInverse[p_]:=If[ListQ[p]&&faIntQ[Length[p],1,5]&&faPermQ[p,Length[p]],faInverse[p],$Failed];
+faPartition[n_,cls_]:=Module[{seen={},out={},c},
+ Do[If[!MemberQ[seen,i],c=Sort[DeleteDuplicates[cls[i]]];seen=Join[seen,c];AppendTo[out,c]],{i,0,n-1}];out];
+FinitePermutationGroup[n_,gs_]:=Module[{elts,lookup,i=1,q,k,t,inv,sz,orbits,classes,key,at},
+ If[!faIntQ[n,1,5]||!ListQ[gs]||Length[gs]>12||!AllTrue[gs,faPermQ[#,n]&],Return[$Failed]];
+ key[p_]:=StringRiffle[ToString/@p,","];
+ elts={Range[0,n-1]};lookup=Association[key[First[elts]]->0];
+ While[i<=Length[elts],Do[
+  q=faCompose[elts[[i]],g];k=key[q];
+  If[!KeyExistsQ[lookup,k],If[Length[elts]>=120,Return[$Failed,Module]];
+    AssociateTo[lookup,k->Length[elts]];AppendTo[elts,q]],{g,gs}];i++];
+ at[p_]:=lookup[key[p]];
+ t=Table[at[faCompose[p,q]],{p,elts},{q,elts}];
+ inv=at[faInverse[#]]&/@elts;sz=Length[elts];
+ orbits=faPartition[n,Function[j,elts[[All,j+1]]]];
+ classes=faPartition[sz,Function[j,Table[t[[t[[g+1,j+1]]+1,inv[[g+1]]+1]],{g,0,sz-1}]]];
+ <|"degree"->n,"elements"->elts,"table"->t,"identity"->0,"inverses"->inv,
+  "orbits"->orbits,"conjugacyClasses"->classes,"abelian"->SameQ[t,Transpose[t]]|>];
+FinitePermutationSubgroup[n_,gs_,h_]:=Module[{data=FinitePermutationGroup[n,gs],t,inv,sz,left,right,normal,idx,quotient=Null},
+ If[data===$Failed,Return[$Failed]];
+ t=data["table"];inv=data["inverses"];sz=Length[t];
+ If[!ListQ[h]||Length[h]>sz||!AllTrue[h,faIntQ[#,0,sz-1]&]||Length[DeleteDuplicates[h]]!=Length[h],Return[$Failed]];
+ If[!MemberQ[h,0]||!AllTrue[h,Function[i,MemberQ[h,inv[[i+1]]]&&AllTrue[h,Function[j,MemberQ[h,t[[i+1,j+1]]]]]]],
+  Return[<|"isSubgroup"->False,"normal"->False,"leftCosets"->{},"rightCosets"->{},"quotientTable"->Null|>]];
+ left=faPartition[sz,Function[g,Table[t[[g+1,i+1]],{i,h}]]];
+ right=faPartition[sz,Function[g,Table[t[[i+1,g+1]],{i,h}]]];
+ normal=AllTrue[h,Function[i,AllTrue[Range[0,sz-1],Function[g,MemberQ[h,t[[t[[g+1,i+1]]+1,inv[[g+1]]+1]]]]]]];
+ If[normal,idx=ConstantArray[0,sz];Do[Do[idx[[j+1]]=i-1,{j,left[[i]]}],{i,Length[left]}];
+  quotient=Table[idx[[t[[First[c]+1,First[d]+1]]+1]],{c,left},{d,left}]];
+ <|"isSubgroup"->True,"normal"->normal,"leftCosets"->left,"rightCosets"->right,"quotientTable"->quotient|>];
+ExactGCD[a_,b_]:=Module[{x,y,r},
+ If[!faIntQ[a,-10^6,10^6]||!faIntQ[b,-10^6,10^6],Return[$Failed]];
+ {x,y}=Abs/@{a,b};While[y!=0,r=Mod[x,y];x=y;y=r];x];
+faInverseMod[a_,m_]:=SelectFirst[Range[0,m-1],Mod[a #,m]==1&,Null];
+ModularArithmetic[m_,a_,b_]:=Module[{x,y},
+ If[!faIntQ[m,2,64]||!faIntQ[a,-10^6,10^6]||!faIntQ[b,-10^6,10^6],Return[$Failed]];
+ {x,y}=Mod[#,m]&/@{a,b};
+ <|"a"->x,"b"->y,"sum"->Mod[x+y,m],"product"->Mod[x y,m],"negative"->Mod[-x,m],
+ "gcd"->ExactGCD[x,m],"inverse"->faInverseMod[x,m]|>];
+FiniteModularRing[m_]:=Module[{r,inv},
+ If[!faIntQ[m,2,64],Return[$Failed]];
+ r=Range[0,m-1];inv=faInverseMod[#,m]&/@r;
+ <|"modulus"->m,"add"->Table[Mod[a+b,m],{a,r},{b,r}],"multiply"->Table[Mod[a b,m],{a,r},{b,r}],
+ "inverses"->inv,"units"->Select[r,inv[[#+1]]=!=Null&],"field"->AllTrue[Rest[inv],#=!=Null&]|>];
+
+ClearAll[CheckFiniteGroupTable];
+CheckFiniteGroupTable[t_,e_,inv_]:=Module[{n,rowQ,invalidGroup},
+ If[!ListQ[t]||!faIntQ[Length[t],1,120],Return[$Failed]];
+ n=Length[t];rowQ[r_]:=ListQ[r]&&Length[r]==n&&AllTrue[r,faIntQ[#,0,n-1]&];
+ If[!faIntQ[e,0,n-1]||!rowQ[inv]||!AllTrue[t,rowQ],Return[$Failed]];
+ Catch[Do[
+  If[t[[e+1,a+1]]!=a||t[[a+1,e+1]]!=a||t[[inv[[a+1]]+1,a+1]]!=e||t[[a+1,inv[[a+1]]+1]]!=e,Throw[False,invalidGroup]];
+  Do[If[t[[t[[a+1,b+1]]+1,c+1]]!=t[[a+1,t[[b+1,c+1]]+1]],Throw[False,invalidGroup]],{b,0,n-1},{c,0,n-1}],
+ {a,0,n-1}];True,invalidGroup]];
