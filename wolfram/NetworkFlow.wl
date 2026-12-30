@@ -1,0 +1,41 @@
+BeginPackage["MathKit`NetworkFlow`"];
+MaxFlowCertificate::usage="Exact bounded directed maximum flow with residual BFS and cut certificate.";
+VerifyMaxFlowCertificate::usage="Check feasible flow and separating cut of equal value without optimizing.";
+Begin["`Private`"];
+intQ[x_,lo_,hi_]:=IntegerQ[x]&&lo<=x<=hi;
+listQ[x_,lo_,hi_]:=ListQ[x]&&lo<=Length[x]<=hi;
+graph[n_,edges_,s_,t_]:=Module[{u,v,c},
+ If[!intQ[n,2,10]||!intQ[s,0,n-1]||!intQ[t,0,n-1]||s==t||!listQ[edges,0,32],Throw[$Failed,flowFailure]];
+ Do[If[!listQ[row,3,3],Throw[$Failed,flowFailure]];{u,v,c}=row;
+  If[!intQ[u,0,n-1]||!intQ[v,0,n-1]||!intQ[c,0,16]||u==v,Throw[$Failed,flowFailure]],{row,edges}];
+ {n,edges,s,t}];
+checked[g_,f_,cut_,value_]:=Module[{n,e,s,t,bal,cap=0,u,v,c},
+ {n,e,s,t}=g;
+ If[!intQ[value,0,512]||!listQ[f,Length[e],Length[e]]||!listQ[cut,1,n-1]||!AllTrue[cut,intQ[#,0,n-1]&],False,
+  If[Length[DeleteDuplicates[cut]]!=Length[cut]||!MemberQ[cut,s]||MemberQ[cut,t],False,
+   bal=ConstantArray[0,n];Do[If[!intQ[f[[i]],0,e[[i,3]]],Throw[$Failed,flowFailure]];
+    {u,v,c}=e[[i]];bal[[u+1]]+=f[[i]];bal[[v+1]]-=f[[i]];If[MemberQ[cut,u]&&!MemberQ[cut,v],cap+=c],{i,Length[e]}];
+   cap==value&&AllTrue[Range[0,n-1],bal[[#+1]]==If[#==s,value,If[#==t,-value,0]]&]]]];
+VerifyMaxFlowCertificate[n_,e_,s_,t_,f_,cut_,value_]:=TrueQ[Catch[checked[graph[n,e,s,t],f,cut,value],flowFailure]];
+bfs[g_,f_]:=Module[{n,e,s,t,seen,parent,queue,h=1,u,a,b,c,v,dir},
+ {n,e,s,t}=g;seen=ConstantArray[False,n];parent=ConstantArray[Null,n];queue={s};seen[[s+1]]=True;
+ While[h<=Length[queue],u=queue[[h]];h++;
+  Do[{a,b,c}=e[[i]];{v,dir}={-1,0};If[a==u&&f[[i]]<c,{v,dir}={b,1},If[b==u&&f[[i]]>0,{v,dir}={a,-1}]];
+   If[v>=0&&!seen[[v+1]],seen[[v+1]]=True;parent[[v+1]]={u,i,dir};AppendTo[queue,v]],{i,Length[e]}]];
+ {seen,parent}];
+MaxFlowCertificate[n0_,e0_,s0_,t0_]:=Catch[Module[{g,n,e,s,t,f,value=0,aug={},bound,seen,parent,side,cut,cap,v,delta,path,ids,dirs,u,i,dir,result},
+ g=graph[n0,e0,s0,t0];{n,e,s,t}=g;f=ConstantArray[0,Length[e]];bound=Total[#[[3]]&/@Select[e,#[[1]]==s&]];
+ While[True,{seen,parent}=bfs[g,f];
+  If[!seen[[t+1]],
+   side=Select[Range[0,n-1],seen[[#+1]]&];cut=Select[Range[Length[e]],seen[[e[[#,1]]+1]]&&!seen[[e[[#,2]]+1]]&];cap=Total[e[[#,3]]&/@cut];
+   If[!TrueQ[checked[g,f,side,value]]||cap!=value,Throw[$Failed,flowFailure]];
+   result=<|"flows"->f,"value"->value,"sourceSide"->side,"cutEdges"->(cut-1),"cutCapacity"->cap,"augmentations"->aug|>;Break[]];
+  v=t;delta=bound+1;path={v};ids={};dirs={};
+  While[v!=s,{u,i,dir}=parent[[v+1]];delta=Min[delta,If[dir==1,e[[i,3]]-f[[i]],f[[i]]]];
+   AppendTo[path,u];AppendTo[ids,i-1];AppendTo[dirs,dir];v=u];
+  path=Reverse[path];ids=Reverse[ids];dirs=Reverse[dirs];
+  If[delta<=0||value+delta>bound||Length[aug]>=bound,Throw[$Failed,flowFailure]];
+  Do[f[[ids[[j]]+1]]+=dirs[[j]]delta,{j,Length[ids]}];value+=delta;
+  AppendTo[aug,<|"path"->path,"edgeIds"->ids,"directions"->dirs,"bottleneck"->delta|>]];
+ result],flowFailure];
+End[];EndPackage[];
