@@ -22,8 +22,10 @@ function toda_lax(a,b,scale)
     (;L=rows(L),B=rows(B),Ldot=rows(Ldot),aDot,bDot,scale,derivativeScale=scale^2,moments,determinant=[cur,scale^n,curDot,scale^(n+1)])
 end
 function kdv_soliton(p,q,s)
-    all(x->integer(x,20),(p,q,s)) && p>0 && s>0 && -s<=q<=s || throw(ArgumentError("bad KdV tanh-coordinate"))
-    p,q,s=Int64(p),Int64(q),Int64(s);z=q*q;w=s*s-z;p5=p^5
+    all(x->integer(x,20),(p,q,s)) && p>0 && s>0 || throw(ArgumentError("bad KdV tanh-coordinate"))
+    p,q,s=Int64(p),Int64(q),Int64(s)
+    -s<=q<=s || throw(ArgumentError("bad KdV tanh-coordinate"))
+    z=q*q;w=s*s-z;p5=p^5
     u=2*p*p*w;ux=-4*p^3*q*w;uxx=-4*p^4*w*(s*s-3*z);ut=16*p5*q*w;uxxx=16*p5*q*w*(2*s*s-3*z);nonlinear=-48*p5*q*w*w
     (;u=[u,s^4],ux=[ux,s^6],uxx=[uxx,s^8],uxxx=[uxxx,s^10],ut=[ut,s^8],nonlinear=[nonlinear,s^10],residual=[ut*s*s+uxxx+nonlinear,s^10],speed=[4*p*p,s*s],mass=[4*p,s],l2=[16*p^3,3*s^3],hamiltonian=[-32*p5,5*s^5])
 end

@@ -23,7 +23,7 @@ export function todaLax(a,b,scale) {
     const nextDot=bDot[i]*cur+b[i]*curDot-2*a[i-1]*aDot[i-1]*old-a[i-1]**2*oldDot;
     [old,cur,oldDot,curDot]=[cur,next,curDot,nextDot];
   }
-  return {L,B,Ldot,aDot,bDot,scale,derivativeScale:scale*scale,moments,determinant:[cur,scale**n,curDot,scale**(n+1)]};
+  return {L,B,Ldot,aDot,bDot,scale,derivativeScale:scale*scale,moments,determinant:[cur+0,scale**n,curDot+0,scale**(n+1)]};
 }
 export function kdvSoliton(p,q,s) {
   if(!integer(p,20)||p<=0||!integer(q,20)||!integer(s,20)||s<=0||Math.abs(q)>s)throw new RangeError('bad KdV tanh-coordinate');

@@ -24,3 +24,23 @@ pub fn kdv_soliton(p:i64,q:i64,s:i64)->Result<Kdv,&'static str>{
     let z=q*q;let w=s*s-z;let p5=p.pow(5);let u=2*p*p*w;let ux=-4*p.pow(3)*q*w;let uxx=-4*p.pow(4)*w*(s*s-3*z);let ut=16*p5*q*w;let uxxx=16*p5*q*w*(2*s*s-3*z);let nonlinear=-48*p5*q*w*w;
     Ok(Kdv{u:[u,s.pow(4)],ux:[ux,s.pow(6)],uxx:[uxx,s.pow(8)],uxxx:[uxxx,s.pow(10)],ut:[ut,s.pow(8)],nonlinear:[nonlinear,s.pow(10)],residual:[ut*s*s+uxxx+nonlinear,s.pow(10)],speed:[4*p*p,s*s],mass:[4*p,s],l2:[16*p.pow(3),3*s.pow(3)],hamiltonian:[-32*p5,5*s.pow(5)]})
 }
+#[cfg(test)]mod tests{
+    use super::*;
+    fn arr(s:&str)->Vec<i64>{s.split(',').map(|x|x.parse().unwrap()).collect()}
+    fn rows(a:&[i64],n:usize)->Matrix{a.chunks_exact(n).map(|r|r.to_vec()).collect()}
+    #[test]fn fixtures(){for line in include_str!("../tests/fixtures/integrable.txt").lines(){
+        let p=line.split('|').collect::<Vec<_>>();
+        if p[0]=="toda"{
+            let a=arr(p[1]);let b=arr(p[2]);let s=p[3].parse::<i64>().unwrap();let n=b.len();let d=arr(p[10]);let moments=arr(p[9]).chunks_exact(5).map(|r|[r[0],r[1],r[2],r[3],r[4]]).collect();
+            assert_eq!(toda_lax(&a,&b,s).unwrap(),Toda{l:rows(&arr(p[4]),n),b:rows(&arr(p[5]),n),ldot:rows(&arr(p[6]),n),adot:arr(p[7]),bdot:arr(p[8]),scale:s,derivative_scale:s*s,moments,determinant:[d[0],d[1],d[2],d[3]]});
+        }else{
+            let a=arr(p[4]);let r=|i:usize|[a[2*i],a[2*i+1]];
+            assert_eq!(kdv_soliton(p[1].parse().unwrap(),p[2].parse().unwrap(),p[3].parse().unwrap()).unwrap(),Kdv{u:r(0),ux:r(1),uxx:r(2),uxxx:r(3),ut:r(4),nonlinear:r(5),residual:r(6),speed:r(7),mass:r(8),l2:r(9),hamiltonian:r(10)});
+        }
+    }}
+    #[test]fn guards(){
+        assert!(toda_lax(&[],&[0],1).is_err());assert!(toda_lax(&[0],&[0,0],0).is_err());assert!(toda_lax(&[i64::MIN],&[0,0],1).is_err());
+        for &(p,q,s) in &[(0,0,1),(1,2,1),(1,0,0),(21,0,1),(1,0,21),(1,i64::MIN,1)]{assert!(kdv_soliton(p,q,s).is_err())}
+        assert_eq!(toda_lax(&[0],&[0,1],1).unwrap().determinant,[0,1,0,1]);assert_eq!(kdv_soliton(1,1,1).unwrap().u,[0,1]);
+    }
+}
