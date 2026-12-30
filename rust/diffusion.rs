@@ -65,17 +65,46 @@ pub fn periodic_diffusion(
         weights,
         fastest,
         max_rate,
-        max_step: positive(2.0 / max_rate)?,
+        max_step: Method::Euler.step_limit(max_rate)?,
     })
+}
+
+/// Explicit time integration for one decaying Fourier mode.
+#[derive(Clone, Copy, Debug)]
+pub enum Method {
+    Euler,
+    Heun,
+    Rk4,
+}
+
+impl Method {
+    /// Largest stable modal step for the maximum decay rate on the grid.
+    pub fn step_limit(self, max_rate: f64) -> Result<f64, &'static str> {
+        let radius = match self {
+            Self::Euler | Self::Heun => 2.0,
+            // Real root of x³ - 4x² + 12x - 24.
+            Self::Rk4 => 2.785293563405282,
+        };
+        positive(radius / positive(max_rate)?)
+    }
+
+    /// Signed Fourier amplitude multiplier for one explicit step.
+    pub fn gain(self, rate: f64, step: f64) -> Result<f64, &'static str> {
+        let x = rate * step;
+        if !(rate >= 0.0 && step >= 0.0 && x.is_finite()) {
+            return Err("Expected a non-negative rate and step with a finite product");
+        }
+        match self {
+            Self::Euler => Ok(1.0 - x),
+            Self::Heun => positive(1.0 + x * (x / 2.0 - 1.0)),
+            Self::Rk4 => positive(1.0 + x * (x * (0.5 + x * ((x - 4.0) / 24.0)) - 1.0)),
+        }
+    }
 }
 
 /// Signed Fourier amplitude multiplier for one Euler step.
 pub fn diffusion_gain(rate: f64, step: f64) -> Result<f64, &'static str> {
-    let product = rate * step;
-    if !(rate >= 0.0 && step >= 0.0 && product.is_finite()) {
-        return Err("Expected a non-negative rate and step with a finite product");
-    }
-    Ok(1.0 - product)
+    Method::Euler.gain(rate, step)
 }
 
 #[cfg(test)]
@@ -110,6 +139,33 @@ mod tests {
             let even = periodic_diffusion(&[2], &[scale], scale).unwrap();
             assert!((even.max_step / (scale / 2.0) - 1.0).abs() < 2e-15);
         }
+    }
+
+    #[test]
+    fn runge_kutta_steps() {
+        for n in [2, 3, 5, 8, 13] {
+            let g = periodic_diffusion(&[n], &[0.5], 1.3).unwrap();
+            let r = g.max_rate;
+            assert_eq!(Method::Heun.step_limit(r), Ok(g.max_step));
+            for m in [Method::Heun, Method::Rk4] {
+                let dt = m.step_limit(r).unwrap();
+                assert_eq!(m.gain(0.0, dt), Ok(1.0));
+                assert!((m.gain(r, dt).unwrap() - 1.0).abs() < 3e-15);
+                assert!(m.gain(r, 0.999 * dt).unwrap() < 1.0);
+                assert!(m.gain(r, 1.001 * dt).unwrap() > 1.0);
+                for k in 0..n {
+                    let u = m.gain(g.rate(&[k]).unwrap(), dt).unwrap();
+                    assert!(0.0 < u && u <= 1.0 + 3e-15);
+                }
+                assert!(m.gain(1e200, 1.0).is_err());
+                assert!(m.step_limit(0.0).is_err());
+                assert!(m.step_limit(f64::INFINITY).is_err());
+            }
+        }
+        assert_eq!(Method::Heun.gain(1.0, 1.0), Ok(0.5));
+        assert_eq!(Method::Rk4.gain(1.0, 1.0), Ok(0.375));
+        let large = Method::Rk4.gain(2e77, 1.0).unwrap();
+        assert!((large / (1e308 / 1.5) - 1.0).abs() < 2e-15);
     }
 
     #[test]

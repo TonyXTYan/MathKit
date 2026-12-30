@@ -19,4 +19,17 @@ assert[odd["rate"][{1}] == odd["rate"][{2}]];
 assert[Abs[DiffusionGain[odd["maxRate"],odd["maxStep"]] + 1] < 2*^-15];
 Do[even = PeriodicDiffusion[{2}, {scale}, scale];
   assert[Abs[even["maxStep"]/(scale/2) - 1] < 2*^-15], {scale, {1.*^-200, 1.*^200}}];
+assert[DiffusionStepLimit[g["maxRate"], "heun"] == g["maxStep"]];
+assert[DiffusionGain[1, 1, "heun"] == 1/2];
+assert[DiffusionGain[1, 1, "rk4"] == 3/8];
+Do[
+  dt = N[DiffusionStepLimit[p["maxRate"], method]];
+  assert[DiffusionGain[0, dt, method] == 1];
+  assert[Abs[DiffusionGain[p["maxRate"], dt, method] - 1] < 3*^-15];
+  assert[DiffusionGain[p["maxRate"], 0.999 dt, method] < 1];
+  assert[DiffusionGain[p["maxRate"], 1.001 dt, method] > 1],
+  {method, {"heun", "rk4"}}];
+assert[DiffusionGain[1, 1, "bogus"] === $Failed];
+assert[DiffusionStepLimit[1, "bogus"] === $Failed];
+assert[DiffusionStepLimit[0, "rk4"] === $Failed];
 Print["Diffusion checks passed"];

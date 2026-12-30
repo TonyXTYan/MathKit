@@ -47,9 +47,25 @@ def periodic_diffusion(shape, spacing, diffusivity):
 
     fastest = tuple(n // 2 for n in sizes)
     maximum = rate(fastest)
-    return Spectrum(rate, fastest, maximum, _number(2 / maximum, positive=True))
+    return Spectrum(rate, fastest, maximum, diffusion_step_limit(maximum))
 
 
-def diffusion_gain(rate, step):
-    """Signed Fourier amplitude multiplier for one forward Euler step."""
-    return 1 - _number(_number(rate) * _number(step))
+def diffusion_step_limit(max_rate, method="euler"):
+    """Largest stable modal step for the maximum decay rate on the grid."""
+    if method not in ("euler", "heun", "rk4"):
+        raise ValueError("Expected euler, heun or rk4")
+    # The RK4 endpoint is the real root of x³ - 4x² + 12x - 24.
+    radius = 2.785293563405282 if method == "rk4" else 2
+    return _number(radius / _number(max_rate, positive=True), positive=True)
+
+
+def diffusion_gain(rate, step, method="euler"):
+    """Signed Fourier amplitude multiplier for one explicit step."""
+    x = _number(_number(rate) * _number(step))
+    if method == "euler":
+        return 1 - x
+    if method == "heun":
+        return _number(1 + x * (x / 2 - 1), positive=True)
+    if method == "rk4":
+        return _number(1 + x * (x * (0.5 + x * ((x - 4) / 24)) - 1), positive=True)
+    raise ValueError("Expected euler, heun or rk4")

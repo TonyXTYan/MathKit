@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { periodicDiffusion, diffusionGain, eulerDiffusion } from '@tonyxtyan/mathkit/numerical-analysis';
+import {
+  periodicDiffusion, diffusionGain, diffusionStepLimit, eulerDiffusion,
+  heunStep, rk4Step, stabilityResponse
+} from '@tonyxtyan/mathkit/numerical-analysis';
 
 test('the sharp bound agrees with all modes of rectangular odd and even grids', () => {
   for (const shape of [[2], [7], [6, 7], [5, 4, 3], [2, 3, 4, 5]]) {
@@ -131,4 +134,46 @@ test('a finite Euler update can survive an unrepresentable intermediate', () => 
   assert.ok(Math.abs(tiny[1] / 2e-100 - 1) < 2e-15);
   const large = eulerDiffusion([1e-300, 0], [2], [1], 1e200, 1e200);
   assert.ok(Math.abs(large[1] / 2e100 - 1) < 2e-15);
+});
+
+test('Heun and RK4 gains match the actual stages on either side of the sharp step', () => {
+  for (const n of [2, 3, 5, 8, 13]) {
+    const g = periodicDiffusion([n], [0.5], 1.3);
+    assert.equal(diffusionStepLimit(g.maxRate), g.maxStep);
+    assert.equal(diffusionStepLimit(g.maxRate, 'heun'), g.maxStep);
+    for (const [name, step] of [['heun', heunStep], ['rk4', rk4Step]]) {
+      const limit = diffusionStepLimit(g.maxRate, name);
+      assert.ok(Math.abs(diffusionGain(g.maxRate, limit, name) - 1) < 3e-15);
+      assert.equal(diffusionGain(0, limit, name), 1);
+      for (const factor of [0, 0.5, 0.999, 1, 1.001]) {
+        const dt = factor * limit;
+        for (let k = 0; k < n; k++) {
+          const r = g.rate([k]);
+          const actual = diffusionGain(r, dt, name);
+          const target = stabilityResponse(step, -r * dt).real;
+          assert.ok(Math.abs(actual - target) < 3e-15);
+          if (factor <= 1) assert.ok(0 < actual && actual <= 1 + 3e-15);
+        }
+      }
+      assert.ok(diffusionGain(g.maxRate, 0.999 * limit, name) < 1);
+      assert.ok(diffusionGain(g.maxRate, 1.001 * limit, name) > 1);
+    }
+  }
+});
+
+test('method names, limits and higher order gains must be resolved', () => {
+  for (const name of ['implicit', '', 4, null]) {
+    assert.throws(() => diffusionStepLimit(1, name), RangeError);
+    assert.throws(() => diffusionGain(1, 1, name), RangeError);
+  }
+  for (const r of [0, -1, NaN, Infinity, Number.MIN_VALUE]) {
+    assert.throws(() => diffusionStepLimit(r, 'rk4'), RangeError);
+  }
+  for (const name of ['heun', 'rk4']) {
+    assert.throws(() => diffusionGain(1e200, 1, name), RangeError);
+    const dt = diffusionStepLimit(1.5e308, name);
+    assert.ok(Math.abs(diffusionGain(1.5e308, dt, name) - 1) < 3e-15);
+  }
+  // The gain fits in binary64 even though x⁴ itself overflows.
+  assert.ok(Math.abs(diffusionGain(2e77, 1, 'rk4') / (1e308 / 1.5) - 1) < 2e-15);
 });

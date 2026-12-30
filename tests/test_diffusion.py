@@ -2,7 +2,10 @@ import unittest
 from itertools import product
 from math import cos, inf, pi
 
-from python.diffusion import diffusion_gain, periodic_diffusion
+from python.adaptive import heun_step
+from python.benchmark import stability_response
+from python.diffusion import diffusion_gain, diffusion_step_limit, periodic_diffusion
+from python.ode import rk4_step
 
 
 class DiffusionTests(unittest.TestCase):
@@ -38,6 +41,35 @@ class DiffusionTests(unittest.TestCase):
         for scale in (1e-200, 1e200):
             even = periodic_diffusion([2], [scale], scale)
             self.assertAlmostEqual(even.max_step / (scale / 2), 1, delta=2e-15)
+
+    def test_runge_kutta(self):
+        for n in (2, 3, 5, 8, 13):
+            grid = periodic_diffusion([n], [0.5], 1.3)
+            r = grid.max_rate
+            self.assertEqual(diffusion_step_limit(r), grid.max_step)
+            self.assertEqual(diffusion_step_limit(r, "heun"), grid.max_step)
+            for method, step in (("heun", heun_step), ("rk4", rk4_step)):
+                limit = diffusion_step_limit(r, method)
+                self.assertAlmostEqual(diffusion_gain(r, limit, method), 1, delta=3e-15)
+                self.assertLess(diffusion_gain(r, 0.999*limit, method), 1)
+                self.assertGreater(diffusion_gain(r, 1.001*limit, method), 1)
+                for k in range(n):
+                    for f in (0, 0.5, 0.999, 1, 1.001):
+                        rate, dt = grid.rate([k]), f*limit
+                        ref = stability_response(step, -rate*dt).real
+                        self.assertAlmostEqual(diffusion_gain(rate, dt, method), ref, delta=3e-15)
+
+    def test_method_range(self):
+        for name in (None, "bogus", 4):
+            self.assertRaises(ValueError, diffusion_gain, 1, 1, name)
+            self.assertRaises(ValueError, diffusion_step_limit, 1, name)
+        for r in (0, -1, inf, 5e-324):
+            self.assertRaises(ValueError, diffusion_step_limit, r, "rk4")
+        for method in ("heun", "rk4"):
+            self.assertRaises(ValueError, diffusion_gain, 1e200, 1, method)
+            dt = diffusion_step_limit(1.5e308, method)
+            self.assertAlmostEqual(diffusion_gain(1.5e308, dt, method), 1, delta=3e-15)
+        self.assertAlmostEqual(diffusion_gain(2e77, 1, "rk4") / (1e308 / 1.5), 1, delta=2e-15)
 
     def test_invalid(self):
         for args in [([], [], 1), ([2], [1], 0), ([3], [], 1), ([2**53], [1], 1),

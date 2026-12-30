@@ -1,7 +1,8 @@
 (* Periodic Fourier modes count from zero. See docs/diffusion.md. *)
 BeginPackage["MathKit`Diffusion`"];
 PeriodicDiffusion::usage = "PeriodicDiffusion[shape,spacing,diffusivity] returns rate, fastest, maxRate and maxStep.";
-DiffusionGain::usage = "DiffusionGain[rate,step] gives the signed forward Euler gain.";
+DiffusionGain::usage = "DiffusionGain[rate,step,method] gives the signed gain for euler (default), heun or rk4.";
+DiffusionStepLimit::usage = "DiffusionStepLimit[maxRate,method] gives the largest stable step for euler (default), heun or rk4.";
 Begin["`Private`"];
 realQ[x_] := NumberQ[N[x]] && TrueQ[Im[N[x]] == 0];
 positiveQ[x_] := realQ[x] && TrueQ[x > 0];
@@ -26,7 +27,20 @@ PeriodicDiffusion[shape_,spacing_,d_] := Module[{weights,fastest,r},
     "fastest" -> fastest, "maxRate" -> r, "maxStep" -> 2/r|>
 ];
 
-DiffusionGain[r_,dt_] := If[realQ[r] && realQ[dt] && r >= 0 && dt >= 0 &&
-  realQ[r dt], 1-r dt, $Failed];
+DiffusionStepLimit[r_,method_:"euler"] := Module[{radius,dt},
+  If[!positiveQ[r], Return[$Failed]];
+  radius = Switch[method, "euler" | "heun", 2,
+    "rk4", Root[#^3 - 4 #^2 + 12 # - 24 &, 1], _, Return[$Failed]];
+  dt = radius/r;
+  If[positiveQ[dt], dt, $Failed]
+];
+
+DiffusionGain[r_,dt_,method_:"euler"] := Module[{x,value},
+  If[!TrueQ[realQ[r] && realQ[dt] && r >= 0 && dt >= 0 && realQ[r dt]], Return[$Failed]];
+  x = r dt;
+  value = Switch[method, "euler", 1 - x, "heun", 1 + x (x/2 - 1),
+    "rk4", 1 + x (x (1/2 + x ((x-4)/24)) - 1), _, Return[$Failed]];
+  If[realQ[value], value, $Failed]
+];
 End[];
 EndPackage[];

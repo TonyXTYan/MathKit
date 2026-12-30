@@ -1,7 +1,7 @@
 import Std
 
 /- The integer folding used by the numerical backends and the scalar Euler
-   update. The real spectrum and sharp modal bound are in the companion
+   update, plus the nested Heun and RK4 polynomials. The sharp bounds are in the companion
    mathematical physics library. Neither proof models floating-point error. -/
 namespace MathKit.Diffusion
 
@@ -43,5 +43,14 @@ theorem scaled_stencil {K : Type} [Field K] (l x r acc share q : K)
   calc
     _ = (4 * q) * (acc + share * ((l - x) + (r - x))) := by grind
     _ = _ := by rw [quarter]; grind
+
+/-- Heun gain as evaluated in the numerical backends. -/
+theorem heun_nested {K : Type} [Field K] [IsCharP K 0] (x : K) :
+    1 + x * (x / 2 - 1) = 1 - x + x^2 / 2 := by grind
+
+/-- The factor 1/24 enters before the highest powers of x are formed. -/
+theorem rk4_nested {K : Type} [Field K] [IsCharP K 0] (x : K) :
+    1 + x * (x * (1/2 + x * ((x - 4) / 24)) - 1) =
+      1 - x + x^2/2 - x^3/6 + x^4/24 := by grind
 
 end MathKit.Diffusion

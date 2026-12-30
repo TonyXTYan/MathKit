@@ -1,7 +1,7 @@
 """Centred periodic diffusion with constant scalar diffusivity. See docs/diffusion.md."""
 module Diffusion
 
-export periodic_diffusion, diffusion_gain
+export periodic_diffusion, diffusion_gain, diffusion_step_limit
 
 function scale(x; positive=false)
     x isa Real && !(x isa Bool) || throw(ArgumentError("Expected a real number"))
@@ -37,10 +37,26 @@ function periodic_diffusion(shape, spacing, diffusivity)
     end
     fastest = sizes .÷ 2
     maximum_rate = rate(fastest)
-    (rate=rate, fastest=fastest, max_rate=maximum_rate, max_step=scale(2/maximum_rate; positive=true))
+    (rate=rate, fastest=fastest, max_rate=maximum_rate, max_step=diffusion_step_limit(maximum_rate))
 end
 
-"""Signed Fourier amplitude multiplier for one Euler step."""
-diffusion_gain(rate, step) = 1 - scale(scale(rate) * scale(step))
+"""Largest stable modal step for the maximum decay rate on the grid."""
+function diffusion_step_limit(max_rate, method="euler")
+    method isa AbstractString && method in ("euler", "heun", "rk4") ||
+        throw(ArgumentError("Expected euler, heun or rk4"))
+    # The RK4 endpoint is the real root of x³ - 4x² + 12x - 24.
+    radius = method == "rk4" ? 2.785293563405282 : 2.0
+    scale(radius / scale(max_rate; positive=true); positive=true)
+end
+
+"""Signed Fourier amplitude multiplier for one explicit step."""
+function diffusion_gain(rate, step, method="euler")
+    x = scale(scale(rate) * scale(step))
+    method isa AbstractString || throw(ArgumentError("Expected a method name"))
+    method == "euler" && return 1 - x
+    method == "heun" && return scale(1 + x * (x/2 - 1); positive=true)
+    method == "rk4" && return scale(1 + x * (x * (0.5 + x * ((x-4)/24)) - 1); positive=true)
+    throw(ArgumentError("Expected euler, heun or rk4"))
+end
 
 end

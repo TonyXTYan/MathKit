@@ -32,16 +32,34 @@ export function periodicDiffusion(shape, spacing, diffusivity) {
     return sum;
   }
   const fastest = sizes.map(n => Math.floor(n / 2));
-  const maxRate = rate(fastest), maxStep = positive(2 / maxRate);
+  const maxRate = rate(fastest), maxStep = diffusionStepLimit(maxRate);
   return { rate, fastest, maxRate, maxStep };
 }
 
-/** One Euler step multiplies a Fourier coefficient by this signed factor. */
-export function diffusionGain(rate, step) {
+/** Largest stable modal step for the maximum decay rate on the grid. */
+export function diffusionStepLimit(maxRate, method = 'euler') {
+  positive(maxRate);
+  switch (method) {
+    case 'euler':
+    case 'heun': return positive(2 / maxRate);
+    // Positive root of x³ - 4x² + 12x - 24, rounded to binary64.
+    case 'rk4': return positive(2.785293563405282 / maxRate);
+    default: throw new RangeError('Expected euler, heun or rk4');
+  }
+}
+
+/** Signed factor multiplying a Fourier coefficient in one explicit step. */
+export function diffusionGain(rate, step, method = 'euler') {
   if (!(Number.isFinite(step) && rate >= 0 && step >= 0 && Number.isFinite(rate) && Number.isFinite(step * rate))) {
     throw new RangeError('Expected a non-negative rate and step with a finite product');
   }
-  return 1 - step * rate;
+  const x = step * rate;
+  switch (method) {
+    case 'euler': return 1 - x;
+    case 'heun': return positive(1 + x * (x / 2 - 1));
+    case 'rk4': return positive(1 + x * (x * (0.5 + x * ((x - 4) / 24)) - 1));
+    default: throw new RangeError('Expected euler, heun or rk4');
+  }
 }
 
 /**
