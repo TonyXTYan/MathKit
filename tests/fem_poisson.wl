@@ -1,0 +1,17 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","FemPoisson.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+nums[s_]:=integer/@StringSplit[s,","];
+fields[a_]:=Module[{t=a["trial"]},StringRiffle[#,","]&/@{a["elementStiffness"],Flatten[a["elementLoads"]],a["stiffnessDiagonal"],a["stiffnessOffDiagonal"],a["loads"],a["values"],a["slopes"],a["weakResidual"],{a["energy"]},{t["energy"]},{t["gap"]},{t["variationEnergy"]},t["weakResidual"]}];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","fem-poisson.tsv"}],"Lines"];
+tests=Table[Module[{c=StringSplit[line,"|"],a},
+  a=PoissonFem1D[nums[c[[2]]],nums[c[[3]]],integer[c[[4]]],integer[c[[5]]],c[[1]],nums[c[[6]]]];
+  VerificationTest[If[a===$Failed,$Failed,fields[a]],Drop[c,6]]],{line,lines}];
+report=TestReport[Join[tests,{
+ VerificationTest[Length[lines],65],
+ VerificationTest[PoissonFem1D[{0,2},{1,0,0},0,0,"flux"]["values"],{"0","2"}],
+ VerificationTest[PoissonFem1D[{0,1},{0,0,0},0,1]["trial"],Null],
+ VerificationTest[PoissonFem1D[{0,0},{0,0,0},0,0],$Failed],
+ VerificationTest[PoissonFem1D[{0,9},{0,0,0},0,0],$Failed],
+ VerificationTest[PoissonFem1D[{0,1},{0,0,0},True,0],$Failed],
+ VerificationTest[PoissonFem1D[{0,1},{0,0,0},0,1,"dirichlet",{0,0}],$Failed]}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
