@@ -4,7 +4,6 @@
  "line": "Mathematics filed by its own subjects, beginning with what physics uses.",
  "can": "MathKit is for mathematics, filed by its own subjects, and begins with the mathematics that physics uses. It solves differential equations step by step and measures the error, and it finds how fast nearby paths drift apart and where motion repeats. It also has elliptic integrals, Fourier curves and rotations.",
  "use": "Try it in {labs} that run in your browser, or use the library, in JavaScript and for the most part in Python, Rust, Julia and the Wolfram Language.",
- "soon": "The library is in JavaScript, and most of it in Python, Rust, Julia and the Wolfram Language too. The first labs are on the way.",
  "checks": [
   {"n": 79, "what": "theorems proved in Lean", "at": "tree/main/lean"},
   {"n": 8, "what": "topics worked out again in SymPy", "at": "tree/main/symbolic"}
@@ -24,5 +23,11 @@
   "Numerical analysis": "Getting numbers out, and knowing how wrong they are.",
   "Combinatorics, order and logic": "Counting, arranging and proving."
  },
- "labs": {}
+ "labs": {
+  "diffusion": {"title": "When diffusion grows", "area": "Numerical analysis", "level": "first course", "tags": ["educational", "physics"], "related": ["ThermoKit/brownian", "QMKit/fourier-flight"]}
+ },
+ "elsewhere": {
+  "ThermoKit/brownian": "Brownian motion",
+  "QMKit/fourier-flight": "Fourier flight"
+ }
 }
