@@ -72,4 +72,4 @@ report=TestReport[Join[tests,{
  VerificationTest[Module[{s=LeastSquaresStep[{{1.}},{0.},{0.},1.+2.^-52],eq},
    eq=LeastSquaresStep[{{1.}},{0.},{0.},1.];
    s["safeMaxRate"]==1.&&s["safeStep"]===False&&eq["safeStep"]===True],True]}]];
-Print[report];If[report["TestsFailedCount"]>0,Exit[1],Exit[0]];
+Print[report];If[!TrueQ[report["ReportSucceeded"]],Exit[1]];Exit[0];

@@ -128,7 +128,7 @@ pub fn principal_components(samples:&Matrix,k:usize,rank_tolerance:f64)->Checked
     let oc=columns(&offsets);
     let totals=oc.iter().map(|c|expansion(c.iter().copied())).collect::<Checked<Matrix>>()?;
     let delta=totals.iter().map(|e|Ok(sum(e.iter().copied())?/m as f64)).collect::<Checked<Vec<_>>>()?;
-    let mean=reference.iter().zip(&delta).map(|(&a,&b)|sum([a,b].into_iter())).collect::<Checked<Vec<_>>>()?;
+    let mean=reference.iter().zip(&delta).map(|(&a,&b)|sum([a,b].iter().copied())).collect::<Checked<Vec<_>>>()?;
     let centred:Matrix=offsets.iter().map(|r|r.iter().enumerate().map(|(j,v)|v-delta[j]).collect()).collect();
     let s=decompose(&centred,tol(rank_tolerance)?)?;let used=k.min(s.rank);
     let covariance=oc.iter().enumerate().map(|(i,u)|oc.iter().enumerate().map(|(j,v)|covariance_entry(u,v,&totals[i],&totals[j],m)).collect()).collect::<Checked<Matrix>>()?;
@@ -137,7 +137,7 @@ pub fn principal_components(samples:&Matrix,k:usize,rank_tolerance:f64)->Checked
     let right_cols=columns(&s.right);
     let scores=centred.iter().map(|r|right_cols[..used].iter().map(|c|sum(precise_dot(r,c)?.into_iter())).collect()).collect::<Checked<Matrix>>()?;
     let projected=scores.iter().map(|r|s.right.iter().map(|c|sum(precise_dot(r,&c[..used])?.into_iter())).collect()).collect::<Checked<Matrix>>()?;
-    let reconstructed=if used==n{samples.clone()}else{projected.iter().map(|r|r.iter().enumerate().map(|(j,&v)|sum(expansion([reference[j],delta[j],v].into_iter())?.into_iter())).collect()).collect::<Checked<Matrix>>()?};
+    let reconstructed=if used==n{samples.clone()}else{projected.iter().map(|r|r.iter().enumerate().map(|(j,&v)|sum(expansion([reference[j],delta[j],v].iter().copied())?.into_iter())).collect()).collect::<Checked<Matrix>>()?};
     let residual_norm=norm(centred.iter().zip(&projected).flat_map(|(x,y)|x.iter().zip(y).map(|(u,v)|u-v)));
     let explained_variance_ratio=explained_variance.iter().map(|v|if total==0.{0.}else{v/total}).collect();
     Ok(Pca{mean,covariance,explained_variance,explained_variance_ratio,components:s.right,rank:s.rank,components_used:used,
