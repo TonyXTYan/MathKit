@@ -4,6 +4,7 @@
   "type": "module",
   "license": "MIT",
   "exports": {
+    "./algebra-number-theory": "./js/algebra-number-theory/index.js",
     "./analysis": "./js/analysis/index.js",
     "./dynamical-systems": "./js/dynamical-systems/index.js",
     "./linear-algebra": "./js/linear-algebra/index.js",
