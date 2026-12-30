@@ -142,3 +142,23 @@ existing #137 fixture suite, which validates backward compatible
 ensemble spectra. WL runner uses ReportSucceeded and validated fixture
 tokens, but no local WL runtime. Independent fixture verification is read-only
 by default; use the explicit --write option only for regeneration.
+
+### Executed validation
+
+On the exact code checkpoint ba5c4013380e28c0d9a6260ed047028828ff64ac:
+full stacked repository 74 Node tests, 37 Python tests, 32 Rust tests
+in each default and explicit 2021 edition, 1,853 Julia assertions
+(560 new: 529 fixture, 31 cap/guard assertions; 938 retained ensemble
+assertions). All nine Lean files compile with Lean 4.36.0; all 35 new
+theorem axiom reports use only standard propext, Classical.choice and
+Quot.sound, no sorryAx. Independent mpmath/NumPy comparisons: 140 2×2
+root cases, 57 symmetric eigensystems, 39 projectors and 42 resolvents;
+242 shared fixtures; max scaled 2×2 root discrepancy 3.740e−16, max
+eigenpair/orthogonality defect 4.558e−14, max resolvent residual
+4.973e−14 on tested cases, not universal bounds. Three exact SymPy
+characteristic examples and exact projector/inverse identity; tiny-gap
+projector split reference offdiagonal −0.019999979168329117823 refused,
+whole cluster accepted. Retained ensemble oracle: 245 independent NumPy
+cases, 185 portable fixtures; max scaled eigen discrepancy 1.066e−14.
+Wolfram source delimiters and fail-exit runner inspected, not executed.
+No accelerator or floating-point proof claim.
