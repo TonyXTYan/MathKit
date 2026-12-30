@@ -49,19 +49,52 @@ This is a sharp stability test for the specified discretisation. It says
 nothing about accuracy at the limit, positivity of individual cells or
 stability for spatially varying diffusivity.
 
+## A larger step with four stages
+
+Put x = Δt r ≥ 0 for each mode. Applying the stages to a′ = −r a gives
+these signed gains. The last column gives the gain of a fastest mode
+when the grid takes the largest stable step for that method.
+
+| Method | Gain R(x) | Largest stable step | Fastest gain |
+| --- | --- | --- | --- |
+| Forward Euler | 1 − x | 2 / max r | −1 |
+| Heun (explicit trapezoidal) | 1 − x + x²/2 | 2 / max r | +1 |
+| Classical RK4 | 1 − x + x²/2 − x³/6 + x⁴/24 | ρ / max r | +1 |
+
+Heun's gain is ((1 − x)² + 1)/2. It stays positive and exceeds one
+precisely when x > 2. For RK4 the following identities give the interval.
+
+    24 R(x) = (x² − 2x)² + 8(x − 3/2)² + 6
+    24 (R(x) − 1) = x p(x)
+    p(x) = x³ − 4x² + 12x − 24
+
+The first line makes the gain positive. Since 3 p′(x) = (3x − 4)² + 20,
+the cubic increases strictly. Its only root is ρ ≈ 2.7852935634052816,
+so R(x) ≤ 1 exactly up to that root for x ≥ 0. At the limiting step for
+either Heun or RK4 a fastest wave persists with its original sign.
+Even though the update is stable, that wave should have decayed.
+
 ## JavaScript
 
 ```js
-import { periodicDiffusion, diffusionGain } from './js/numerical-analysis/index.js';
+import { periodicDiffusion, diffusionStepLimit, diffusionGain } from './js/numerical-analysis/index.js';
 
 const grid = periodicDiffusion([8, 6], [1, 1], 1);
 grid.fastest;                                  // [4, 3]
 grid.maxRate;                                  // 8 per second
 grid.maxStep;                                  // 0.25 seconds
 diffusionGain(grid.rate([4, 3]), grid.maxStep); // -1
+const dt = diffusionStepLimit(grid.maxRate, 'rk4'); // ≈ 0.34816 seconds
+diffusionGain(grid.maxRate, dt, 'rk4');             // ≈ 1
+diffusionGain(grid.maxRate, grid.maxStep, 'heun');  // 1
 ```
 
-To follow the values themselves, take the steps.
+Use `'euler'` (default), `'heun'` or `'rk4'` as the last argument to both
+functions. The step limit requires a strictly positive maximum rate.
+The gain accepts zero rate or zero step, and returns one in either case.
+The existing `grid.maxStep` is always the Euler limit.
+
+To update the values themselves with Euler, take the steps.
 
 ```js
 import { eulerDiffusion } from './js/numerical-analysis/index.js';
@@ -94,6 +127,11 @@ and proves the sharp modal bound in `stable_iff`. The theorem
 `gain_at_limit` explains the persistent sign flip. These results use
 exact real arithmetic. The JavaScript tests cover rounding separately.
 
+The [Runge–Kutta proof](https://github.com/TonyXTYan/physlib_MathematicalPhysics/blob/bee289860f64ff47b8e1e6cf0a975aecf2cc7736/PhyslibMathematicalPhysics/NumericalAnalysis/RungeKuttaDiffusion.lean)
+derives both polynomials from their stages and encloses ρ between
+2.7852935634052816 and 2.7852935634052817. The theorems `heun_stable_iff`,
+`rk4_stable_iff` and `gains_at_limits` use the maximum over the whole grid.
+
 ## Other backends
 
 The following implementations compute the spectrum and the signed gain.
@@ -108,18 +146,28 @@ with `grid.rate(mode)`. In Rust pass slices, then check the returned `Result`.
 Python raises `ValueError` and Julia raises `ArgumentError` for invalid inputs.
 
 ```python
-from python.diffusion import periodic_diffusion, diffusion_gain
+from python.diffusion import periodic_diffusion, diffusion_gain, diffusion_step_limit
 
 grid = periodic_diffusion([5, 4], [1, 0.5], 1)
 assert grid.fastest == (2, 2)
 assert grid.rate((2, 2)) == grid.rate((3, 2))
 assert diffusion_gain(grid.max_rate, 1.01 * grid.max_step) < -1
+dt = diffusion_step_limit(grid.max_rate, "rk4")
+assert diffusion_gain(grid.max_rate, 1.01 * dt, "rk4") > 1
 ```
+
+Julia uses the same method strings and argument order as Python. Rust
+provides `Method::Euler`, `Method::Heun` and `Method::Rk4`. For example, use
+`Method::Rk4.step_limit(grid.max_rate)?` and `Method::Rk4.gain(rate, dt)?`.
+The two-argument Rust function `diffusion_gain` retains Euler behaviour.
 
 In [Wolfram Language](../wolfram/Diffusion.wl), call
 `g = PeriodicDiffusion[{8,6},{1,1},1]`, then
 `DiffusionGain[g["rate"][{4,3}], g["maxStep"]]`. The other association
-keys are `"fastest"` and `"maxRate"`. Invalid inputs return `$Failed`.
+keys are `"fastest"` and `"maxRate"`. For RK4 use
+`dt = DiffusionStepLimit[g["maxRate"], "rk4"]` and
+`DiffusionGain[g["maxRate"], dt, "rk4"]`. The cubic root is exact for
+exact inputs. Invalid inputs return `$Failed`.
 The example checks run under Mathics, independently of a Wolfram installation.
 
 ## Checks
@@ -131,6 +179,14 @@ and [Wolfram Language](../tests/diffusion.wl) include the mixed 5 by 4 case
 and check the same sign reversal on the 8 by 6 grid. The [SymPy check](../symbolic/diffusion.py)
 constructs the periodic stencil matrices for 2 through 6 cells and compares
 their exact characteristic polynomials with the predicted spectra.
+It also recovers the two Runge–Kutta gains from their stages and checks the
+rounding of ρ to binary64 using the exact signs at adjacent rounding boundaries.
+
+JavaScript and Python compare gains with independent calls to the existing
+Heun and RK4 steppers on all modes of 2, 3, 5, 8 and 13 cells. They check
+zero, half the limit, and 0.999, 1 and 1.001 times the limit, with absolute
+tolerance 3 × 10⁻¹⁵. At a computed endpoint a few bits of rounding can
+move the gain to either side of one.
 
 ```sh
 npm test
@@ -146,7 +202,10 @@ lean lean/Diffusion.lean
 indices into the half-grid and rewriting an Euler update as multiplication
 by the gain. The theorem `two_cell_exchange` checks the two-cell step at
 the limit. The theorem `scaled_stencil` checks the algebra of evaluating
-the update at a quarter of its size and restoring the scale.
+the update at a quarter of its size and restoring the scale. The theorems
+`heun_nested` and `rk4_nested` check the nested polynomial evaluations.
+For example, scaling by 1/24 before forming the fourth power gives a
+representable RK4 gain at x = 2 × 10⁷⁷, where x⁴ alone would overflow.
 
 ### Numerical range
 

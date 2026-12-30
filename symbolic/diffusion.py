@@ -1,5 +1,7 @@
 """Independent exact checks of periodic decay rates from the stencil matrix."""
-from sympy import cos, eye, pi, prod, simplify, sin, symbols
+from math import inf, nextafter
+
+from sympy import Rational, cos, eye, pi, prod, simplify, sin, symbols
 
 
 def stencil(n):
@@ -13,7 +15,32 @@ def stencil(n):
     return a
 
 
+def check_runge_kutta():
+    x = symbols("x", real=True)
+    k1 = -x
+    predictor = -x*(1+k1)
+    heun = 1 + (k1+predictor)/2
+    k2 = -x*(1+k1/2)
+    k3 = -x*(1+k2/2)
+    k4 = -x*(1+k3)
+    rk4 = 1 + (k1 + 2*k2 + 2*k3 + k4)/6
+    assert simplify(heun - (1 + x*(x/2-1))) == 0
+    assert simplify(rk4 - (1 + x*(x*(Rational(1, 2) + x*((x-4)/24))-1))) == 0
+    assert simplify(24*rk4 - (x**2 - 2*x)**2 - 8*(x-Rational(3, 2))**2 - 6) == 0
+
+    # Exact signs at the midpoints to adjacent binary64 values certify the
+    # nearest float. The cubic is strictly increasing over the real line.
+    cubic = x**3 - 4*x**2 + 12*x - 24
+    assert simplify(24*(rk4-1) - x*cubic) == 0
+    assert simplify(3*cubic.diff(x) - ((3*x-4)**2 + 20)) == 0
+    radius = 2.785293563405282
+    lo = (Rational(nextafter(radius, 0)) + Rational(radius))/2
+    hi = (Rational(nextafter(radius, inf)) + Rational(radius))/2
+    assert cubic.subs(x, lo) < 0 < cubic.subs(x, hi)
+
+
 def check():
+    check_runge_kutta()
     theta, phase, t = symbols("theta phase t", real=True)
     rate = symbols("rate")
     delta = cos(phase + 2*theta) + cos(phase - 2*theta) - 2*cos(phase)
