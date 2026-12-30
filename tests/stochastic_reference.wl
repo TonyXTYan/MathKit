@@ -29,6 +29,10 @@ checks3=Flatten[Table[{y,w,o,s,e,m,v,se}=StringSplit[line,"\t"];g=dyadicImportan
   {VerificationTest[Lookup[g,{"ordinary","selfNormalized","effectiveSize","meanWeight"}],{seq[o],If[s=="-",Null,seq[s]],If[e=="-",Null,seq[e]],seq[m]}],
    VerificationTest[close[g["sampleVariance"],If[v=="-",Null,real[v]]],True],
    VerificationTest[close[g["standardError"],If[se=="-",Null,real[se]]],True]},{line,C}]];
-TestReport[Join[checks,checks2,checks3,{VerificationTest[Length[A],72],VerificationTest[Length[B],70],VerificationTest[Length[C],77],
+report=TestReport[Join[checks,checks2,checks3,{VerificationTest[Length[A],72],VerificationTest[Length[B],70],VerificationTest[Length[C],77],
   VerificationTest[dyadicIncrementCertificate[{1,2,3},2],$Failed],VerificationTest[dyadicImportanceEstimate[{1},{-1}],$Failed],
-  VerificationTest[pairedGbmDyadic[1024,0,0,1024,ConstantArray[0,65],1],$Failed]}]]
+  VerificationTest[pairedGbmDyadic[1024,0,0,1024,ConstantArray[0,65],1],$Failed]}]];
+Print[report];
+(* Vendor-documented ReportSucceeded covers failures and non-test runtime failures. *)
+If[!TrueQ[report["ReportSucceeded"]],Exit[1]];
+Exit[0];
