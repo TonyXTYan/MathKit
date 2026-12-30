@@ -160,3 +160,67 @@ def least_squares_step(a,b,beta,learning_rate):
     curvature=_sum(v*v for r in x for v in r)/m;safe=_finite(1/curvature) if curvature else None
     return dict(gradient=gradient,next=next_w,loss=_dot(residual,residual)/(2*m),nextLoss=_dot(next_r,next_r)/(2*m),
                 safeMaxRate=safe,safeStep=safe is None or learning_rate<=safe)
+
+# A3 depth: share the original one-sided Jacobi kernel.
+def _economy_matrix(a):
+    if not isinstance(a,(list,tuple)) or not 1<=len(a)<=128 or not isinstance(a[0],(list,tuple)):raise ValueError('Expected 1–128 rows')
+    m,n=len(a),len(a[0])
+    if not 1<=n<=128 or min(m,n)>16:raise ValueError('Expected smaller dimension at most 16')
+    x=[_vector(r,n) for r in a];scale=_maxabs(x) or 1.
+    if any(v!=0 and (abs(v)<1e-200 or abs(v/scale)<1e-100) for r in x for v in r):raise ValueError('Under-resolved input scale')
+    return x
+def _complete_columns(existing,dim,p):
+    cs=[c[:] for c in existing]
+    while len(cs)<p:
+        best=None;bn=-1.
+        for i in range(dim):
+            u=[float(i==j) for j in range(dim)]
+            for _ in range(2):
+                for c in cs:
+                    d=_dot(u,c);u=[v-d*w for v,w in zip(u,c)]
+            z=_norm(u)
+            if z>bn:bn=z;best=u
+        if bn<1e-8:raise ValueError('Orthogonal completion unresolved')
+        cs.append([v/bn for v in best])
+    return cs
+def _economy_core(x,rt):
+    m,n=len(x),len(x[0]);p=min(m,n);wide=m<n;s=_decompose(_columns(x) if wide else x,rt)
+    retained=[[r[j] for r in s['left']] for j in range(s['rank'])]
+    other=_columns(_complete_columns(retained,max(m,n),p))
+    left,right=(s['right'],other) if wide else (other,s['right'])
+    err=max(_orth(_columns(left)),_orth(_columns(right)))
+    if not isfinite(err) or err>1e-10:raise ValueError('Economy orthogonality unresolved')
+    singular=s['singularValues'];threshold=s['rankThreshold'];rank=s['rank']
+    return dict(left=left,right=right,singularValues=singular,effectiveSingularValues=[v if i<rank else 0. for i,v in enumerate(singular)],rank=rank,rankThreshold=threshold,rankAmbiguous=threshold!=0 and any(threshold/2<=v<=2*threshold for v in singular),sweeps=s['sweeps'],residualNorm=s['residualNorm'],relativeResidual=s['relativeResidual'],orthogonalityError=err,transposed=wide)
+def economy_svd(a,rank_tolerance=1e-12):return _economy_core(_economy_matrix(a),_tol(rank_tolerance))
+def _tail_diagnostics(x,approx,s,used):
+    scale=_maxabs(x) or 1.
+    residual=_finite(_norm([v-approx[i][j] for i,r in enumerate(x) for j,v in enumerate(r)]))
+    tail=_sum((v/scale)**2 for v in s['singularValues'][used:]);energy=(residual/scale)**2
+    total=_norm([v/scale for r in x for v in r])**2
+    discrepancy=abs(energy-tail)/total if total else 0.
+    if not isfinite(discrepancy) or discrepancy>1e-10:raise ValueError('Rank-k residual inconsistent with singular tail')
+    return dict(residualNorm=residual,relativeResidual=residual/scale/sqrt(total) if total else 0.,tailEnergy=tail*scale*scale,tailEnergyScaled=tail,residualEnergyScaled=energy,energyDiscrepancy=discrepancy)
+def truncated_economy_svd(a,k,rank_tolerance=1e-12):
+    x=_economy_matrix(a);m,n=len(x),len(x[0]);_count(k,min(m,n));s=_economy_core(x,_tol(rank_tolerance));used=min(k,s['rank'])
+    approx=_reconstruct(s,m,n,used)
+    return dict(matrix=approx,rank=s['rank'],rankAmbiguous=s['rankAmbiguous'],componentsUsed=used,singularValues=s['singularValues'],**_tail_diagnostics(x,approx,s,used))
+def economy_pca(samples,k,standardize=False,rank_tolerance=1e-12):
+    x=_economy_matrix(samples);m,n=len(x),len(x[0]);p=min(m,n);_count(k,p)
+    if m<2 or type(standardize) is not bool:raise ValueError('PCA requires two samples and a Boolean standardize flag')
+    ref=[_anchor(c) for c in _columns(x)];offsets=[[v-ref[j] for j,v in enumerate(r)] for r in x];oc=_columns(offsets)
+    totals=[_expansion(c) for c in oc];delta=[_sum(e)/m for e in totals];mean=[_sum([a,b]) for a,b in zip(ref,delta)]
+    centred=[[v-delta[j] for j,v in enumerate(r)] for r in offsets];cc=_columns(centred);constant=[all(v==c[0] for v in c) for c in oc]
+    std=[0. if constant[j] else _finite(_norm(c)/sqrt(m-1)) for j,c in enumerate(cc)]
+    if any(not c and v==0 for c,v in zip(constant,std)):raise ValueError('Unresolved standard deviation')
+    divisor=[v if standardize and not constant[j] else 1. for j,v in enumerate(std)]
+    y=[[0. if constant[j] else _finite(v/divisor[j]) for j,v in enumerate(r)] for r in centred]
+    s=_economy_core(y,_tol(rank_tolerance));used=min(k,s['rank'])
+    covcols=_columns(y) if standardize else oc;covtotals=[_expansion(c) for c in covcols] if standardize else totals
+    covariance=[[0. if constant[i] or constant[j] else _covariance_entry(u,v,covtotals[i],covtotals[j],m) for j,v in enumerate(covcols)] for i,u in enumerate(covcols)]
+    scale=_maxabs(y) or 1.;variance_scaled=[(v/scale)**2/(m-1) for v in s['singularValues']];total=_sum(variance_scaled)
+    variance=[_finite(v*scale*scale) for v in variance_scaled]
+    scores=[[_sum(_precise_dot(r,c)) for c in _columns(s['right'])[:used]] for r in y]
+    projected=[[_sum(_precise_dot(r,c[:used])) for c in s['right']] for r in scores]
+    reconstructed=[[_finite(_sum(_expansion([ref[j],delta[j],v*divisor[j]]))) for j,v in enumerate(r)] for r in projected]
+    return dict(standardize=standardize,mean=mean,standardDeviation=std,constantColumns=constant,covariance=covariance,components=s['right'],rank=s['rank'],rankAmbiguous=s['rankAmbiguous'],componentsUsed=used,explainedVariance=variance,explainedVarianceRatio=[v/total if total else 0. for v in variance_scaled],scores=scores,reconstructed=reconstructed,originalResidualNorm=_finite(_norm([v-reconstructed[i][j] for i,r in enumerate(x) for j,v in enumerate(r)])),zeroVariance=total==0,orthogonalityError=s['orthogonalityError'],**_tail_diagnostics(y,projected,s,used))
