@@ -117,6 +117,47 @@ for n in (32,64,128,256):
     wave_errors.append(max(abs(a-b) for a,b in zip(cur,want)))
 assert all(1.8<a/b<2.2 for a,b in zip(errors,errors[1:])),errors
 assert all(3.9<a/b<4.1 for a,b in zip(wave_errors,wave_errors[1:])),wave_errors
+# Strict cancelled stored-input cases: no large-component absolute tolerance.
+mp.mp.dps=600
+strict_osc=[]
+for x in (1e49,-1e49):
+    v=-9*x
+    for w in (v,math.nextafter(v,-math.inf),math.nextafter(v,math.inf)):
+        strict_osc.append((x,w,3.,5.,32.))
+    for g in (math.nextafter(1.,0.),1.,math.nextafter(1.,2.)):
+        strict_osc.append((x,-3*x,1.,g,.5))
+    strict_osc.append((x,-(3+math.sqrt(5))*x,2.,3.,32.))
+for x in (2.**150,-2.**150):
+    strict_osc.append((x,-27*x,9.,15.,28.)) # exp(-756) alone underflows
+strict_osc.extend([(1.,-9.,3.,5.,32.),(1.,-2.,1.,1.,1.),(2.**-1022,-27*2.**-1022,9.,15.,1.4)])
+for x,v,o,g,t in strict_osc:
+    X,V,O,G,T=map(mp.mpf,(x,v,o,g,t))
+    if O==G:
+        e=mp.exp(-G*T);want=[e*(X+(V+G*X)*T),e*(V-(G*V+O*O*X)*T)]
+    elif O>G:
+        q=mp.sqrt((O-G)*(O+G));e=mp.exp(-G*T);C=mp.cos(q*T);S=mp.sin(q*T)/q
+        want=[e*(X*C+(V+G*X)*S),e*(V*C-(G*V+O*O*X)*S)]
+    else:
+        q=mp.sqrt((G-O)*(G+O));u=-O*O/(G+q);w=-G-q
+        a=(V-w*X)/(2*q);b=(u*X-V)/(2*q);A=a*mp.exp(u*T);B=b*mp.exp(w*T)
+        want=[A+B,u*A+w*B]
+    want=list(map(float,want));tol=[max(math.ulp(0.),3e-12*abs(v)) for v in want]
+    add('oscillator',[x,v,o,g,t],want,tol,damped_oscillator_reference(x,v,o,g,t))
+for c in (math.nextafter(.5,0.),math.nextafter(.5,1.),-math.nextafter(.5,0.),-math.nextafter(.5,1.)):
+    p=[-1e100,1e100,-1e100];q=F(c);a=abs(q)
+    want=[float((1-a)*F(p[i])+a*F(p[(i+(-1 if q>=0 else 1))%3])) for i in range(3)]
+    add('transport',[c,*p],want,[max(math.ulp(0.),3e-14*abs(v)) for v in want],upwind_transport(p,c))
+for c in (1e-10,2.**-510,math.nextafter(1.,0.)):
+    for mag in (1.,1e50):
+        p=[0.,mag,0.];sq=F(c)**2
+        for starting in (True,False):
+            old=[0.,-mag if starting else 2*mag,0.];ref=[0.,float(-sq*F(mag)*(1 if starting else 2)),0.]
+            op='start' if starting else 'wave'
+            add(op,[0,c,3,*old,*p],ref,[max(math.ulp(0.),3e-14*abs(v)) for v in ref],wave_start(p,old,c) if starting else wave_step(old,p,c))
+# Machine endpoint immediately below one must not be classified as equilibrium.
+x=math.nextafter(1.,0.);X,R,T=map(mp.mpf,(x,-16.,32.))
+want=float(X*mp.exp(R*T)/(1-X+X*mp.exp(R*T)))
+add('logistic',[x,-16.,32.],[want],[3e-12*want],[logistic_reference(x,-16.,32.)])
 path=pathlib.Path(__file__).resolve().parents[1]/'tests/numerical-analysis/ode-pde-fixtures.tsv'
 text=''.join(op+'\t'+'\t'.join(','.join(str(x) for x in col) for col in (args,want,tol))+'\n' for op,args,want,tol in rows)
 if '--write' in sys.argv:path.write_text(text)

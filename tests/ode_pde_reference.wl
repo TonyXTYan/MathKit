@@ -16,7 +16,7 @@ check[line_] := Module[{row=StringSplit[line,"\t"],op,a,want,tol,got,b,c,n,old,p
     "laplace",Flatten[LaplaceJacobi[Drop[a,2],Round[a[[1]]],Round[a[[2]]]]],
     _,{b,c,n}=Take[a,3];n=Round[n];b=If[b==0,"fixed","periodic"];old=Take[a,{4,3+n}];p=Drop[a,3+n];If[op==="start",WaveStart[p,old,c,b],WaveStep[old,p,c,b]]
   ];
-  TrueQ[Length[got]==Length[want]&&And@@Thread[Abs[got-want]<=tol]]
+  TrueQ[Length[got]==Length[want]&&And@@MapThread[(TrueQ[Abs[PdeStored[#1]-PdeStored[#2]]<=PdeStored[#3]])&,{got,want,tol}]]
 ];
-If[!TrueQ[AllTrue[rows,check]&&UpwindTransport[{1,2,3},2]===$Failed&&WaveStep[{0,1,0},{0,1,0},-1]===$Failed],Print["ODE/PDE check failed"];Exit[1]];
+If[!TrueQ[AllTrue[rows,check]&&UpwindTransport[{1,2,3},2]===$Failed&&WaveStep[{0,1,0},{0,1,0},-1]===$Failed&&WaveStep[{0,1,0},{0,1,0},N[1+2^-52]]===$Failed],Print["ODE/PDE check failed"];Exit[1]];
 Print["ODE/PDE reference checks passed"];

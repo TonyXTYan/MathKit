@@ -10,6 +10,46 @@ fn scaled_terms<const N:usize>(weights:[f64;N],values:[f64;N])->f64{
     let m=values.iter().fold(0_f64,|a,v|a.max(v.abs()));let k=if m>0.&&m<2_f64.powi(-970){2_f64.powi(52)}else{1.};
     let terms: [f64;N]=std::array::from_fn(|i|values[i]*k*weights[i]);sum_terms(&terms)/k
 }
+// Bounded stored-input expansions, common scale 2^192.
+fn grow(e:Vec<f64>,x:f64)->Vec<f64>{
+    let mut q=x;let mut out=Vec::new();
+    for v in e{let t=q+v;let b=t-q;let lo=(q-(t-b))+(v-b);if lo!=0.{out.push(lo)}q=t;}
+    if q!=0.{out.push(q)}out
+}
+fn expanded(terms:&[&[f64]])->f64{
+    let mut e=Vec::new();
+    for factors in terms{
+        if factors.iter().any(|x|*x==0.){continue}
+        let mut a:Vec<_>=factors.iter().map(|x|x*2_f64.powi(32)).collect();a.sort_by(|x,y|y.abs().total_cmp(&x.abs()));
+        let mut part=vec![a[0]];
+        for &b in &a[1..]{let mut next=Vec::new();for x in part{let p=x*b;next=grow(grow(next,x.mul_add(b,-p)),p);}part=next;}
+        let pad=2_f64.powi(32*(6-a.len() as i32));for x in part{e=grow(e,x*pad);}
+    }
+    e.iter().sum::<f64>()*2_f64.powi(-192)
+}
+fn precise_weighted<const N:usize>(weights:[f64;N],values:[f64;N],terms:&[&[f64]])->f64{
+    let r=scaled_terms(weights,values);let m=values.iter().fold(0_f64,|a,v|a.max(v.abs()));
+    if m>=2_f64.powi(-970)&&r.abs()>=0.125*m{r}else{expanded(terms)}
+}
+fn near_damping(x:f64,v:f64,o:f64,g:f64,t:f64,q:f64)->[f64;2]{
+    let z2=(q*t).powi(2)*if o>=g{-1.}else{1.};let(mut cd,mut sd,mut a,mut b)=(0.,0.,1.,1.);
+    for k in 1..=8{a*=z2/((2*k-1)*(2*k))as f64;b*=z2/((2*k)*(2*k+1))as f64;cd+=a;sd+=b;}
+    let pos=expanded(&[&[x],&[v,t],&[g,x,t],&[cd,x],&[sd,v,t],&[sd,g,x,t]]);
+    let vel=expanded(&[&[v],&[-1.,g,v,t],&[-1.,o,o,x,t],&[cd,v],&[-1.,sd,g,v,t],&[-1.,sd,o,o,x,t]]);
+    let e=(-g*t).exp();[e*pos,e*vel]
+}
+fn overdamped(x:f64,v:f64,o:f64,g:f64,t:f64,q:f64)->[f64;2]{
+    if x==0.&&v==0.{return [0.,0.]}
+    let slow=-o*o/(g+q);let fast=-g-q;
+    let scale=2_f64.powi(-(-1022).max(x.abs().max(v.abs()).log2().floor()as i32));let (xx,vv)=(x*scale,v*scale);
+    let mut a=expanded(&[&[vv],&[-1.,fast,xx]]);let mut b=expanded(&[&[vv],&[-1.,slow,xx]]);
+    let residual=expanded(&[&[vv,vv],&[2.,g,xx,vv],&[o,o,xx,xx]]);
+    if a.abs()<b.abs()&&b!=0.{a=residual/b;}else if a!=0.{b=residual/a;}
+    let decay=|amplitude:f64,z:f64|{let e=(z/2.).exp();(amplitude*e)*e};
+    let aa=(a/(2.*q))/scale;let bb=(-b/(2.*q))/scale;
+    [expanded(&[&[decay(aa,slow*t)],&[decay(bb,fast*t)]]),
+     expanded(&[&[decay(slow*aa,slow*t)],&[decay(fast*bb,fast*t)]])]
+}
 fn dim(n:usize,lo:usize,hi:usize)->Res<()>{if (lo..=hi).contains(&n){Ok(())}else{Err("Invalid grid dimension")}}
 fn state(a:&[f64],n:usize)->Res<()>{dim(n,3,16384)?;if a.len()!=n{return Err("Invalid grid");}for v in a{bounded(*v,-1e100,1e100)?;}Ok(())}
 pub fn logistic_reference(x:f64,r:f64,t:f64)->Res<f64>{
@@ -19,27 +59,20 @@ pub fn logistic_reference(x:f64,r:f64,t:f64)->Res<f64>{
     Ok(if z>=0.{1./(1.+(-z).exp())}else{let e=z.exp();e/(1.+e)})
 }
 fn sinc(z:f64)->f64{if z.abs()<1e-4{1.-z*z/6.+z.powi(4)/120.}else{z.sin()/z}}
-fn exprel(z:f64)->f64{if z.abs()<1e-4{1.+z/2.+z*z/6.+z.powi(3)/24.+z.powi(4)/120.}else{z.exp_m1()/z}}
 pub fn damped_oscillator_reference(x:f64,v:f64,omega:f64,gamma:f64,t:f64)->Res<[f64;2]>{
     bounded(x,-1e50,1e50)?;bounded(v,-1e50,1e50)?;bounded(omega,2_f64.powi(-20),16.)?;bounded(gamma,0.,16.)?;bounded(t,0.,32.)?;
     if t==0.{return Ok([x,v]);}
     let q=((omega-gamma).abs()*(omega+gamma)).sqrt();
     let z0=q*t;
-    if z0<1e-4 {
-        let z2=z0*z0;let sign=if omega>=gamma{-1.}else{1.};
-        let cd=sign*z2/2.+z2*z2/24.;let sd=sign*z2/6.+z2*z2/120.;
-        let e=(-gamma*t).exp();let ss=e*t*(1.+sd);let d=e*((1.-gamma*t)+cd-gamma*t*sd);
-        return Ok([x*(e*(1.+cd)+gamma*ss)+v*ss,v*d-omega*omega*x*ss]);
-    }
-    let (cc,ss)=if omega>=gamma{let z=q*t;let e=(-gamma*t).exp();(e*z.cos(),e*t*sinc(z))}
-        else{let slow=-omega*omega/(gamma+q);let fast=-gamma-q;let e=(slow*t).exp();let z=-2.*q*t;
-            if q*t>=0.05{let a=(v-fast*x)/(2.*q);let b=(slow*x-v)/(2.*q);let (u,w)=(a*e,b*(fast*t).exp());return Ok([u+w,slow*u+fast*w]);}
-            (0.5*e*(1.+z.exp()),e*t*exprel(z))};
-    Ok([x*(cc+gamma*ss)+v*ss,v*(cc-gamma*ss)-omega*omega*x*ss])
+    if z0<0.05{return Ok(near_damping(x,v,omega,gamma,t,q));}
+    if omega<gamma{return Ok(overdamped(x,v,omega,gamma,t,q));}
+    let z=q*t;let e=(-gamma*t).exp();let cc=e*z.cos();let ss=e*t*sinc(z);
+    Ok([expanded(&[&[x,cc],&[x,gamma,ss],&[v,ss]]),
+        expanded(&[&[v,cc],&[-1.,v,gamma,ss],&[-1.,omega,omega,x,ss]])])
 }
 pub fn upwind_transport(p:&[f64],c:f64)->Res<Vec<f64>>{
     let n=p.len();state(p,n)?;dim(n,3,4096)?;bounded(c,-1.,1.)?;let a=c.abs();
-    Ok(p.iter().enumerate().map(|(i,&u)|{let d=p[(i+if c>=0.{n-1}else{1})%n];if u==d||a==0.{u}else if a==1.{d}else{scaled_terms([1.-a,a],[u,d])}}).collect())
+    Ok(p.iter().enumerate().map(|(i,&u)|{let d=p[(i+if c>=0.{n-1}else{1})%n];if u==d||a==0.{u}else if a==1.{d}else{precise_weighted([1.-a,a],[u,d],&[&[u],&[-1.,a,u],&[a,d]])}}).collect())
 }
 #[derive(Clone,Copy,PartialEq,Debug)]pub enum Boundary{Fixed,Periodic}
 fn wave_state(p:&[f64],n:usize,b:Boundary)->Res<()>{
@@ -49,11 +82,11 @@ fn wave_state(p:&[f64],n:usize,b:Boundary)->Res<()>{
 fn weight(c:f64)->Res<(f64,f64)>{bounded(c,0.,1.)?;let s=c*c;if c>0.&&s<2_f64.powi(-1021){Err("Under-resolved squared Courant number")}else{Ok((s,(1.-c)*(1.+c)))}}
 pub fn wave_start(p:&[f64],v:&[f64],c:f64,b:Boundary)->Res<Vec<f64>>{
     let n=p.len();wave_state(p,n,b)?;wave_state(v,n,b)?;let (s,m)=weight(c)?;
-    Ok(p.iter().enumerate().map(|(i,&u)|if b==Boundary::Fixed&&(i==0||i==n-1){0.}else{scaled_terms([m,1.,0.5*s,0.5*s],[u,v[i],p[(i+n-1)%n],p[(i+1)%n]])}).collect())
+    Ok(p.iter().enumerate().map(|(i,&u)|if b==Boundary::Fixed&&(i==0||i==n-1){0.}else{precise_weighted([m,1.,0.5*s,0.5*s],[u,v[i],p[(i+n-1)%n],p[(i+1)%n]],&[&[u],&[v[i]],&[-1.,c,c,u],&[0.5,c,c,p[(i+n-1)%n]],&[0.5,c,c,p[(i+1)%n]]])}).collect())
 }
 pub fn wave_step(old:&[f64],p:&[f64],c:f64,b:Boundary)->Res<Vec<f64>>{
     let n=p.len();wave_state(p,n,b)?;wave_state(old,n,b)?;let (s,m)=weight(c)?;
-    Ok(p.iter().enumerate().map(|(i,&u)|if b==Boundary::Fixed&&(i==0||i==n-1){0.}else{scaled_terms([2.*m,-1.,s,s],[u,old[i],p[(i+n-1)%n],p[(i+1)%n]])}).collect())
+    Ok(p.iter().enumerate().map(|(i,&u)|if b==Boundary::Fixed&&(i==0||i==n-1){0.}else{precise_weighted([2.*m,-1.,s,s],[u,old[i],p[(i+n-1)%n],p[(i+1)%n]],&[&[2.,u],&[-1.,old[i]],&[-2.,c,c,u],&[c,c,p[(i+n-1)%n]],&[c,c,p[(i+1)%n]]])}).collect())
 }
 pub fn laplace_jacobi(p:&[f64],rows:usize,cols:usize)->Res<(Vec<f64>,f64)>{
     dim(rows,3,128)?;dim(cols,3,128)?;state(p,rows*cols)?;let mut out=p.to_vec();let mut residual=0_f64;

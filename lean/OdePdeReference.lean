@@ -285,4 +285,37 @@ theorem wave_step_weighted (u old l r s : Rat) :
     waveStep u old l r s=2*(1-s)*u-old+s*l+s*r := by unfold waveStep;grind
 theorem wave_stable_complement (c : Rat) : (1-c)*(1+c)=1-c*c := by grind
 
+-- Exact cancellation-avoiding reformulations. No FP/transcendental proof.
+theorem modal_characteristic_product (x v slow fast g o : Rat)
+    (hs : slow+fast= -2*g) (hp : slow*fast=o*o) :
+    (v-fast*x)*(v-slow*x)=v*v+2*g*x*v+o*o*x*x := by
+  grind
+
+theorem recover_fast_factor (x v slow fast g o : Rat)
+    (hs : slow+fast= -2*g) (hp : slow*fast=o*o) (hn : v-slow*x≠0) :
+    v-fast*x=(v*v+2*g*x*v+o*o*x*x)/(v-slow*x) := by
+  rw [← modal_characteristic_product x v slow fast g o hs hp]
+  grind
+
+theorem recover_slow_factor (x v slow fast g o : Rat)
+    (hs : slow+fast= -2*g) (hp : slow*fast=o*o) (hn : v-fast*x≠0) :
+    v-slow*x=(v*v+2*g*x*v+o*o*x*x)/(v-fast*x) := by
+  rw [← modal_characteristic_product x v slow fast g o hs hp]
+  grind
+
+theorem near_damping_expansion (x v o g e t cd sd : Rat) :
+    oscillator x v o g (e*(1+cd)) (e*t*(1+sd)) =
+      (e*(x+v*t+g*x*t+cd*x+sd*v*t+sd*g*x*t),
+       e*(v-g*v*t-o*o*x*t+cd*v-sd*g*v*t-sd*o*o*x*t)) := by
+  simp [oscillator]
+  constructor <;> grind
+
+theorem upwind_expanded (u d c : Rat) : upwind u d c=u-c*u+c*d := by unfold upwind;grind
+theorem wave_start_expanded (u l r vdt c : Rat) :
+    waveStart u l r vdt (c*c)=u+vdt-c*c*u+(1/2)*c*c*l+(1/2)*c*c*r := by
+  unfold waveStart;grind
+theorem wave_step_expanded (u old l r c : Rat) :
+    waveStep u old l r (c*c)=2*u-old-2*c*c*u+c*c*l+c*c*r := by
+  unfold waveStep;grind
+
 end MathKit.OdePdeReference
