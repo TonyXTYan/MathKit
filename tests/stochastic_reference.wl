@@ -24,12 +24,12 @@ checks2=Flatten[Table[{p,d,fe,fm,ce,cm,z}=StringSplit[line,"\t"];{x,m,s,t,b}=seq
   {VerificationTest[closeList[g["fine"]["euler"],fl[fe]],True],VerificationTest[closeList[g["fine"]["milstein"],fl[fm]],True],
    VerificationTest[closeList[g["coarse"]["euler"],fl[ce]],True],VerificationTest[closeList[g["coarse"]["milstein"],fl[cm]],True],
    VerificationTest[close[g["exactFinal"],want[[1]]],True],VerificationTest[closeList[Lookup[g,{"time","terminalBrownian","logGrowth"}],Rest[want]],True]},{line,B}]];
-C=fixture["dyadic-importance.tsv"];
+importanceRows=fixture["dyadic-importance.tsv"];
 checks3=Flatten[Table[{y,w,o,s,e,m,v,se}=StringSplit[line,"\t"];g=dyadicImportanceEstimate[seq[y],seq[w]];
   {VerificationTest[Lookup[g,{"ordinary","selfNormalized","effectiveSize","meanWeight"}],{seq[o],If[s=="-",Null,seq[s]],If[e=="-",Null,seq[e]],seq[m]}],
    VerificationTest[close[g["sampleVariance"],If[v=="-",Null,real[v]]],True],
-   VerificationTest[close[g["standardError"],If[se=="-",Null,real[se]]],True]},{line,C}]];
-report=TestReport[Join[checks,checks2,checks3,{VerificationTest[Length[A],72],VerificationTest[Length[B],70],VerificationTest[Length[C],77],
+   VerificationTest[close[g["standardError"],If[se=="-",Null,real[se]]],True]},{line,importanceRows}]];
+report=TestReport[Join[checks,checks2,checks3,{VerificationTest[Length[A],72],VerificationTest[Length[B],70],VerificationTest[Length[importanceRows],77],
   VerificationTest[dyadicIncrementCertificate[{1,2,3},2],$Failed],VerificationTest[dyadicImportanceEstimate[{1},{-1}],$Failed],
   VerificationTest[pairedGbmDyadic[1024,0,0,1024,ConstantArray[0,65],1],$Failed]}]];
 Print[report];
