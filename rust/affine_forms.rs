@@ -1,4 +1,5 @@
 //! Exact bounded affine-chart and exterior-form reference.
+use std::convert::TryInto;
 type I=i64;
 pub type ResultRows=Vec<Vec<String>>;
 fn checked<const N:usize>(a:&[I])->Result<[I;N],String>{
