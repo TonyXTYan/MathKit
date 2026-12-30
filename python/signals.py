@@ -1,5 +1,5 @@
 """Bounded real spectra and discrete filters. See docs/signal-processing.md."""
-from math import sin, cos, hypot, atan2, pi, tau, isfinite, fmod
+from math import sin, cos, hypot, atan2, pi, tau, isfinite, fmod, fsum
 try:
     from .fourier import fourier_coefficients
 except ImportError:
@@ -25,6 +25,36 @@ def _size(n):
     if type(n) is not int or not 1 <= n <= MAX_SAMPLES:
         raise ValueError("Expected integer length 1–2048")
     return n
+
+
+def _turn_pair(turns):
+    r=fmod(turns,1);q=round(4*r);quadrant=q%4;delta=r-q/4
+    if delta==0:return ((1.,0.),(0.,1.),(-1.,0.),(0.,-1.))[quadrant]
+    angle=tau*delta;c,s=cos(angle),sin(angle)
+    return ((c,s),(-s,c),(-c,-s),(s,-c))[quadrant]
+
+
+def _sample_pair(f,j):
+    product=f*j
+    def split(x):
+        t=134217729*x;h=t-(t-x)
+        return h,x-h
+    a,b=split(f);c,d=split(j)
+    error=b*d-(((product-a*c)-b*c)-a*d)
+    return _turn_pair(fmod(product,1)+error)
+
+
+def _reference_pair(phase):
+    if phase==0:return 1.,0.
+    if abs(phase)==pi:return -1.,0.
+    if phase==pi/2:return 0.,1.
+    if phase==-pi/2:return 0.,-1.
+    return cos(phase),sin(phase)
+
+
+def _conditioning(v,w,d):
+    scale=abs(v)+abs(w)
+    return 1. if scale==0 else abs(d)/scale
 
 
 def window_weights(n,kind="rectangular"):
@@ -70,15 +100,22 @@ def low_pass(samples,alpha,initial=0):
 
 
 def high_pass(samples,alpha):
-    values=_data(samples)
-    return [x-y for x,y in zip(values,low_pass(values,alpha))]
+    values=_data(samples);a=_bounded(alpha,1e-12,1);p=1-a
+    low=high=previous=0.
+    result=[]
+    for x in values:
+        delta=x-previous;direct=x-low;recursive=high+delta
+        high=p*(direct if _conditioning(x,low,direct)>=_conditioning(high,delta,recursive) else recursive)
+        low=p*low+a*x;previous=x;result.append(high)
+    return result
 
 
 def filter_response(alpha,frequency):
-    a=_bounded(alpha,1e-12,1);angle=tau*_bounded(frequency,-.5,.5);p=1-a
-    re=a+2*p*sin(angle/2)**2; im=p*sin(angle); norm=re*re+im*im
-    x=a*re/norm;y=-a*im/norm
-    return dict(low=dict(x=x,y=y),high=dict(x=1-x,y=-y),noiseGain=a/(2-a))
+    a=_bounded(alpha,1e-12,1);f=_bounded(frequency,-.5,.5);p=1-a
+    sh=sin(pi*f);u=(2*p*sh)*sh;v=p*_turn_pair(f)[1];re=a+u
+    t=v/re;norm=1+t*t;ar=a/re;ur=(2*p*sh/re)*sh
+    x=ar/norm;y=-ar*t/norm
+    return dict(low=dict(x=x,y=y),high=dict(x=(ur+t*t)/norm,y=ar*t/norm),noiseGain=a/(2-a))
 
 
 def _quadrature(x,y):
@@ -88,8 +125,10 @@ def _quadrature(x,y):
 def lock_in(samples,frequency,reference_phase,alpha):
     values=_data(samples);f=_bounded(frequency,-.5,.5);phase=_bounded(reference_phase,-pi,pi)
     a=_bounded(alpha,1e-12,1)
-    mx=[2*x*cos(tau*f*j+phase) for j,x in enumerate(values)]
-    my=[-2*x*sin(tau*f*j+phase) for j,x in enumerate(values)]
+    cr,sr=_reference_pair(phase);mx=[];my=[]
+    for j,x in enumerate(values):
+        c,s=_sample_pair(f,j)
+        mx.append(2*x*(c*cr-s*sr));my.append(-2*x*(s*cr+c*sr))
     filtered=[_quadrature(x,y) for x,y in zip(_smooth(mx,a,0.),_smooth(my,a,0.))]
     return dict(mixedX=mx,mixedY=my,filtered=filtered,
-                coherent=_quadrature(sum(mx)/len(values),sum(my)/len(values)))
+                coherent=_quadrature(fsum(mx)/len(values),fsum(my)/len(values)))

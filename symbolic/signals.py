@@ -80,7 +80,47 @@ def corpus():
         cases.append(lock_in(f,ph,a,x))
     return "\n".join(cases)+"\n"
 
+def adverse_scales():
+    x=Q(*float(1e100).as_integer_ratio())
+    a=Q(*float(1-2**-53).as_integer_ratio());p=1-a
+    assert x-a*x==p*x
+    assert x*(Q(1,2)**128)==x-x*(1-Q(1,2)**128)
+    small=Q(*float(1e-12).as_integer_ratio())
+    assert -(1-small)*small*x == -small*(1-small)*x
+    h=1-a/(1-(1-a)*s.exp(-s.pi*s.I))
+    assert s.simplify(h-2*p/(1+p))==0
+    eighth=1-a/(1-p*s.exp(-s.pi*s.I/4))
+    assert abs(float(s.N(s.re(eighth),80))/3.25176795283269e-17-1)<1e-14
+    # A 400-digit direct complex response resolves high-pass cancellation at
+    # minute frequency; its real part remains a normal binary64 value.
+    import mpmath as mp
+    with mp.workdps(400):
+        aa=mp.mpf(1e-12);ff=mp.mpf(1e-162)
+        h=aa/(1-(1-aa)*mp.exp(-2j*mp.pi*ff))
+        high=1-h;t=(1-aa)*2*mp.pi*ff/aa
+        approx=t*t+(2*(1-aa)*mp.pi*ff/aa)*(mp.pi*ff)
+        assert abs(high.real/approx-1)<mp.mpf('1e-14')
+        assert abs(high.imag/t-1)<mp.mpf('1e-14')
+        assert abs(h.imag/(-t)-1)<mp.mpf('1e-14')
+        aa=mp.mpf(.2);ff=mp.mpf(.5-2**-54)
+        h=aa/(1-(1-aa)*mp.exp(-2j*mp.pi*ff))
+        expected=aa*(1-aa)*2*mp.pi*mp.mpf(2**-54)/(2-aa)**2
+        assert abs((-h.imag)/expected-1)<mp.mpf('1e-14')
+    samples=[x,1,-x]
+    assert sum(samples)/Q(3)==Q(1,3)
+    for l in (3,8):
+        c=sum(samples)/Q(l)
+        assert c*Q(l,3)==Q(1,3) and c*c*Q(l,3)==Q(1,3*l)
+    assert sum(2*v for v in samples)/Q(3)==Q(2,3)
+    q=[x,0,-1,0,-x,0,0,0]
+    assert sum(2*v*s.cos(s.pi*j/2) for j,v in enumerate(q))/8==Q(1,4)
+    assert sum(-2*v*s.sin(s.pi*j/2) for j,v in enumerate(q))/8==0
+    tiny=Q(*float(1e-150).as_integer_ratio())
+    assert float(tiny*tiny)>0 and abs(float(tiny*tiny)/1e-300-1)<1e-14
+
+
 def main():
+    adverse_scales()
     output=corpus()
     assert (ROOT/"tests/analysis/signal-fixtures.txt").read_text()==output
     print(f"SymPy: {len(output.splitlines())} independent reference cases")

@@ -50,6 +50,32 @@ pub fn alias_frequency(frequency:f64,sample_rate:f64)->Checked<f64>{
     if f<=-fs/2.{f+=fs;}else if f>fs/2.{f-=fs;}
     Ok(if f==0.{0.}else{f})
 }
+fn compensated_sum(values:&[f64])->f64{
+    let(mut s,mut c)=(0.,0.);
+    for &v in values{let t=s+v;c+=if f64::abs(s)>=v.abs(){(s-t)+v}else{(v-t)+s};s=t;}
+    s+c
+}
+fn turn_pair(turns:f64)->(f64,f64){
+    let r=turns%1.;let q=(4.*r).round() as i32;let quadrant=q.rem_euclid(4);
+    let delta=r-q as f64/4.;
+    if delta==0.{return [(1.,0.),(0.,1.),(-1.,0.),(0.,-1.)][quadrant as usize]}
+    let(s,c)=(TAU*delta).sin_cos();
+    match quadrant{0=>(c,s),1=>(-s,c),2=>(-c,-s),_=>(s,-c)}
+}
+fn sample_pair(f:f64,j:usize)->(f64,f64){
+    let j=j as f64;let product=f*j;
+    turn_pair(product.fract()+f.mul_add(j,-product))
+}
+fn reference_pair(phase:f64)->(f64,f64){
+    if phase==0.{return (1.,0.)}
+    if phase.abs()==std::f64::consts::PI{return (-1.,0.)}
+    if phase==std::f64::consts::FRAC_PI_2{return (0.,1.)}
+    if phase== -std::f64::consts::FRAC_PI_2{return (0.,-1.)}
+    let(s,c)=phase.sin_cos();(c,s)
+}
+fn conditioning(v:f64,w:f64,d:f64)->f64{
+    let scale=v.abs()+w.abs();if scale==0.{1.}else{d.abs()/scale}
+}
 fn smooth(samples:&[f64],a:f64,initial:f64)->Vec<f64>{
     let mut y=initial;
     samples.iter().map(|&x|{y=(1.-a)*y+a*x;y}).collect()
@@ -59,17 +85,24 @@ pub fn low_pass(samples:&[f64],alpha:f64,initial:f64)->Checked<Vec<f64>>{
     Ok(smooth(samples,bound(alpha,1e-12,1.)?,bound(initial,-MAX_VALUE,MAX_VALUE)?))
 }
 pub fn high_pass(samples:&[f64],alpha:f64)->Checked<Vec<f64>>{
-    Ok(samples.iter().zip(low_pass(samples,alpha,0.)?).map(|(&x,y)|x-y).collect())
+    data(samples)?;let a=bound(alpha,1e-12,1.)?;let p=1.-a;
+    let(mut low,mut high,mut previous)=(0.,0.,0.);
+    Ok(samples.iter().map(|&x|{
+        let delta=x-previous;let direct=x-low;let recursive=high+delta;
+        high=p*(if conditioning(x,low,direct)>=conditioning(high,delta,recursive){direct}else{recursive});
+        low=p*low+a*x;previous=x;high
+    }).collect())
 }
 #[derive(Debug,PartialEq)]
 pub struct ComplexValue {pub x:f64,pub y:f64}
 #[derive(Debug,PartialEq)]
 pub struct FilterResponse {pub low:ComplexValue,pub high:ComplexValue,pub noise_gain:f64}
 pub fn filter_response(alpha:f64,frequency:f64)->Checked<FilterResponse>{
-    let a=bound(alpha,1e-12,1.)?;let angle=TAU*bound(frequency,-0.5,0.5)?;let p=1.-a;
-    let re=a+2.*p*(angle/2.).sin().powi(2);let im=p*angle.sin();let norm=re*re+im*im;
-    let x=a*re/norm;let y=-a*im/norm;
-    Ok(FilterResponse{low:ComplexValue{x,y},high:ComplexValue{x:1.-x,y:-y},noise_gain:a/(2.-a)})
+    let a=bound(alpha,1e-12,1.)?;let f=bound(frequency,-0.5,0.5)?;let p=1.-a;
+    let sh=(std::f64::consts::PI*f).sin();let u=(2.*p*sh)*sh;let v=p*turn_pair(f).1;let re=a+u;
+    let t=v/re;let norm=1.+t*t;let ar=a/re;let ur=(2.*p*sh/re)*sh;
+    let x=ar/norm;let y=-ar*t/norm;
+    Ok(FilterResponse{low:ComplexValue{x,y},high:ComplexValue{x:(ur+t*t)/norm,y:ar*t/norm},noise_gain:a/(2.-a)})
 }
 #[derive(Debug,PartialEq)]
 pub struct Quadrature {pub x:f64,pub y:f64,pub amplitude:f64,pub phase:f64}
@@ -83,12 +116,13 @@ pub fn lock_in(samples:&[f64],frequency:f64,reference_phase:f64,alpha:f64)->Chec
     let phase=bound(reference_phase,-std::f64::consts::PI,std::f64::consts::PI)?;
     let a=bound(alpha,1e-12,1.)?;
     let mut mx=Vec::new();let mut my=Vec::new();
+    let(cr,sr)=reference_pair(phase);
     for (j,&x) in samples.iter().enumerate(){
-        let (s,c)=(TAU*f*j as f64+phase).sin_cos();
-        mx.push(2.*x*c);my.push(-2.*x*s);
+        let(c,s)=sample_pair(f,j);
+        mx.push(2.*x*(c*cr-s*sr));my.push(-2.*x*(s*cr+c*sr));
     }
     let filtered=smooth(&mx,a,0.).into_iter().zip(smooth(&my,a,0.)).map(|(x,y)|quadrature(x,y)).collect();
-    let coherent=quadrature(mx.iter().sum::<f64>()/samples.len() as f64,my.iter().sum::<f64>()/samples.len() as f64);
+    let coherent=quadrature(compensated_sum(&mx)/samples.len() as f64,compensated_sum(&my)/samples.len() as f64);
     Ok(LockIn{mixed_x:mx,mixed_y:my,filtered,coherent})
 }
 
@@ -153,6 +187,39 @@ mod tests{
         assert_eq!(alias_frequency(-4.,8.).unwrap(),4.);
         assert!(filter_response(1e-13,0.).is_err());
         assert!(real_spectrum(&[1e100,-1e100],8.,Window::Rectangular,2).unwrap().bins.iter().all(|b|b.power.is_finite()));
+    }
+    #[test] fn adverse_residuals(){
+        let x=1e100;let a=1.-2f64.powi(-53);let p=1.-a;
+        let relative=|v:f64,w:f64|assert!((v/w-1.).abs()<3e-12,"{} != {}",v,w);
+        relative(high_pass(&[x],a).unwrap()[0],p*x);
+        relative(high_pass(&[x;128],0.5).unwrap()[127],x*2f64.powi(-128));
+        relative(high_pass(&[x,0.],1e-12).unwrap()[1],-(1.-1e-12)*1e-12*x);
+        relative(high_pass(&[x,0.],a).unwrap()[1],-p*a*x);
+        let r=filter_response(a,0.5).unwrap();relative(r.high.x,2.*p/(1.+p));assert_eq!(r.high.y,0.);
+        relative(filter_response(a,0.125).unwrap().high.x,3.25176795283269e-17);
+        let tiny=filter_response(1e-12,1e-162).unwrap();
+        let t=(1.-1e-12)*2.*std::f64::consts::PI*1e-162/1e-12;
+        relative(tiny.high.x,t*t+(2.*(1.-1e-12)*std::f64::consts::PI*1e-162/1e-12)*(std::f64::consts::PI*1e-162));
+        relative(tiny.high.y,t);relative(filter_response(1e-12,-1e-162).unwrap().high.y,-t);
+        relative(tiny.low.y,-t);relative(filter_response(1e-12,-1e-162).unwrap().low.y,t);
+        let ny=0.5-2f64.powi(-54);let ny_imag=0.2*0.8*TAU*2f64.powi(-54)/1.8f64.powi(2);
+        relative(filter_response(0.2,ny).unwrap().high.y,ny_imag);relative(filter_response(0.2,-ny).unwrap().high.y,-ny_imag);
+        relative(filter_response(0.2,ny).unwrap().low.y,-ny_imag);relative(filter_response(0.2,-ny).unwrap().low.y,ny_imag);
+        relative(lock_in(&[0.,1.],0.25+2f64.powi(-54),0.,0.5).unwrap().mixed_x[1],-2.*TAU*2f64.powi(-54));
+        for l in [3,8]{
+            let s=real_spectrum(&[x,1.,-x],1.,Window::Rectangular,l).unwrap();let b=&s.bins[0];
+            relative(b.x,1./l as f64);relative(b.amplitude,1./3.);relative(b.power,1./(3.*l as f64));
+        }
+        let s=real_spectrum(&[1e-150,-1e-150],2.,Window::Rectangular,2).unwrap();
+        relative(s.mean_square,1e-300);relative(s.bins[1].power,1e-300);
+        relative(s.bins[1].amplitude,1e-150);assert_eq!(s.bins[1].y,0.);
+        relative(lock_in(&[x,1.,-x],0.,0.,0.5).unwrap().coherent.x,2./3.);
+        let q=lock_in(&[x,0.,-1.,0.,-x,0.,0.,0.],0.25,0.,0.5).unwrap().coherent;
+        relative(q.x,0.25);assert_eq!(q.y,0.);
+        relative(lock_in(&[1e-200],0.,0.,0.5).unwrap().coherent.amplitude,2e-200);
+        assert_eq!(alias_frequency(0.5+2f64.powi(-53),1.).unwrap(),-0.5+2f64.powi(-53));
+        assert_eq!(alias_frequency(-0.5+2f64.powi(-54),1.).unwrap(),-0.5+2f64.powi(-54));
+        assert_eq!(alias_frequency(-0.5-2f64.powi(-53),1.).unwrap(),0.5-2f64.powi(-53));
     }
     #[test] fn white_noise_ensemble(){
         let n=10;let a=0.25;let mut mean=0.;let mut second=0.;

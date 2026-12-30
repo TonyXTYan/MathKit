@@ -90,6 +90,37 @@ theorem initial_difference (a : K) (x : Nat → K) (u v : K) (n : Nat) :
 
 theorem high_complement (x y : K) : (x-y)+y=x := by grind
 
+theorem high_direct_equiv (a state x : K) :
+    x-lowStep a state x = (1-a)*(x-state) := by
+  unfold lowStep
+  grind
+
+theorem high_recurrence_equiv (a state x previous high : K)
+    (h : high=previous-state) :
+    (1-a)*(high+(x-previous)) = x-lowStep a state x := by
+  rw [high_direct_equiv]
+  grind
+
+/-- Direct division of high-pass numerator u+i*v equals 1-H in exact arithmetic. -/
+theorem high_response_equiv (a u v : K) (nz : (a+u)^2+v^2 ≠ 0) :
+    let re := a+u
+    let norm := re^2+v^2
+    (u*re+v*v)/norm = 1-a*re/norm ∧ a*v/norm = -(-a*v/norm) := by
+  dsimp
+  constructor <;> grind
+
+/-- Scaling the complex denominator by its nonzero real part before
+    squaring preserves the exact high-pass components. -/
+theorem high_response_scaled (a u v r : K)
+    (hr : r ≠ 0) (hn : r^2+v^2 ≠ 0) :
+    (u/r+(v/r)^2)/(1+(v/r)^2) = (u*r+v*v)/(r^2+v^2) ∧
+    (a/r)*(v/r)/(1+(v/r)^2)=a*v/(r^2+v^2) := by
+  have h : 1+(v/r)^2 ≠ 0 := by
+    intro e
+    apply hn
+    grind
+  constructor <;> grind
+
 /-- Finite white-noise variance gain via the squared impulse coefficients.
     The infinite expression follows when the tail power tends to zero. -/
 def noiseSum (a : K) (n : Nat) :=

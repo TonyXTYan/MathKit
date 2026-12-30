@@ -23,7 +23,14 @@ Float64Array; other ports use native numeric lists/vectors/slices.
   For k=0,...,floor(L/2), let d=1 at DC and an even Nyquist bin, otherwise d=2.
   amplitude = d |cₖ| L/Σw, power = d |cₖ|² L/N. The latter sums to the
   original-length mean-square of the windowed samples, not the unwindowed
-  signal's power or a power spectral density. The amplitude is coherent-gain
+  signal's power or a power spectral density. The shared DFT now accumulates
+  complex components with compensated sums and exact cardinal roots (0, π/2,
+  π and 3π/2). It does not discard small coefficients by an absolute
+  threshold. For example, a rectangular DC bin for [10¹⁰⁰,1,−10¹⁰⁰] has
+  amplitude 1/3 and is not rounded away by accumulator cancellation; tiny
+  but normal energies such as 10⁻³⁰⁰ are retained. General non-cardinal
+  trigonometric evaluations and ill-conditioned terms still have roundoff.
+  The amplitude is coherent-gain
   normalised, exact in the isolated bin-centred sinusoid calibration (excluding
   overlapping images from DC/Nyquist/window). DC and Nyquist are not doubled.
   An off-bin peak can leak between bins; Hann reduces sidelobes but widens the
@@ -34,17 +41,42 @@ Float64Array; other ports use native numeric lists/vectors/slices.
   Nyquist. |f/fs|≤2³⁰. Frequencies separated by integer multiples of fs produce
   identical ideal uniform samples for the same phase; real sine/cosine signals
   can have additional sign/phase ambiguities. Machine input rounding and
-  floating remainder constrain accuracy, especially at band edges.
+  floating remainder constrain accuracy, especially at band edges. The
+  Wolfram port uses the exact rational representation of stored machine
+  inputs for folding and strict bound checks (see
+  [SetPrecision](https://reference.wolfram.com/language/ref/SetPrecision.html)).
+  Adjacent machine values on either side of Nyquist therefore retain the
+  correct signed branch; this is not higher-precision input recovery.
 - `lowPass(samples,alpha,initial)`: yⱼ=(1−α)yⱼ₋₁+αxⱼ. Initial value before
   sample zero defaults to 0 (explicit in Rust). α∈[10⁻¹²,1], not a continuous
   pole frequency. For a continuous first-order time constant with piecewise
   constant held inputs, α=1−exp(−1/(fs τ)), preferably computed with expm1;
-  the API accepts α directly. `highPass(samples,alpha)` subtracts this same
-  zero-state low-pass output; the pair exactly complements in the model.
+  the API accepts α directly. `highPass(samples,alpha)` is the zero-state
+  complement in the exact model. A rounded subtraction xⱼ−yⱼ can lose a
+  small, physically meaningful residual, so the implementation tracks low
+  and high states. With p=1−α it chooses the less-cancelling of two exactly
+  equivalent forms: p(xⱼ−yⱼ₋₁) and p(hⱼ₋₁+(xⱼ−xⱼ₋₁)), with h₋₁=x₋₁=0.
+  The choice compares the difference/sum magnitude against the sum of its
+  operand magnitudes. The second form preserves long constant-input tails;
+  the first preserves a small-α step down to zero. Intermediate values
+  remain safely inside the bounded input/array range. These two rounded
+  outputs need not add to exactly xⱼ in binary64; severe cancellation in
+  both representations can still require higher precision.
 - `filterResponse(alpha,f)`: cycles/sample f∈[−1/2,1/2]. H = α/[1−(1−α)e⁻ⁱ²πᶠ],
   with real/imaginary parts x/y; high-pass is 1−H. The real denominator is
-  evaluated using α+2(1−α)sin²(πf) for small-frequency stability. At DC the
-  low-pass gain is 1, at Nyquist α/(2−α); α=1 is identity. Returns noiseGain
+  evaluated using α+2(1−α)sin²(πf) for small-frequency stability. For the
+  high-pass response use its direct numerator u+iv, where u=2p sin²(πf),
+  v=p sin(2πf), and r=α+u, so real and imaginary parts are
+  (ur+v²)/(r²+v²) and αv/(r²+v²). For evaluation divide through by
+  r² first: t=v/r, d=1+t², high real=(u/r+t²)/d, high imaginary=(α/r)t/d,
+  where u/r is formed before the final multiplication by sin(πf).
+  Low real=(α/r)/d and low imaginary=−high imaginary.
+  This avoids both subtracting a rounded value near one and rounding
+  a small numerator before its division amplifies it; for α=10⁻¹² and
+  f=10⁻¹⁶² the high real part is normal despite the raw v² being subnormal. Sine/cosine reduce around the nearest exact quarter turn before converting
+  to radians, preserving cardinal values and immediately adjacent machine
+  frequencies. At DC the low-pass gain is 1, at Nyquist
+  α/(2−α); α=1 is identity. Returns noiseGain
   = α/(2−α): the stationary variance ratio for independent zero-mean
   white-noise samples of fixed variance, not coloured noise or a finite-time
   estimate. One-sided equivalent noise bandwidth in Hz is fs noiseGain/2
@@ -54,7 +86,10 @@ Float64Array; other ports use native numeric lists/vectors/slices.
 - `lockIn(samples,f,referencePhase,alpha)`: cycles/sample and radians in
   [−π,π]. Mixers use Xⱼ=2xⱼcos θⱼ, Yⱼ=−2xⱼsin θⱼ with θⱼ=2πfj+referencePhase.
   Returns raw mixedX/mixedY, zero-initial-state filtered quadratures per sample,
-  and coherent rectangular averages. Each quadrature has x,y,amplitude=hypot(x,y)
+  and coherent rectangular averages. Sample phase is reduced modulo one
+  turn before adding the separate reference rotation; representable cardinal
+  phases use ideal sine/cosine values, and compensated sums preserve resolved
+  residuals in the averages. Each quadrature has x,y,amplitude=hypot(x,y)
   and phase=atan2(y,x), defined as zero at exactly zero vector (phase near zero
   amplitude is not meaningful). If input is A cos(θ+φ) and a complete number
   of periods with nondegenerate coherent sampling is observed, coherent X,Y
@@ -92,7 +127,12 @@ nonzero initial state, α=1 and α=10⁻¹². Shared numeric files use 50-digit
 reference evaluation converted to double; every executed port compares
 with tolerance 3×10⁻¹² × max(1,|reference|). Further tests explicitly check
 coherent phase, zero-padding power conservation, actual sinusoidal steady state,
-tiny signed alias, bounds and finite ensemble variance. All 1024 possible
+tiny signed alias, bounds and finite ensemble variance. Corrective regressions
+use strict relative comparisons for the accepted large-scale one-sample
+high-pass response, 128-sample constant tail, small-α step-down, direct
+Nyquist, noncardinal and tiny-frequency scaled response, tiny normal spectrum energy, DC and
+cardinal mixer cancellation, and adjacent-machine-value alias boundaries.
+Exact rational adverse-scale checks supplement the 41 shared fixtures. All 1024 possible
 independent ±1 ten-sample noise histories at α=1/4 were enumerated, confirming
 finite variance exactly to numerical tolerance; no claim about seeded random
 or coloured-noise sampling distributions.
@@ -104,7 +144,8 @@ samples/phases recover the complex power identity. An integer-period alias
 identity covers positive multiples (existing signed-bin alias handles negative
 bin representatives). [Signals.lean](../lean/Signals.lean) formalises the actual
 causal list recurrence and proves correspondence with indexed finite convolution,
-zero-state complement, list length/termination, constant and initial-error
+zero-state complement, both direct high-pass step equivalences and its
+direct and scaled complex transfer equivalence, list length/termination, constant and initial-error
 geometric formula, exact ordered-rational bounded-input and settling bounds,
 finite noise energy and tail, transfer denominator positivity and complex
 response identity, finite coherent mixer calibration given exact orthogonality
@@ -119,8 +160,10 @@ finite tail when the stable pole magnitude is <1.
 The new filter/mixer stages are linear-time, serial small-array reference
 operations; the reused DFT is O(L²), not an FFT. On this x86_64 AMD EPYC 9V74
 cloud CPU with Node 24.24.0, seven measurements after one warm-up of Hann
-spectrum at L=64,256,1024,2048 had median 0.458, 2.860, 34.458, 135.300 ms
-(informational CPU measurement, not a speedup claim). No new GPU/SIMD kernel
+spectrum at L=64,256,1024,2048 had median 1.779, 6.820, 98.375, 424.555 ms for this corrected
+compensated implementation (informational CPU measurement, not a speedup
+claim). The additional reference arithmetic costs time; this is not an
+interactive large-DFT performance target. No new GPU/SIMD kernel
 is claimed or tested. Large-window or batched FFTs are suitable acceleration
 work, and the measurements show why that is a distinct milestone. This bounded
 reference stage deliberately keeps the existing DFT for transparent parity.
@@ -147,8 +190,8 @@ Node 24.24.0, Python 3.12.16, SymPy 1.14.0, Rust 1.101.0, Julia 1.11.7, Lean
 4.36.0 (the pinned mathematical-physics toolchain). Wolfram runtime absent:
 port and fixture runner are supplied but explicitly unrun.
 
-The final full local suites passed: Node 74, Python 37, Rust 37 executions
-(32 distinct, including five existing Fourier tests reused inside the new
-Rust module), Julia 473 assertions. All nine Lean modules compiled; 34 new
-theorems across Signals and Fourier (48 axiom checks including the existing
+The final full local suites passed: Node 75, Python 38, Rust 38 executions
+(33 distinct, including five existing Fourier tests reused inside the new
+Rust module), Julia 507 assertions. All nine Lean modules compiled; 38 new
+theorems across Signals and Fourier (52 axiom checks including the existing
 Fourier theorems) used only standard Lean axioms or none, no sorryAx.

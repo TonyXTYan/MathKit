@@ -18,12 +18,17 @@ Lissajous[t_, p_, q_, phase_:0] :=
   If[realQ[t] && frequencyQ[p] && frequencyQ[q] && realQ[phase],
     {Sin[angle[p,t] + phase], Sin[angle[q,t]]}, $Failed];
 
-FourierCoefficients[samples_] := Module[{n = Length[samples], k, terms},
+(* Preserve exact symbolic sums; use compensated addition for numeric approximate terms. *)
+compensatedTotal[v_] := If[AllTrue[v,!InexactNumberQ[#]&],Total[v],
+ Module[{s=0.,c=0.,t},Do[t=s+x;c=c+If[Abs[s]>=Abs[x],(s-t)+x,(x-t)+s];s=t,{x,v}];s+c]];
+FourierCoefficients[samples_] := Module[{n = Length[samples], k, terms, c, s, parts},
   If[!ListQ[samples] || n == 0 || !AllTrue[samples, pointQ], Return[$Failed]];
   terms = Table[
     k = If[b <= n/2, b, b - n];
-    Prepend[Total[Table[
-      rotate[samples[[j + 1]], -2 Pi Mod[k j, n]/n], {j, 0, n - 1}]] / n, k],
+    parts=Table[c=Cos[2 Pi Mod[k j,n]/n];s=Sin[2 Pi Mod[k j,n]/n];
+      {samples[[j+1,1]] c,samples[[j+1,2]] s,samples[[j+1,2]] c,-samples[[j+1,1]] s},{j,0,n-1}];
+    Prepend[{compensatedTotal[Flatten[parts[[All,1;;2]]]],
+      compensatedTotal[Flatten[parts[[All,3;;4]]]]}/n,k],
     {b, 0, n - 1}];
   If[AllTrue[terms, termQ], terms, $Failed]
 ];

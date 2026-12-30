@@ -32,6 +32,20 @@ function lissajous(t, p, q, phase=0)
     sin(angle(p, t) + finite(phase)), sin(angle(q, t))
 end
 
+function compensated_push(s,c,v)
+    t=s+v
+    t,c+(abs(s)>=abs(v) ? (s-t)+v : (v-t)+s)
+end
+function root_pair(index,n)
+    r=mod(index,n)
+    r==0 && return (1.,0.)
+    2*r==n && return (-1.,0.)
+    4*r==n && return (0.,1.)
+    4*r==3*n && return (0.,-1.)
+    a=2π*(2*r>n ? r-n : r)/n
+    cos(a),sin(a)
+end
+
 """Direct normalised complex DFT, with positive Nyquist frequency."""
 function fourier_coefficients(samples)
     points = ComplexF64[]
@@ -43,8 +57,15 @@ function fourier_coefficients(samples)
     n > 0 || throw(ArgumentError("Expected at least one sample"))
     map(0:n-1) do bin
         k = bin <= n ÷ 2 ? bin : bin - n
-        z = sum(points[j+1] * cis(-2π * rem(k*j, n) / n) for j in 0:n-1)
-        (k, point(z / n)...)
+        x=y=xc=yc=0.
+        for j in 0:n-1
+            c,s=root_pair(k*j,n);u,v=reim(points[j+1])
+            x,xc=compensated_push(x,xc,u*c)
+            x,xc=compensated_push(x,xc,v*s)
+            y,yc=compensated_push(y,yc,v*c)
+            y,yc=compensated_push(y,yc,-u*s)
+        end
+        (k,finite((x+xc)/n),finite((y+yc)/n))
     end
 end
 

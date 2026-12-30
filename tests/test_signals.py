@@ -51,4 +51,35 @@ class SignalsTests(unittest.TestCase):
         y=[low_pass([1 if mask>>j&1 else -1 for j in range(n)],a)[-1] for mask in range(2**n)]
         self.near(sum(y)/len(y),0)
         self.near(sum(v*v for v in y)/len(y),filter_response(a,0)["noiseGain"]*(1-(1-a)**(2*n)))
+    def test_adverse_residuals(self):
+        x=1e100;a=1-2**-53;p=1-a
+        def relative(v,w):self.assertLess(abs(v/w-1),3e-12,(v,w))
+        relative(high_pass([x],a)[0],p*x)
+        relative(high_pass([x]*128,.5)[-1],x*2**-128)
+        relative(high_pass([x,0],1e-12)[1],-(1-1e-12)*1e-12*x)
+        relative(high_pass([x,0],a)[1],-p*a*x)
+        r=filter_response(a,.5);relative(r["high"]["x"],2*p/(1+p));self.assertEqual(r["high"]["y"],0)
+        relative(filter_response(a,.125)["high"]["x"],3.25176795283269e-17)
+        tiny=filter_response(1e-12,1e-162)
+        t=(1-1e-12)*2*math.pi*1e-162/1e-12
+        relative(tiny["high"]["x"],t*t+(2*(1-1e-12)*math.pi*1e-162/1e-12)*(math.pi*1e-162))
+        relative(tiny["high"]["y"],t);relative(filter_response(1e-12,-1e-162)["high"]["y"],-t)
+        relative(tiny["low"]["y"],-t);relative(filter_response(1e-12,-1e-162)["low"]["y"],t)
+        ny=.5-2**-54;ny_imag=.2*.8*2*math.pi*2**-54/1.8**2
+        relative(filter_response(.2,ny)["high"]["y"],ny_imag);relative(filter_response(.2,-ny)["high"]["y"],-ny_imag)
+        relative(filter_response(.2,ny)["low"]["y"],-ny_imag);relative(filter_response(.2,-ny)["low"]["y"],ny_imag)
+        relative(lock_in([0,1],.25+2**-54,0,.5)["mixedX"][1],-4*math.pi*2**-54)
+        for l in (3,8):
+            b=real_spectrum([x,1,-x],1,"rectangular",l)["bins"][0]
+            relative(b["x"],1/l);relative(b["amplitude"],1/3);relative(b["power"],1/(3*l))
+        s=real_spectrum([1e-150,-1e-150],2)
+        relative(s["meanSquare"],1e-300);relative(s["bins"][1]["power"],1e-300)
+        relative(s["bins"][1]["amplitude"],1e-150);self.assertEqual(s["bins"][1]["y"],0)
+        relative(lock_in([x,1,-x],0,0,.5)["coherent"]["x"],2/3)
+        q=lock_in([x,0,-1,0,-x,0,0,0],.25,0,.5)["coherent"]
+        relative(q["x"],.25);self.assertEqual(q["y"],0)
+        relative(lock_in([1e-200],0,0,.5)["coherent"]["amplitude"],2e-200)
+        self.assertEqual(alias_frequency(.5+2**-53,1),-.5+2**-53)
+        self.assertEqual(alias_frequency(-.5+2**-54,1),-.5+2**-54)
+        self.assertEqual(alias_frequency(-.5-2**-53,1),.5-2**-53)
 if __name__=="__main__":unittest.main()

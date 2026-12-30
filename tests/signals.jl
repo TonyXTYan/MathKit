@@ -58,3 +58,47 @@ end
     @test near(sum(y)/length(y),0)
     @test near(sum(abs2,y)/length(y),filter_response(a,0).noiseGain*(1-(1-a)^(2*n)))
 end
+
+@testset "Resolved small residuals and cardinal components" begin
+    x=1e100;a=prevfloat(1.);p=1-a
+    relative(v,w)=abs(v/w-1)<3e-12
+    @test relative(high_pass([x],a)[1],p*x)
+    @test relative(high_pass(fill(x,128),.5)[end],x*2.0^-128)
+    @test relative(high_pass([x,0.],1e-12)[2],-(1-1e-12)*1e-12*x)
+    @test relative(high_pass([x,0.],a)[2],-p*a*x)
+    r=filter_response(a,.5)
+    @test relative(r.high.x,2p/(1+p))
+    @test r.high.y==0
+    @test relative(filter_response(a,.125).high.x,3.25176795283269e-17)
+    tiny=filter_response(1e-12,1e-162);t=(1-1e-12)*2*pi*1e-162/1e-12
+    @test relative(tiny.high.x,t*t+(2*(1-1e-12)*pi*1e-162/1e-12)*(pi*1e-162))
+    @test relative(tiny.high.y,t)
+    @test relative(filter_response(1e-12,-1e-162).high.y,-t)
+    @test relative(tiny.low.y,-t)
+    @test relative(filter_response(1e-12,-1e-162).low.y,t)
+    ny=.5-2.0^-54;ny_imag=.2*.8*2*pi*2.0^-54/1.8^2
+    @test relative(filter_response(.2,ny).high.y,ny_imag)
+    @test relative(filter_response(.2,-ny).high.y,-ny_imag)
+    @test relative(filter_response(.2,ny).low.y,-ny_imag)
+    @test relative(filter_response(.2,-ny).low.y,ny_imag)
+    @test relative(lock_in([0,1],.25+2.0^-54,0,.5).mixedX[2],-4*pi*2.0^-54)
+    for l in (3,8)
+        b=real_spectrum([x,1.,-x],1.,"rectangular",l).bins[1]
+        @test relative(b.x,1/l)
+        @test relative(b.amplitude,1/3)
+        @test relative(b.power,1/(3l))
+    end
+    s=real_spectrum([1e-150,-1e-150],2.)
+    @test relative(s.meanSquare,1e-300)
+    @test relative(s.bins[2].power,1e-300)
+    @test relative(s.bins[2].amplitude,1e-150)
+    @test s.bins[2].y==0
+    @test relative(lock_in([x,1.,-x],0.,0.,.5).coherent.x,2/3)
+    q=lock_in([x,0.,-1.,0.,-x,0.,0.,0.],.25,0.,.5).coherent
+    @test relative(q.x,.25)
+    @test q.y==0
+    @test relative(lock_in([1e-200],0.,0.,.5).coherent.amplitude,2e-200)
+    @test alias_frequency(.5+2.0^-53,1.)==-.5+2.0^-53
+    @test alias_frequency(-.5+2.0^-54,1.)==-.5+2.0^-54
+    @test alias_frequency(-.5-2.0^-53,1.)==.5-2.0^-53
+end

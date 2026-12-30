@@ -23,7 +23,39 @@ function size(n) {
   if (!Number.isInteger(n) || n < 1 || n > MAX_SAMPLES) throw new RangeError('Expected integer length 1–2048');
   return n;
 }
-function sum(a) { return a.reduce((s,v) => s+v, 0); }
+function sum(a) {
+  let s=0,c=0;
+  for(const v of a){const t=s+v;c+=Math.abs(s)>=Math.abs(v)?(s-t)+v:(v-t)+s;s=t;}
+  return s+c;
+}
+// Separate the sample's reduced phase from the radian reference. Cardinal
+// turns and radian endpoints use their exact ideal sine/cosine.
+function turnPair(turns) {
+  const r=turns%1,q=Math.round(4*r),quadrant=((q%4)+4)%4,delta=r-q/4;
+  if(delta===0)return [[1,0],[0,1],[-1,0],[0,-1]][quadrant];
+  // Reduce around the nearest quarter turn before multiplying by π;
+  // sin(π−epsilon) otherwise loses the tiny distance to Nyquist.
+  const angle=TAU*delta,c=Math.cos(angle),s=Math.sin(angle);
+  return quadrant===0?[c,s]:quadrant===1?[-s,c]:quadrant===2?[-c,-s]:[s,-c];
+}
+function samplePair(f,j) {
+  // Recover the rounded product residue; the indices are small and bounded.
+  const product=f*j, split=x=>{const t=134217729*x,h=t-(t-x);return [h,x-h];};
+  const [a,b]=split(f),[c,d]=split(j);
+  const error=b*d-(((product-a*c)-b*c)-a*d);
+  return turnPair((product%1)+error);
+}
+function referencePair(phase) {
+  if(phase===0)return [1,0];
+  if(Math.abs(phase)===Math.PI)return [-1,0];
+  if(phase===Math.PI/2)return [0,1];
+  if(phase===-Math.PI/2)return [0,-1];
+  return [Math.cos(phase),Math.sin(phase)];
+}
+function conditioning(v,w,d) {
+  const scale=Math.abs(v)+Math.abs(w);
+  return scale===0?1:Math.abs(d)/scale;
+}
 
 /** Periodic Hann (not symmetric endpoint-included Hann) or rectangular window. */
 export function windowWeights(n, kind = 'rectangular') {
@@ -68,17 +100,29 @@ export function lowPass(samples, alpha, initial = 0) {
 
 /** Exact discrete complement of the same smoother at zero initial state. */
 export function highPass(samples, alpha) {
-  const values=data(samples), smoothed=lowPass(values,alpha);
-  return values.map((v,i)=>v-smoothed[i]);
+  const values=data(samples), a=smoothing(alpha), p=1-a;
+  let low=0,high=0,previous=0;
+  return values.map(x=>{
+    // Both expressions are algebraically equal. Use the less cancelling
+    // representation: the high-state recurrence preserves tiny settling
+    // tails, the low-state difference preserves small-alpha step-downs.
+    const delta=x-previous, direct=x-low, recursive=high+delta;
+    high=p*(conditioning(x,low,direct)>=conditioning(high,delta,recursive)?direct:recursive);
+    low=p*low+a*x;previous=x;
+    return high;
+  });
 }
 
 /** Complex steady-state response H(z)=alpha/[1-(1-alpha) z^-1] and high-pass complement.
  * frequency is in cycles per sample. noiseGain is variance gain for white zero-mean independent noise. */
 export function filterResponse(alpha, frequency) {
-  const a=smoothing(alpha), f=cycle(frequency), angle=TAU*f, p=1-a;
-  const re=a+2*p*Math.sin(angle/2)**2, im=p*Math.sin(angle), norm=re*re+im*im;
-  const x=a*re/norm,y=-a*im/norm;
-  return {low:{x,y},high:{x:1-x,y:-y},noiseGain:a/(2-a)};
+  const a=smoothing(alpha), f=cycle(frequency), p=1-a;
+  const sh=Math.sin(Math.PI*f), u=(2*p*sh)*sh;
+  const v=p*turnPair(f)[1], re=a+u;
+  // Scale before squaring: v² could be subnormal yet v²/re² normal.
+  const t=v/re, norm=1+t*t, ar=a/re, ur=(2*p*sh/re)*sh;
+  const x=ar/norm,y=-ar*t/norm;
+  return {low:{x,y},high:{x:(ur+t*t)/norm,y:ar*t/norm},noiseGain:a/(2-a)};
 }
 
 function quadrature(x,y) {
@@ -90,8 +134,11 @@ function quadrature(x,y) {
 export function lockIn(samples, frequency, referencePhase, alpha) {
   const values=data(samples), f=cycle(frequency), phase=bounded(referencePhase,-Math.PI,Math.PI,'Expected reference phase in [-pi,pi]');
   const a=smoothing(alpha);
-  const mx=values.map((x,j)=>2*x*Math.cos(TAU*f*j+phase));
-  const my=values.map((x,j)=>-2*x*Math.sin(TAU*f*j+phase));
+  const [cr,sr]=referencePair(phase),mx=[],my=[];
+  values.forEach((x,j)=>{
+    const [c,s]=samplePair(f,j);
+    mx.push(2*x*(c*cr-s*sr));my.push(-2*x*(s*cr+c*sr));
+  });
   // Mixer may exceed the input bound, so use the same convex recurrence internally.
   const smooth=xs=>{let y=0;return xs.map(x=>{y=(1-a)*y+a*x;return y;});};
   const xs=smooth(mx), ys=smooth(my);

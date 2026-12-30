@@ -41,6 +41,33 @@ function alias_frequency(frequency,sample_rate)
     f<=-fs/2 ? f+=fs : f>fs/2 ? f-=fs : nothing
     iszero(f) ? 0. : f
 end
+function compensated_sum(values)
+    s=c=0.
+    for v in values
+        t=s+v;c+=abs(s)>=abs(v) ? (s-t)+v : (v-t)+s;s=t
+    end
+    s+c
+end
+function turn_pair(turns)
+    r=rem(turns,1);q=round(Int,4*r);quadrant=mod(q,4);delta=r-q/4
+    delta==0 && return ((1.,0.),(0.,1.),(-1.,0.),(0.,-1.))[quadrant+1]
+    angle=2*pi*delta;c,s=cos(angle),sin(angle)
+    ((c,s),(-s,c),(-c,-s),(s,-c))[quadrant+1]
+end
+function sample_pair(f,j)
+    product=f*j
+    turn_pair(rem(product,1)+fma(f,Float64(j),-product))
+end
+function reference_pair(phase)
+    phase==0 && return (1.,0.)
+    abs(phase)==Float64(pi) && return (-1.,0.)
+    phase==Float64(pi)/2 && return (0.,1.)
+    phase==-Float64(pi)/2 && return (0.,-1.)
+    cos(phase),sin(phase)
+end
+function conditioning(v,w,d)
+    scale=abs(v)+abs(w);scale==0 ? 1. : abs(d)/scale
+end
 function smooth(values,a,initial)
     y=initial; result=Float64[]
     for x in values
@@ -50,20 +77,30 @@ function smooth(values,a,initial)
 end
 low_pass(samples,alpha,initial=0) = smooth(data(samples),bound(alpha,1e-12,1),bound(initial,-MAX_VALUE,MAX_VALUE))
 function high_pass(samples,alpha)
-    x=data(samples);x-low_pass(x,alpha)
+    values=data(samples);a=bound(alpha,1e-12,1);p=1-a
+    low=high=previous=0.;result=Float64[]
+    for x in values
+        delta=x-previous;direct=x-low;recursive=high+delta
+        high=p*(conditioning(x,low,direct)>=conditioning(high,delta,recursive) ? direct : recursive)
+        low=p*low+a*x;previous=x;push!(result,high)
+    end
+    result
 end
 function filter_response(alpha,frequency)
-    a=bound(alpha,1e-12,1);angle=2*pi*bound(frequency,-.5,.5);p=1-a
-    re=a+2*p*sin(angle/2)^2;im=p*sin(angle);norm=re*re+im*im
-    x=a*re/norm;y=-a*im/norm
-    (low=(x=x,y=y),high=(x=1-x,y=-y),noiseGain=a/(2-a))
+    a=bound(alpha,1e-12,1);f=bound(frequency,-.5,.5);p=1-a
+    sh=sin(pi*f);u=(2*p*sh)*sh;v=p*turn_pair(f)[2];re=a+u
+    t=v/re;norm=1+t*t;ar=a/re;ur=(2*p*sh/re)*sh
+    x=ar/norm;y=-ar*t/norm
+    (low=(x=x,y=y),high=(x=(ur+t*t)/norm,y=ar*t/norm),noiseGain=a/(2-a))
 end
 quadrature(x,y)=(x=x,y=y,amplitude=hypot(x,y),phase=iszero(x)&&iszero(y) ? 0. : atan(y,x))
 function lock_in(samples,frequency,reference_phase,alpha)
     x=data(samples); f=bound(frequency,-.5,.5);phase=bound(reference_phase,-pi,pi);a=bound(alpha,1e-12,1)
-    mx=[2*v*cos(2*pi*f*(j-1)+phase) for (j,v) in enumerate(x)]
-    my=[-2*v*sin(2*pi*f*(j-1)+phase) for (j,v) in enumerate(x)]
+    cr,sr=reference_pair(phase);mx=Float64[];my=Float64[]
+    for (j,v) in enumerate(x)
+        c,s=sample_pair(f,j-1);push!(mx,2*v*(c*cr-s*sr));push!(my,-2*v*(s*cr+c*sr))
+    end
     (mixedX=mx,mixedY=my,filtered=quadrature.(smooth(mx,a,0.),smooth(my,a,0.)),
-      coherent=quadrature(sum(mx)/length(x),sum(my)/length(x)))
+      coherent=quadrature(compensated_sum(mx)/length(x),compensated_sum(my)/length(x)))
 end
 end

@@ -25,6 +25,21 @@ pub fn lissajous(t: f64, p: i64, q: i64, phase: f64) -> Result<Point, &'static s
     Ok(((angle(p, t)? + finite(phase)?).sin(), angle(q, t)?.sin()))
 }
 
+fn compensated_push(sum:&mut f64, correction:&mut f64, v:f64){
+    let t=*sum+v;
+    *correction+=if sum.abs()>=v.abs(){(*sum-t)+v}else{(v-t)+*sum};
+    *sum=t;
+}
+fn root_pair(index:i128,n:i128)->(f64,f64){
+    let r=index.rem_euclid(n);
+    if r==0{return (1.,0.)}
+    if 2*r==n{return (-1.,0.)}
+    if 4*r==n{return (0.,1.)}
+    if 4*r==3*n{return (0.,-1.)}
+    let a=std::f64::consts::TAU*(if 2*r>n{r-n}else{r}) as f64/n as f64;
+    let (s,c)=a.sin_cos();(c,s)
+}
+
 /// Direct normalised complex DFT, with positive Nyquist frequency.
 pub fn fourier_coefficients(samples: &[Point]) -> Result<Vec<Term>, &'static str> {
     let n = samples.len() as i64;
@@ -38,14 +53,15 @@ pub fn fourier_coefficients(samples: &[Point]) -> Result<Vec<Term>, &'static str
     let mut terms = Vec::with_capacity(samples.len());
     for bin in 0..n {
         let k = if bin <= n / 2 { bin } else { bin - n };
-        let (mut x, mut y) = (0.0, 0.0);
-        for (j, &(u, v)) in samples.iter().enumerate() {
-            let index = (k as i128 * j as i128) % n as i128;
-            let (s, c) = (std::f64::consts::TAU * index as f64 / n as f64).sin_cos();
-            x += u * c + v * s;
-            y += v * c - u * s;
+        let (mut x,mut y,mut xc,mut yc)=(0.,0.,0.,0.);
+        for (j, &(u,v)) in samples.iter().enumerate() {
+            let(c,s)=root_pair(k as i128*j as i128,n as i128);
+            compensated_push(&mut x,&mut xc,u*c);
+            compensated_push(&mut x,&mut xc,v*s);
+            compensated_push(&mut y,&mut yc,v*c);
+            compensated_push(&mut y,&mut yc,-u*s);
         }
-        terms.push((k, finite(x / n as f64)?, finite(y / n as f64)?));
+        terms.push((k,finite((x+xc)/n as f64)?,finite((y+yc)/n as f64)?));
     }
     Ok(terms)
 }

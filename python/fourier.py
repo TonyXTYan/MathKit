@@ -1,7 +1,7 @@
 """Periodic planar signals. Points are (x, y), terms are (k, x, y). See docs/oscillations.md."""
 
 from cmath import rect
-from math import fmod, isfinite, sin, tau
+from math import fmod, isfinite, sin, cos, tau, fsum
 
 
 def _finite(x):
@@ -38,6 +38,16 @@ def lissajous(t, p, q, phase=0):
     return sin(_angle(p, t) + _finite(phase)), sin(_angle(q, t))
 
 
+def _root_pair(index,n):
+    r=index%n
+    if r==0:return 1.,0.
+    if 2*r==n:return -1.,0.
+    if 4*r==n:return 0.,1.
+    if 4*r==3*n:return 0.,-1.
+    a=tau*(r-n if 2*r>n else r)/n
+    return cos(a),sin(a)
+
+
 def fourier_coefficients(samples):
     """Direct normalised complex DFT, with positive Nyquist frequency."""
     points = [complex(_finite(x), _finite(y)) for x, y in samples]
@@ -47,8 +57,15 @@ def fourier_coefficients(samples):
     terms = []
     for index in range(n):
         k = index if index <= n // 2 else index - n
-        z = sum(p * rect(1, -tau * ((k*j) % n) / n) for j, p in enumerate(points))
-        terms.append((k, *_point(z / n)))
+        xr,yr=[],[]
+        for j,p in enumerate(points):
+            c,s=_root_pair(k*j,n)
+            xr.extend((p.real*c,p.imag*s))
+            yr.extend((p.imag*c,-p.real*s))
+        try:
+            terms.append((k,_finite(fsum(xr)/n),_finite(fsum(yr)/n)))
+        except OverflowError as exc:
+            raise ValueError("Nonfinite Fourier accumulation") from exc
     return terms
 
 

@@ -17,7 +17,40 @@ lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"analysis","signal-fixt
 tests=Table[Module[{f=StringSplit[line,"|"],got,want},
  got=eval[f[[1]],StringSplit[f[[2]],","]];want=num/@StringSplit[f[[3]],","];
  VerificationTest[near[got,want],True]],{line,lines}];
+relative[v_,w_] := TrueQ[Abs[v/w-1]<3 10^-12];
+sameStored[v_,w_] := TrueQ[SetPrecision[v,Infinity]==SetPrecision[w,Infinity]];
+big=1.*^100;alphaNearOne=N[1-2^-53];pole=1-alphaNearOne;
+s3=RealSpectrum[{big,1,-big},1,"rectangular",3]["bins"][[1]];
+s8=RealSpectrum[{big,1,-big},1,"rectangular",8]["bins"][[1]];
+small=RealSpectrum[{1.*^-150,-1.*^-150},2];
+r=FilterResponse[alphaNearOne,.5];
+qc=LockIn[{big,0,-1,0,-big,0,0,0},.25,0,.5]["coherent"];
 report=TestReport[Join[tests,{
+ VerificationTest[relative[First[HighPass[{big},alphaNearOne]],pole big],True],
+ VerificationTest[relative[Last[HighPass[ConstantArray[big,128],.5]],big 2^-128],True],
+ VerificationTest[relative[Last[HighPass[{big,0},10.^-12]],-(1-10.^-12)10.^-12 big],True],
+ VerificationTest[relative[Last[HighPass[{big,0},alphaNearOne]],-pole alphaNearOne big],True],
+ VerificationTest[relative[r["high"]["x"],2 pole/(1+pole)]&&r["high"]["y"]==0,True],
+ VerificationTest[relative[FilterResponse[alphaNearOne,.125]["high"]["x"],3.25176795283269*^-17],True],
+ VerificationTest[Module[{tiny=FilterResponse[10.^-12,1.*^-162],neg=FilterResponse[10.^-12,-1.*^-162],t},
+   t=(1-10.^-12)2 N[Pi] 1.*^-162/10.^-12;
+   relative[tiny["high"]["x"],t^2+(2(1-10.^-12)N[Pi] 1.*^-162/10.^-12)(N[Pi] 1.*^-162)]&&
+   relative[tiny["high"]["y"],t]&&relative[neg["high"]["y"],-t]&&
+   relative[tiny["low"]["y"],-t]&&relative[neg["low"]["y"],t]],True],
+ VerificationTest[Module[{ny=N[1/2-2^-54],expected=.2*.8*2 N[Pi] 2^-54/1.8^2},
+   relative[FilterResponse[.2,ny]["high"]["y"],expected]&&relative[FilterResponse[.2,-ny]["high"]["y"],-expected]&&
+   relative[FilterResponse[.2,ny]["low"]["y"],-expected]&&relative[FilterResponse[.2,-ny]["low"]["y"],expected]&&
+   relative[LockIn[{0,1},N[1/4+2^-54],0,.5]["mixedX"][[2]],-4 N[Pi] 2^-54]],True],
+ VerificationTest[relative[s3["x"],1/3]&&relative[s3["amplitude"],1/3]&&relative[s3["power"],1/9],True],
+ VerificationTest[relative[s8["x"],1/8]&&relative[s8["amplitude"],1/3]&&relative[s8["power"],1/24],True],
+ VerificationTest[relative[small["meanSquare"],10.^-300]&&relative[small["bins"][[2]]["power"],10.^-300]&&relative[small["bins"][[2]]["amplitude"],10.^-150],True],
+ VerificationTest[relative[LockIn[{big,1,-big},0,0,.5]["coherent"]["x"],2/3],True],
+ VerificationTest[relative[qc["x"],1/4]&&qc["y"]==0,True],
+ VerificationTest[relative[LockIn[{1.*^-200},0,0,.5]["coherent"]["amplitude"],2.*^-200],True],
+ VerificationTest[sameStored[AliasFrequency[N[1/2+2^-53],1],N[-1/2+2^-53]],True],
+ VerificationTest[sameStored[AliasFrequency[N[-1/2+2^-54],1],N[-1/2+2^-54]],True],
+ VerificationTest[sameStored[AliasFrequency[N[-1/2-2^-53],1],N[1/2-2^-53]],True],
+ VerificationTest[FilterResponse[N[1+2^-52],0],$Failed],
  VerificationTest[WindowWeights[0],$Failed],
  VerificationTest[RealSpectrum[{1,2},8,"hann",1],$Failed],
  VerificationTest[LowPass[{1},0],$Failed],

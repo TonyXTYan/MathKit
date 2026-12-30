@@ -69,3 +69,39 @@ test('finite independent white-noise ensemble matches variance gain',()=>{
   near(mean/2**n,0);
   near(second/2**n,filterResponse(a,0).noiseGain*(1-(1-a)**(2*n)));
 });
+
+test('resolved small residuals and cardinal components survive large cancellation',()=>{
+  const x=1e100,a=1-2**-53,p=1-a;
+  const relative=(v,w)=>assert.ok(w!==0 && Math.abs(v/w-1)<3e-12,`${v} != ${w}`);
+  relative(highPass([x],a)[0],p*x);
+  relative(highPass(Array(128).fill(x),.5)[127],x*2**-128);
+  relative(highPass([x,0],1e-12)[1],-(1-1e-12)*1e-12*x);
+  relative(highPass([x,0],a)[1],-p*a*x);
+  const r=filterResponse(a,.5);relative(r.high.x,2*p/(1+p));assert.equal(r.high.y,0);
+  relative(filterResponse(a,.125).high.x,3.25176795283269e-17);
+  const tiny=filterResponse(1e-12,1e-162);
+  // Exact analytic small-frequency limit evaluated with the input's binary64 values;
+  // omitted higher orders are negligible at this scale.
+  const t=(1-1e-12)*2*Math.PI*1e-162/1e-12;
+  relative(tiny.high.x,t*t+(2*(1-1e-12)*Math.PI*1e-162/1e-12)*(Math.PI*1e-162));
+  relative(tiny.high.y,t);relative(filterResponse(1e-12,-1e-162).high.y,-t);
+  relative(tiny.low.y,-t);relative(filterResponse(1e-12,-1e-162).low.y,t);
+  const ny=.5-2**-54,nyImag=.2*.8*2*Math.PI*2**-54/(1.8**2);
+  relative(filterResponse(.2,ny).high.y,nyImag);relative(filterResponse(.2,-ny).high.y,-nyImag);
+  relative(filterResponse(.2,ny).low.y,-nyImag);relative(filterResponse(.2,-ny).low.y,nyImag);
+  relative(lockIn([0,1],.25+2**-54,0,.5).mixedX[1],-4*Math.PI*2**-54);
+  for(const l of [3,8]){
+    const b=realSpectrum([x,1,-x],1,'rectangular',l).bins[0];
+    relative(b.x,1/l);relative(b.amplitude,1/3);relative(b.power,1/(3*l));
+  }
+  const s=realSpectrum([1e-150,-1e-150],2,'rectangular',2);
+  relative(s.meanSquare,1e-300);relative(s.bins[1].power,1e-300);
+  relative(s.bins[1].amplitude,1e-150);assert.equal(s.bins[1].y,0);
+  relative(lockIn([x,1,-x],0,0,.5).coherent.x,2/3);
+  const q=lockIn([x,0,-1,0,-x,0,0,0],.25,0,.5).coherent;
+  relative(q.x,.25);assert.equal(q.y,0);
+  relative(lockIn([1e-200],0,0,.5).coherent.amplitude,2e-200);
+  assert.equal(aliasFrequency(.5+2**-53,1),-.5+2**-53);
+  assert.equal(aliasFrequency(-.5+2**-54,1),-.5+2**-54);
+  assert.equal(aliasFrequency(-.5-2**-53,1),.5-2**-53);
+});
