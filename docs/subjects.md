@@ -42,3 +42,5 @@ things and says nothing about what comes next.
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
+
+See [CSR and finite spectral/Krylov reference](csr-spectral-krylov.md) for bounded exact sparse matrix and residual certificates.
