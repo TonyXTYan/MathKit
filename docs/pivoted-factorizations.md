@@ -200,3 +200,19 @@ Wolfram source runner checks shared fixtures via ReportSucceeded;
 runtime unavailable. Dense large batched dot/panel updates may be
 suitable for measured SIMD/GPU in a separate factor/compute integration
 (#77); these bounded sequential references do not claim acceleration.
+
+### Executed validation
+
+- Full repository: 72 Node tests, 35 Python tests, 30 Rust tests in
+  each of the default and explicit 2021 editions, 1,151 Julia assertions
+  (796 new: 751 fixture and 45 bounds/cancellation assertions).
+- Independent NumPy/SciPy: 146 QR, 59 LU, 137 solve comparisons
+  (27 independently computed at 100 digits), three exact SymPy
+  examples; 163 portable fixtures. Maximum scaled factor defect
+  1.027e-15 and Q orthogonality defect 3.994e-15; maximum observed
+  coefficient discrepancy 1.052e-7 on ill-conditioned examples, not
+  a generic accuracy bound. Wilkinson and cancellation refusal tested.
+- All nine Lean files compile on Lean 4.36.0; all 44 new theorem
+  axiom reports use only standard axioms (propext, Classical.choice,
+  Quot.sound), no sorryAx. Wolfram runner/source delimiter checks only;
+  no Wolfram execution or acceleration claim.
