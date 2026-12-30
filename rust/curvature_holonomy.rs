@@ -1,4 +1,5 @@
 //! Exact bounded warped metrics and affine U(1) gauge phases.
+use std::convert::TryInto;
 type I=i64;
 type R=Vec<Vec<String>>;
 type Err=String;
