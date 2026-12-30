@@ -33,19 +33,25 @@ def ensemble_matrix(kind,n,m,z):
                 if kind=='gue' and i!=j: im[i][j]=z[p]*scale; im[j][i]=-im[i][j]; p+=1
     return re,im
 
-def _jacobi(A):
+def _jacobi(A, vectors=False):
     n=len(A); scale=max(abs(x) for row in A for x in row)
-    if scale==0: return [0.]*n
+    q=[[float(i==j) for j in range(n)] for i in range(n)]
+    if scale==0: return dict(values=[0.]*n,vectors=q,sweeps=0) if vectors else [0.]*n
     a=[[x/scale for x in row] for row in A]
     for sweep in range(81):
         off=max((abs(a[i][j]) for i in range(n) for j in range(i+1,n)),default=0.)
-        if off<=2e-15: return sorted(a[i][i]*scale for i in range(n))
+        if off<=2e-15:
+            order=sorted(range(n), key=lambda i:a[i][i]); values=[a[i][i]*scale for i in order]
+            return dict(values=values,vectors=[[r[i] for i in order] for r in q],sweeps=sweep) if vectors else values
         if sweep==80: break
         for i in range(n):
             for j in range(i+1,n):
                 b=a[i][j]
                 if abs(b)<=2e-15: continue
                 d=a[j][j]-a[i][i]; t=2*b/(d+(-1 if d<0 else 1)*math.hypot(d,2*b)); c=1/math.sqrt(1+t*t); s=t*c
+                if vectors:
+                    for k in range(n):
+                        u,v=q[k][i],q[k][j];q[k][i]=c*u-s*v;q[k][j]=s*u+c*v
                 a[i][i]-=t*b; a[j][j]+=t*b; a[i][j]=a[j][i]=0.
                 for k in range(n):
                     if k!=i and k!=j:
@@ -80,3 +86,68 @@ def ensemble_spectrum(kind,n,m,z,edges):
                 moment1=sum(re[i][i]/n for i in range(n)),
                 moment2=sum((re[i][j]**2+im[i][j]**2)/n for i in range(n) for j in range(n)),
                 **spectral_histogram(values,edges))
+
+# Public bounded spectral references; same cyclic kernel as the ensemble API.
+_EPS=2.220446049250313e-16
+def _spectral_matrix(A,limit=32):
+    if not isinstance(A,(list,tuple)) or not 1<=len(A)<=limit or any(not isinstance(r,(list,tuple)) or len(r)!=len(A) or any(type(x) not in (int,float) or abs(x)>1e100 or not math.isfinite(x) or (x!=0 and abs(x)<1e-200) for x in r) for r in A): raise ValueError('bad spectral matrix')
+    A=[list(map(float,r)) for r in A];scale=max(abs(x) for r in A for x in r) or 1.
+    if any(x!=0 and abs(x/scale)<1e-100 for r in A for x in r): raise ValueError('unresolved scale')
+    return A,scale
+
+def real_eigen2(A):
+    A,scale=_spectral_matrix(A,2)
+    if len(A)!=2:raise ValueError('expected 2x2')
+    (a,b),(c,d)=A;x,y,z,w=(v/scale for v in (a,b,c,d));h=(x-w)/2;m=(x+w)/2
+    exact=all(v.is_integer() and abs(v)<=2**24 for v in (a,b,c,d))
+    delta=((a-d)**2+4*b*c)/4/scale/scale if exact else h*h+y*z
+    def unresolved():return dict(kind='unresolved',values=None,discriminantScaled=delta)
+    if b==0 or c==0:
+        roots=[[u,0.] for u in sorted((a,d))];kind='real' if a!=d else 'scalar' if b==c==0 else 'defective'
+    elif not exact and abs(delta)<=64*_EPS*(h*h+abs(y*z)):return unresolved()
+    elif delta==0:roots=[[m*scale,0.]]*2;kind='defective'
+    elif delta<0:roots=[[m*scale,-math.sqrt(-delta)*scale],[m*scale,math.sqrt(-delta)*scale]];kind='complex'
+    else:
+        r=math.sqrt(delta);large=m+(-r if m<0 else r);det=(a*d-b*c)/scale/scale if exact else x*w-y*z
+        if not exact and abs(det)<=64*_EPS*(abs(x*w)+abs(y*z)):return unresolved()
+        small=det/large;roots=[[u,0.] for u in sorted((large*scale,small*scale))];kind='real'
+        if roots[0][0]==roots[1][0]:return unresolved()
+    if any(not math.isfinite(v) for r in roots for v in r):return unresolved()
+    return dict(kind=kind,values=roots,discriminantScaled=delta)
+
+def _dot(a,b):
+    s=c=0.
+    for u,v in zip(a,b):
+        p=u*v;t=s+p;c+=(s-t)+p if abs(s)>=abs(p) else (p-t)+s;s=t
+    return s+c
+
+def symmetric_eigen(A):
+    A,scale=_spectral_matrix(A);n=len(A)
+    if any(A[i][j]!=A[j][i] for i in range(n) for j in range(n)):raise ValueError('expected exact stored symmetry')
+    S=[[v/scale for v in r] for r in A];e=_jacobi(S,True);Q=e['vectors'];ls=e['values'];cols=list(zip(*Q))
+    residuals=[math.hypot(*(_dot(r,v)-ls[j]*v[i] for i,r in enumerate(S))) for j,v in enumerate(cols)]
+    orth=math.hypot(*(_dot(u,v)-float(i==j) for i,u in enumerate(cols) for j,v in enumerate(cols)))
+    if math.hypot(*residuals)>64*n*_EPS or orth>64*n*_EPS:raise ValueError('unresolved eigenpairs')
+    return dict(values=[v*scale for v in ls],vectors=Q,scale=scale,sweeps=e['sweeps'],residualsScaled=residuals,orthogonalityResidual=orth)
+
+def _boundary(v,scale):
+    if type(v) not in (int,float) or abs(v)>1e100 or not math.isfinite(v) or (v!=0 and abs(v)<1e-200):raise ValueError('bad spectral boundary')
+    v=float(v);z=v/scale
+    if not math.isfinite(z) or (v!=0 and abs(z)<1e-100):raise ValueError('bad spectral boundary')
+    return z
+
+def spectral_projector(A,lo,hi):
+    e=symmetric_eigen(A);n=len(A);q=e['vectors'];l=_boundary(lo,e['scale']);h=_boundary(hi,e['scale']);ls=[v/e['scale'] for v in e['values']];margin=64*n*_EPS
+    if not l<h or any(min(abs(v-l),abs(v-h))<=margin for v in ls):raise ValueError('unresolved spectral interval')
+    ids=[i for i,v in enumerate(ls) if l<v<h];P=[[_dot([r[k] for k in ids],[s[k] for k in ids]) for s in q] for r in q]
+    return dict(projector=P,rank=len(ids),indices=ids,marginScaled=margin)
+
+def symmetric_resolvent(A,shift):
+    A,_=_spectral_matrix(A);e=symmetric_eigen(A);n=len(A);q=e['vectors'];scale=e['scale'];z=_boundary(shift,scale);d=[v/scale-z for v in e['values']];distance=min(map(abs,d))
+    if distance<=64*n*_EPS:raise ValueError('unresolved spectral shift')
+    R=[[_dot([v/t for v,t in zip(r,d)],s)/scale for s in q] for r in q]
+    if any(not math.isfinite(v) for r in R for v in r):raise ValueError('unresolved resolvent')
+    B=[[v/scale-(z if i==j else 0.) for j,v in enumerate(r)] for i,r in enumerate(A)];C=[[v*scale for v in r] for r in R];cols=list(zip(*C))
+    residual=math.hypot(*(_dot(r,c)-float(i==j) for i,r in enumerate(B) for j,c in enumerate(cols)))
+    if not math.isfinite(residual) or residual>1e-8:raise ValueError('unresolved resolvent residual')
+    return dict(matrix=R,distanceScaled=distance,residual=residual)
