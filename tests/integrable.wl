@@ -8,7 +8,7 @@ fixturePass[line_] := Module[{p=StringSplit[line,"|"],a,b,s,n,g},
  TrueQ[g===<|"L"->Partition[parseArray[p[[5]]],n],"B"->Partition[parseArray[p[[6]]],n],
  "Ldot"->Partition[parseArray[p[[7]]],n],"aDot"->parseArray[p[[8]]],"bDot"->parseArray[p[[9]]],
  "scale"->s,"derivativeScale"->s^2,"moments"->Partition[parseArray[p[[10]]],5],"determinant"->parseArray[p[[11]]]|>],
- TrueQ[(KdvSoliton@@(parseInt /@ p[[2;;4]]))===AssociationThread[keys,Partition[parseArray[p[[5]]],2]]]];
+ TrueQ[(KdvSoliton@@(parseInt /@ p[[2;;4]]))===AssociationThread[keys,Partition[parseArray[p[[5]]],2]]]]];
 lines=Import["tests/fixtures/integrable.txt","Lines"];
 report=TestReport[{
  VerificationTest[Length[lines],125],

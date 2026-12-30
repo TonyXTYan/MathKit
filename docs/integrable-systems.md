@@ -118,3 +118,15 @@ No broad integrability, long-time convergence, arbitrary lattice
 or soliton-collision claim. Tiny bounded branch-dependent exact
 reference algebra has no meaningful GPU/SIMD acceleration here.
 Wolfram source test runner uses ReportSucceeded; actual runtime absent.
+
+### Executed checks
+
+* `npm test`: 72 passed (2 new).
+* `python -m unittest discover -s tests -p 'test_*.py'`: 35 passed (2 new).
+* `rustc --test rust/<module>.rs` for all standalone modules, default
+  and explicit 2021 editions: 30 tests passed per edition.
+* Julia 1.11.7 all `tests/*.jl`: 499 assertions (144 new).
+* Lean 4.36.0 all modules compile; 29 new axiom reports, only
+  propext/Classical.choice/Quot.sound or none, no sorryAx.
+* `python symbolic/integrable.py`: independent exact SymPy
+  checks passed. Wolfram source structure checked, runtime unavailable.
