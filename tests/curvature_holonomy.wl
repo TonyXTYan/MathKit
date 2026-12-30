@@ -1,0 +1,22 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","CurvatureHolonomy.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=integer/@StringSplit[s,","];
+points[s_]:=Partition[ints[s],2];
+canon[x_]:=Which[x===Null,"null",x===True,"1",x===False,"0",StringQ[x],x,True,ToString[x,InputForm]];
+row[x_]:=StringRiffle[canon/@If[ListQ[x],x,{x}],","];
+rows[d_Association]:=row/@Values[d];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","curvature-holonomy.txt"}],"Lines"];
+checks=Table[Module[{f=StringSplit[line,"|"],a,r,n},a=ints[f[[2]]];
+ Switch[f[[1]],"M",r=WarpedMetric[a,integer[f[[3]]],integer[f[[4]]]];n=4,
+ "P",r=WarpedParallelTransport[a,points[f[[3]]],integer[f[[4]]]];n=4,
+ "G",r=GaugeHolonomy[a,ints[f[[3]]],points[f[[4]]],integer[f[[5]]]];n=5];
+ VerificationTest[If[r===$Failed,$Failed,rows[r]],Drop[f,n]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],150],
+ VerificationTest[WarpedMetric[{0,1,0},0,1],$Failed],
+ VerificationTest[WarpedMetric[{1,0,True},0,1],$Failed],
+ VerificationTest[WarpedParallelTransport[{0,0,1},{{-1,0},{1,0}},1],$Failed],
+ VerificationTest[WarpedParallelTransport[{-1,0,1},{{-2,0},{2,0}},1],$Failed],
+ VerificationTest[GaugeHolonomy[ConstantArray[0,6],ConstantArray[0,6],{{0,0},{17,0}},1],$Failed]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
