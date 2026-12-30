@@ -95,3 +95,36 @@ pub fn least_squares_qr(a:&Matrix,b:&[f64],tol:Option<f64>)->Res<Solution<Qr>>{
     let d=diagnostics(a,&bs,scale,f.scale,f.norm_scaled,&x,Some(&f.q),risk||br)?;Ok(Solution{diagnostics:d,factor:f})
 }
 pub fn basis_projection(a:&Matrix,b:&[f64],tol:Option<f64>)->Res<Solution<Qr>>{least_squares_qr(a,b,tol)}
+#[cfg(test)]mod tests{
+    use super::*;
+    fn arr(s:&str)->Vec<f64>{s.split(',').map(|x|x.parse().unwrap()).collect()}
+    fn rows(v:&[f64],n:usize)->Matrix{v.chunks_exact(n).map(|r|r.to_vec()).collect()}
+    fn near(a:&[f64],b:&[f64],t:f64)->bool{a.iter().zip(b).fold(0f64,|s,(x,y)|s.hypot(x-y))<=t*b.iter().fold(0f64,|s,x|s.hypot(*x)).max(1.)}
+    fn verify(a:&Matrix,l:&Matrix,u:&Matrix,p:&[usize],scale:f64,qr:bool){
+        let(m,n)=(a.len(),a[0].len());let s=mat(m,n,|i,j|a[i][j]/scale);let mut order=p.to_vec();order.sort();assert_eq!(order,(0..if qr{n}else{m}).collect::<Vec<_>>());
+        let expected=mat(m,n,|i,j|if qr{s[i][p[j]]}else{s[p[i]][j]});let got=mat(m,n,|i,j|l[i].iter().enumerate().map(|(k,x)|x*u[k][j]).sum());assert!(near(&flat(&got),&flat(&expected),2e-12));
+        if qr{let k=m.min(n);let gram=mat(k,k,|i,j|(0..m).map(|r|l[r][i]*l[r][j]).sum());assert!(near(&flat(&gram),&flat(&mat(k,k,|i,j|if i==j{1.}else{0.})),2e-12));}
+    }
+    #[test]fn fixtures(){let mut cases=0;
+        for f in std::fs::read_dir("tests/fixtures").unwrap(){let p=f.unwrap().path();if !p.file_name().unwrap().to_string_lossy().starts_with("pivoted-factorizations-"){continue}
+            for line in std::fs::read_to_string(p).unwrap().lines(){cases+=1;let q=line.split('|').collect::<Vec<_>>();let n=q[2].parse::<usize>().unwrap();let tol=Some(q[3].parse().unwrap());let a=rows(&arr(q[4]),n);
+                if q[0]=="q"{let f=pivoted_qr(&a,tol).unwrap();verify(&a,&f.q,&f.r,&f.permutation,f.scale,true);assert_eq!(f.ambiguous,q[6]=="1","{}",line);if !f.ambiguous{assert_eq!(f.rank,q[5].parse().unwrap())}}
+                else if q[0]=="u"{let f=pivoted_lu(&a,tol).unwrap();verify(&a,&f.l,&f.u,&f.permutation,f.scale,false);assert_eq!(f.full_rank,q[5]=="1");assert_eq!(f.ambiguous,q[6]=="1")}
+                else{let b=arr(q[5]);let(d,scale)=if q[6]=="ls"{let g=least_squares_qr(&a,&b,tol).unwrap();(g.diagnostics,g.factor.scale)}else{let g=solve_pivoted_lu(&a,&b,tol).unwrap();(g.diagnostics,g.factor.scale)};let bs=b.iter().map(|x|x.abs()).fold(0.,f64::max);let bs=if bs==0.{1.}else{bs};let ratio=bs/scale;
+                    let xs=d.coefficients.iter().map(|v|v/ratio).collect::<Vec<_>>();let refx=arr(q[7]).iter().map(|v|v/ratio).collect::<Vec<_>>();assert!(near(&xs,&refx,q[8].parse().unwrap()),"{}",line);let s=mat(a.len(),n,|i,j|a[i][j]/scale);let rr=b.iter().enumerate().map(|(i,v)|v/bs-s[i].iter().zip(&xs).map(|(x,y)|x*y).sum::<f64>()).collect::<Vec<_>>();let den=norm(&flat(&s)).unwrap()*norm(&xs).unwrap()+norm(&b.iter().map(|v|v/bs).collect::<Vec<_>>()).unwrap();assert!((d.backward_error.unwrap()-if den==0.{0.}else{norm(&rr).unwrap()/den}).abs()<2e-12);}
+            }
+        }assert_eq!(cases,163);
+    }
+    #[test]fn guards(){
+        let i=vec![vec![1.,0.],vec![0.,1.]];assert_eq!(pivoted_qr(&i,None).unwrap().permutation,vec![0,1]);
+        assert!(least_squares_qr(&vec![vec![1.,1.],vec![2.,2.],vec![3.,3.]],&[1.,2.,3.],None).is_err());
+        assert!(least_squares_qr(&vec![vec![1.];4],&[1e100,1.,1.,-1e100],None).is_err());
+        assert!(solve_pivoted_lu(&vec![vec![1.,1.],vec![0.,1.]],&[1.,1.],None).unwrap().diagnostics.cancellation_risk);
+        assert_eq!(least_squares_qr(&i,&[0.,0.],None).unwrap().diagnostics.coefficients,vec![0.,0.]);
+        for &(sa,sb) in &[(1e-100,1e100),(1e100,1e-100)]{let a=vec![vec![sa,0.],vec![0.,sa]];let b=[sb,-sb];let ratio=sb/sa;let x=solve_pivoted_lu(&a,&b,None).unwrap().diagnostics.coefficients;let y=least_squares_qr(&a,&b,None).unwrap().diagnostics.coefficients;assert!(near(&x.iter().map(|v|v/ratio).collect::<Vec<_>>(),&[1.,-1.],1e-12));assert!(near(&y.iter().map(|v|v/ratio).collect::<Vec<_>>(),&[1.,-1.],1e-12));}
+        for a in [vec![],vec![vec![1.],vec![2.,3.]],vec![vec![f64::NAN]],vec![vec![f64::INFINITY]],vec![vec![f64::from_bits(1)]],vec![vec![1e100,1e-100]],vec![vec![1.];129]].iter(){assert!(pivoted_qr(a,None).is_err())}
+        for t in [0.,-1.,f64::NAN,0.51].iter(){assert!(pivoted_qr(&i,Some(*t)).is_err())}
+        let a=mat(128,128,|i,j|if i==j{1.}else if j==i+1{0.125}else if i==j+1{-0.125}else{0.});
+        let q=pivoted_qr(&a,None).unwrap();verify(&a,&q.q,&q.r,&q.permutation,q.scale,true);let l=pivoted_lu(&a,None).unwrap();verify(&a,&l.l,&l.u,&l.permutation,l.scale,false);
+    }
+}
