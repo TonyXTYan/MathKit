@@ -56,7 +56,7 @@ def main():
     for a,b in list(product(range(-25,26),range(1,26)))+[(rng.randint(-10**6,10**6),rng.randint(1,10**6)) for _ in range(200)]+[(-10**6,1),(10**6,999999),(832040,514229),(-832040,514229),(0,10**6),(1,10**6),(-1,10**6)]:
         g=cf_oracle(a,b);assert continued_fraction(a,b)==g;c+=1
         if c%19==0 or c>1275 and c%3==0 or c>1475:lines.append(line_cf(a,b,g))
-    raw=list(product(range(-2,3),repeat=4))+[tuple(rng.randint(-10000,10000) for _ in range(4)) for _ in range(180)]+[(10000,9999,9999,9998),(9999,9998,10000,9999),(10000,10000,-10000,10000),(1,0,10000,1),(1,0,-10000,-1),(2,0,1,1),(2,0,-1,1)]
+    raw=list(product(range(-2,3),repeat=4))+[tuple(rng.randint(-10000,10000) for _ in range(4)) for _ in range(180)]+[(10000,9999,9999,9998),(9999,9998,10000,9999),(10000,10000,-10000,10000),(1,0,10000,1),(1,0,-10000,-1),(2,0,1,1),(2,0,-1,1),(6765,4181,4181,2584),(4181,2584,6765,4181),(-6765,-4181,4181,2584),(1,1,10000,9999)]
     for x,y,z,w in raw:
         a,b=[x,y],[z,w]
         if x*w-y*z==0:
@@ -65,7 +65,7 @@ def main():
             continue
         g=lattice_oracle(a,b);assert reduce_lattice(a,b)==g;l+=1;max_steps=max(max_steps,g['steps'])
         e+=exhaustive_minima(a,b,g)
-        if l%13==0 or l>496 and l%5==0 or (x,y,z,w) in raw[-7:]:lines.append(line_lat(a,b,g))
+        if l%13==0 or l>496 and l%5==0 or (x,y,z,w) in raw[-11:]:lines.append(line_lat(a,b,g))
     print(f'Exact SymPy: {c} rational, {l} nonsingular lattice certificates, {e} exhaustive successive-minimum checks, max observed Gauss steps {max_steps}; {len(lines)} portable fixtures')
     if '--write' in sys.argv:Path('tests/fixtures/number-theory-lattices.txt').write_text('\n'.join(lines)+'\n')
 if __name__=='__main__':main()

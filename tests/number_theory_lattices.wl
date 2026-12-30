@@ -11,7 +11,7 @@ fixturePass[line_] := Module[{p=StringSplit[line,"|"],g},
  "reciprocalDenominator"->parseInt[p[[8]]],"steps"->parseInt[p[[9]]]|>]]];
 lines=Import["tests/fixtures/number-theory-lattices.txt","Lines"];
 report=TestReport[{
- VerificationTest[Length[lines],241],
+ VerificationTest[Length[lines],245],
  VerificationTest[AllTrue[lines,fixturePass],True],
  VerificationTest[ContinuedFractionRows[-1,2],{{-1,-1,1,1,2},{2,-1,2,0,4}}],
  VerificationTest[ContinuedFractionRows[1,0],$Failed],

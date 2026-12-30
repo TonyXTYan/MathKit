@@ -85,16 +85,30 @@ uses SymPy continued fractions/convergents, exact fractions and matrices,
 validates adjacent determinant and exact error bound, independently
 checks basis transform and reciprocal identities and exhaustively
 enumerates physical lattice points for small-magnitude bases to check
-the two successive minima. 1,482 rational cases, 683 nonsingular lattice
-cases, 502 independent exhaustive minima checks, 241 portable fixtures.
-Observed maximum Gauss steps 3 (not a worst-case bound).
+the two successive minima. 1,482 rational cases, 687 nonsingular lattice
+cases, 506 independent exhaustive minima checks, 245 portable fixtures. 129
+dependent bases rejected.
+Observed maximum Gauss steps 10 (near-dependent Fibonacci bases) (not a worst-case bound).
 
 Lean actual Euclidean floor step, convergent recurrence and determinant,
 positive-tail error certificate, exact nearest quotient interval,
 strict descent and nonnegative norm potential, fuel-bounded Gauss
-reference and reduced-output checker, determinant preservation and
+reference with reduced-output and determinant certificate theorems,
+determinant preservation and
 reciprocal/Cramer formulas. Proofs are over exact integers; no claim of
 formal JS floating-point execution or all possible shortest-vector
 algorithms. Scalar bounded work; GPU/SIMD not suitable here and no
 acceleration claim. Wolfram source test runner uses ReportSucceeded;
 actual runtime unavailable.
+
+### Executed checks
+
+* `npm test`: 72 passed (2 new). Python `python -m unittest discover -s tests -p 'test_*.py'`: 35 passed (2 new).
+* `rustc --test rust/<module>.rs` over all standalone Rust modules,
+  default and explicit 2021 editions: 30 tests passed per edition.
+* Julia 1.11.7 all baseline tests and new lattice tests passed:
+  616 total assertions (261 new, final fixture set rerun).
+* Lean 4.36.0 all modules compile; 24 new theorem axiom reports,
+  standard propext/Classical.choice/Quot.sound or none; no sorryAx.
+* `python symbolic/number_theory_lattices.py` independent exact SymPy
+  checks and exhaustive enumeration passed. Wolfram not executed.
