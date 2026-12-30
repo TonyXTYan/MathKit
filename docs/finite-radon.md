@@ -143,3 +143,17 @@ chord magnitude (nonzero), zero exactly. GPU/SIMD not applicable
 to this tiny (≤49 pixels) exact algebraic reference; no acceleration
 claim. Wolfram source fixture runner uses ReportSucceeded; actual
 runtime unavailable.
+
+### Executed checks
+
+* `npm test`: 72 passed (2 new).
+* `python -m unittest discover -s tests -p 'test_*.py'`: 35 passed (2 new).
+* `rustc --test rust/<module>.rs` for every standalone module, default
+  and explicit 2021 editions: 30 tests passed per edition.
+* Julia 1.11.7 all `tests/*.jl`: 595 assertions (240 new).
+* Lean 4.36.0 all modules compile; 35 new theorem axiom reports, only
+  standard propext/Classical.choice/Quot.sound or none, no sorryAx.
+  Geometry and phase enumeration checks are kernel decisions with no
+  additional axioms. The interrupted audit was rerun on identical source.
+* `python symbolic/finite_radon.py` independent exact and analytic
+  checks passed. Wolfram source only, delimiter structure checked.
