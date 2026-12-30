@@ -100,3 +100,24 @@ end
     p=principal_components([2. 3.;2. 3.],1)
     @test p.zeroVariance&&p.rank==0
 end
+
+@testset "Cancellation-sensitive moments and residuals" begin
+    a=ones(3,1);z=1e100
+    strict(x,y)=isapprox(x,y;rtol=1e-14,atol=0)
+    for b in ([z,1.,-z],[z,-z,1.],[1.,z,-z],[1.,-z,z],[-z,z,1.],[-z,1.,z])
+        f=least_squares_fit(a,b);g=least_squares_step(a,b,[0.],.5)
+        @test strict(f.coefficients[1],1/3);@test abs(f.normalResidual[1])<1e-14
+        @test strict(g.gradient[1],-1/3);@test strict(g.next[1],1/6)
+        x=reshape(b,3,1);p=principal_components(x,1)
+        @test strict(p.mean[1],1/3);@test strict(p.scores[findfirst(==(1.),b),1],2/3)
+        @test p.reconstructed==x;@test p.residualNorm==0
+    end
+    g=least_squares_step(a,[z,0.,-z],[1.],.5);@test g.gradient==[1.];@test g.next==[.5]
+    d=2.0^-27;h=least_squares_step(reshape([1+d,1.],2,1),[1-d,-1.],[0.],.5)
+    @test strict(h.gradient[1],2.0^-55);@test strict(h.next[1],-2.0^-56)
+    p=principal_components([z 0.;1. 1.;-z 0.],2)
+    @test strict(p.covariance[1,2],1/3);@test strict(p.covariance[2,1],1/3);@test p.reconstructed[2,1]==1
+    x=reshape([1e16,1e16+2],2,1);@test principal_components(x,1).reconstructed==x
+    @test strict(small_svd([z 0.;0. 1e-300]).residualNorm,1e-300)
+    @test_throws ArgumentError least_squares_step([1.;;],[1e-300],[0.],1.)
+end

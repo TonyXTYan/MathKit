@@ -15,13 +15,23 @@ matrix[a_] := Module[{m,n},require[ListQ[a]&&1<=Length[a]<=128&&ListQ[First[a]]]
  m=Length[a];n=Length[First[a]];require[1<=n<=8&&n<=m];vector[#,n]&/@a];
 tol[t_] := (require[finiteQ[N[t]]&&10.^-12<=t<=10.^-2];N[t]);
 count[k_,n_] := require[IntegerQ[k]&&0<=k<=n];
-ksum[v_] := Module[{s=0.,c=0.,y,t},Do[y=x-c;t=s+y;c=(t-s)-y;s=t,{x,v}];finite[s]];
+ksum[v_] := Module[{s=0.,c=0.,t},Do[t=s+x;c=c+If[Abs[s]>=Abs[x],(s-t)+x,(x-t)+s];s=t,{x,v}];finite[s+c]];
+stored[x_] := If[InexactNumberQ[x],SetPrecision[x,Infinity],x];
+rounded[x_] := finite[N[x,MachinePrecision]];
+criticalProduct[a_,b_] := Module[{p=stored[a] stored[b]},
+ require[p==0||Abs[p]>=2^-968];p];
+preciseDot[a_,b_] := Total[MapThread[criticalProduct,{a,b}]];
+expandedDot[a_,b_] := rounded[preciseDot[a,b]];
+covarianceEntry[u_,v_,su_,sv_,m_] := rounded[(m preciseDot[u,v]-criticalProduct[su,sv])/(m (m-1))];
+anchor[col_] := Module[{lo=Min[stored/@col],hi=Max[stored/@col]},
+ If[(lo>0&&lo>=hi/2)||(hi<0&&-hi>=-lo/2),First[col],0.]];
+
 dot[a_,b_] := ksum[MapThread[Times,{a,b}]];
 norm[x_] := Module[{m},If[Length[x]==0,Return[0.]];m=Max[Abs[x]];If[m==0,0.,m Sqrt[Total[(x/m)^2]]]];
 maxabs[a_] := Max[Abs[Flatten[a]]];
 orth[c_] := If[Length[c]==0,0.,Max[Flatten[Table[Abs[dot[c[[i]],c[[j]]]-Boole[i==j]],{i,Length[c]},{j,i}]]]];
 decompose[a_,rt_] := Module[{m,n,scale,b,v,frob,tiny,sweeps=-1,changed,alpha,beta,gamma,tau,t,cc,ss,u,w,
- ordered,singular,rank,left={},right={},i,k,sign,errors,residual},
+ ordered,singular,rank,left={},right={},i,k,sign,errors,residual,full},
  {m,n}=Dimensions[a];scale=maxabs[a];require[scale==0||scale>=10.^-100];
  b=Transpose[If[scale==0,ConstantArray[0.,{m,n}],a/scale]];v=N[IdentityMatrix[n]];
  frob=norm[Flatten[b]];tiny=10.^-14 frob;
@@ -38,11 +48,11 @@ decompose[a_,rt_] := Module[{m,n,scale,b,v,frob,tiny,sweeps=-1,changed,alpha,bet
  singular=finite[#[[2]] scale]&/@ordered;rank=Count[ordered,q_/;q[[2]]>rt ordered[[1,2]]];
  Do[i=q[[1]];k=First[FirstPosition[Abs[v[[i]]],Max[Abs[v[[i]]]]]];sign=If[v[[i,k]]<0,-1.,1.];
   AppendTo[right,sign v[[i]]];If[Length[left]<rank,AppendTo[left,sign b[[i]]/q[[2]]]],{q,ordered}];
- errors=Flatten[Table[If[scale==0,0.,a[[i,j]]/scale]-ksum[Table[left[[k,i]] ordered[[k,2]] right[[k,j]],{k,rank}]],{i,m},{j,n}]];
- residual=norm[errors];
+ errors=Flatten[Table[a[[i,j]]-ksum[Table[left[[k,i]] singular[[k]] right[[k,j]],{k,rank}]],{i,m},{j,n}]];
+ residual=norm[errors];full=norm[Flatten[a]];
  <|"singularValues"->singular,"rank"->rank,"rankThreshold"->rt First[singular],"conditionEstimate"->If[rank==0,Null,First[singular]/singular[[rank]]],
  "left"->Table[Table[left[[k,i]],{k,rank}],{i,m}],"right"->Transpose[right],"sweeps"->sweeps,
- "residualNorm"->finite[residual scale],"relativeResidual"->If[frob==0,0.,residual/frob],
+ "residualNorm"->finite[residual],"relativeResidual"->If[full==0,0.,residual/full],
  "orthogonalityError"->Max[orth[left],orth[right]]|>];
 SmallSVD[a_,rankTolerance_:10.^-12] := Catch[decompose[matrix[a],tol[rankTolerance]],invalid];
 reconstruct[s_,m_,n_,k_] := Table[ksum[Table[s["left"][[i,p]] s["singularValues"][[p]] s["right"][[j,p]],{p,k}]],{i,m},{j,n}];
@@ -51,29 +61,32 @@ TruncatedSVD[a_,k_,rankTolerance_:10.^-12] := Catch[Module[{x=matrix[a],m,n,s,us
  approx=reconstruct[s,m,n,used];residual=norm[Flatten[x-approx]];full=norm[Flatten[x]];
  <|"matrix"->approx,"rank"->s["rank"],"componentsUsed"->used,"singularValues"->s["singularValues"],
  "residualNorm"->residual,"relativeResidual"->If[full==0,0.,residual/full],"tailEnergy"->ksum[Drop[s["singularValues"],used]^2]|>],invalid];
-SmallPrincipalComponents[a_,k_,rankTolerance_:10.^-12] := Catch[Module[{x=matrix[a],m,n,ref,delta,mean,centred,s,used,c,covariance,variance,total,scores,projected,recon},
- {m,n}=Dimensions[x];count[k,n];require[m>=2];ref=First[x];
- delta=Table[ksum[x[[All,j]]-ref[[j]]]/m,{j,n}];mean=ref+delta;
- centred=(#-ref-delta)&/@x;s=decompose[centred,tol[rankTolerance]];used=Min[k,s["rank"]];
- c=Transpose[centred];covariance=Table[dot[u,v]/(m-1),{u,c},{v,c}];
+SmallPrincipalComponents[a_,k_,rankTolerance_:10.^-12] := Catch[Module[{x=matrix[a],m,n,ref,offsets,oc,totals,delta,mean,centred,s,used,covariance,variance,total,scores,projected,recon},
+ {m,n}=Dimensions[x];count[k,n];require[m>=2];ref=anchor/@Transpose[x];
+ offsets=(#-ref)&/@x;oc=Transpose[offsets];totals=Total[stored/@#]&/@oc;
+ delta=rounded[#/m]&/@totals;mean=MapThread[rounded[stored[#1]+stored[#2]]&,{ref,delta}];
+ centred=(#-delta)&/@offsets;s=decompose[centred,tol[rankTolerance]];used=Min[k,s["rank"]];
+ covariance=Table[covarianceEntry[oc[[i]],oc[[j]],totals[[i]],totals[[j]],m],{i,n},{j,n}];
  variance=s["singularValues"]^2/(m-1);total=ksum[variance];
- scores=Table[dot[centred[[i]],s["right"][[All,j]]],{i,m},{j,used}];
- projected=Table[ksum[Table[scores[[i,p]] s["right"][[j,p]],{p,used}]],{i,m},{j,n}];recon=(#+mean)&/@projected;
+ scores=Table[expandedDot[centred[[i]],s["right"][[All,j]]],{i,m},{j,used}];
+ projected=Table[expandedDot[scores[[i]],Take[s["right"][[j]],used]],{i,m},{j,n}];
+ recon=If[used==n,x,Table[rounded[stored[ref[[j]]]+stored[delta[[j]]]+stored[projected[[i,j]]]],{i,m},{j,n}]];
  <|"mean"->mean,"covariance"->covariance,"explainedVariance"->variance,
  "explainedVarianceRatio"->If[total==0,ConstantArray[0.,n],variance/total],"components"->s["right"],
  "rank"->s["rank"],"componentsUsed"->used,"scores"->scores,"reconstructed"->recon,
  "residualNorm"->norm[Flatten[centred-projected]],"zeroVariance"->(maxabs[centred]==0),"orthogonalityError"->s["orthogonalityError"]|>],invalid];
-LeastSquaresFit[a_,b_,rankTolerance_:10.^-12] := Catch[Module[{x=matrix[a],y,s,weights,coeff,fitted,residual},
+LeastSquaresFit[a_,b_,rankTolerance_:10.^-12] := Catch[Module[{x=matrix[a],y,s,weights,coeff,fits,fitted,residualExact,residual},
  y=vector[b,Length[x]];s=decompose[x,tol[rankTolerance]];
- weights=Table[finite[dot[s["left"][[All,k]],y]/s["singularValues"][[k]]],{k,s["rank"]}];
- coeff=Table[ksum[Table[weights[[k]] r[[k]],{k,s["rank"]}]],{r,s["right"]}];
- fitted=dot[#,coeff]&/@x;residual=y-fitted;
+ weights=Table[rounded[preciseDot[s["left"][[All,k]],y]/stored[s["singularValues"][[k]]]],{k,s["rank"]}];
+ coeff=Table[expandedDot[weights,Take[r,s["rank"]]],{r,s["right"]}];
+ fits=preciseDot[#,coeff]&/@x;fitted=rounded/@fits;residualExact=(stored/@y)-fits;residual=rounded/@residualExact;
  <|"coefficients"->coeff,"fitted"->fitted,"residual"->residual,"residualNorm"->norm[residual],
- "normalResidual"->(dot[#,residual]&/@Transpose[x]),"rank"->s["rank"],"singularValues"->s["singularValues"]|>],invalid];
-LeastSquaresStep[a_,b_,beta_,learningRate_] := Catch[Module[{x=matrix[a],m,n,y,w,eta,residual,gradient,next,new,curvature,safe,scale},
+ "normalResidual"->(expandedDot[#,residualExact]&/@Transpose[x]),"rank"->s["rank"],"singularValues"->s["singularValues"]|>],invalid];
+LeastSquaresStep[a_,b_,beta_,learningRate_] := Catch[Module[{x=matrix[a],m,n,y,w,eta,residualExact,residual,gradient,next,new,curvature,safe,scale},
  {m,n}=Dimensions[x];y=vector[b,m];w=vector[beta,n];scale=maxabs[x];require[scale==0||scale>=10.^-100];
- eta=finite[N[learningRate]];require[eta>=0];residual=(dot[#,w]&/@x)-y;gradient=(dot[#,residual]&/@Transpose[x])/m;
- next=finite/@(w-eta gradient);new=(dot[#,next]&/@x)-y;curvature=ksum[Flatten[x]^2]/m;
+ eta=finite[N[learningRate]];require[eta>=0];residualExact=(preciseDot[#,w]&/@x)-(stored/@y);residual=rounded/@residualExact;
+ gradient=rounded[preciseDot[#,residualExact]/m]&/@Transpose[x];
+ next=MapThread[rounded[stored[#1]-criticalProduct[eta,#2]]&,{w,gradient}];new=rounded/@((preciseDot[#,next]&/@x)-(stored/@y));curvature=ksum[Flatten[x]^2]/m;
  safe=If[curvature==0,Null,finite[1/curvature]];
  <|"gradient"->gradient,"next"->next,"loss"->dot[residual,residual]/(2 m),"nextLoss"->dot[new,new]/(2 m),
  "safeMaxRate"->safe,"safeStep"->(safe===Null||eta<=safe)|>],invalid];

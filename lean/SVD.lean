@@ -571,4 +571,28 @@ theorem gradient_descent_certificate (A : Nat → Nat → Rat) (r : Nat → Rat)
     (normSq (multiply A (gradient A r m) n) m) he hmpos (Rat.le_of_lt hg)
     (safe_frobenius_step A (gradient A r m) m n eta he hg bound)
 
+-- Exact covariance numerator for offset coordinates; no floating expansion theorem.
+theorem centered_cross_expand (u v : Nat → K) (a b : K) (m : Nat) :
+    dotN (fun i => u i-a) (fun i => v i-b) m =
+      dotN u v m-a*total v m-b*total u m+(Nat.cast m:K)*a*b := by
+  simp only [dotN]
+  induction m with
+  | zero => simp [total];grind
+  | succ m ih => simp only [total,Semiring.natCast_succ];rw [ih];grind
+
+theorem covariance_numerator (u v : Nat → K) (m : Nat) (hm : (Nat.cast m:K)≠0) :
+    (Nat.cast m:K)*dotN (fun i => u i-total u m/(Nat.cast m:K))
+      (fun i => v i-total v m/(Nat.cast m:K)) m =
+      (Nat.cast m:K)*dotN u v m-total u m*total v m := by
+  rw [centered_cross_expand];grind
+
+-- Residual low components must contribute to the same normal gradient.
+theorem gradient_split_residual (A : Nat → Nat → K) (h l : Nat → K) (m j : Nat) :
+    gradient A (fun i => h i+l i) m j =
+      gradient A h m j+gradient A l m j := by
+  simp only [gradient]
+  rw [dot_symm (fun i => A i j),dot_add]
+  rw [dot_symm h,dot_symm l]
+  grind
+
 end MathKit.SVD

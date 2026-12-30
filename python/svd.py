@@ -29,8 +29,52 @@ def _count(k,n):
 def _sum(values):
     s=c=0.
     for v in values:
-        y=v-c;t=s+y;c=(t-s)-y;s=t
-    return _finite(s)
+        t=s+v;c+=((s-t)+v) if abs(s)>=abs(v) else ((v-t)+s);s=t
+    return _finite(s+c)
+def _grow(e,x):
+    q=x;out=[]
+    for v in e:
+        t=_finite(q+v);b=t-q;low=(q-(t-b))+(v-b)
+        if low:out.append(low)
+        q=t
+    if q:out.append(q)
+    return out
+def _expansion(values):
+    e=[]
+    for v in values:e=_grow(e,v)
+    return e
+def _add_product(e,a,b):
+    if not a or not b:return e
+    p=_finite(a*b)
+    if abs(p)<2.**-968:raise ValueError("Under-resolved cancellation-sensitive product")
+    if abs(a)>2.**995:a*=2.**-28;b*=2.**28
+    if abs(b)>2.**995:b*=2.**-28;a*=2.**28
+    if abs(a)<2.**-968:a*=2.**54;b*=2.**-54
+    if abs(b)<2.**-968:b*=2.**54;a*=2.**-54
+    def split(x):
+        t=134217729*x;h=t-(t-x);return h,x-h
+    ah,al=split(a);bh,bl=split(b)
+    err=al*bl-(((p-ah*bh)-al*bh)-ah*bl)
+    return _grow(_grow(e,_finite(err)),p)
+def _precise_dot(a,b):
+    e=[]
+    for u,v in zip(a,b):e=_add_product(e,u,v)
+    return e
+def _expanded_dot(a,b):
+    e=[]
+    for u,v in zip(a,b):
+        for q in v:e=_add_product(e,u,q)
+    return _sum(e)
+def _covariance_entry(u,v,su,sv,m):
+    e=[]
+    for q in _precise_dot(u,v):e=_add_product(e,m,q)
+    for a in su:
+        for b in sv:e=_add_product(e,-a,b)
+    return _sum(e)/(m*(m-1))
+def _anchor(col):
+    lo=min(col);hi=max(col)
+    return col[0] if (lo>0 and lo>=hi/2) or (hi<0 and -hi>=-lo/2) else 0.
+
 def _dot(a,b):return _sum(_finite(u*v) for u,v in zip(a,b))
 def _norm(a):return hypot(*a)
 def _columns(a):return [list(c) for c in zip(*a)]
@@ -64,11 +108,11 @@ def _decompose(a,rt):
         k=max(range(n),key=lambda j:abs(v[i][j]));sign=-1 if v[i][k]<0 else 1
         right.append([t*sign for t in v[i]])
         if len(left)<rank:left.append([x*sign/s for x in b[i]])
-    errors=[(a[i][j]/scale if scale else 0.)-_sum(u[i]*ordered[k][1]*right[k][j] for k,u in enumerate(left))
+    errors=[a[i][j]-_sum(u[i]*singular[k]*right[k][j] for k,u in enumerate(left))
             for i in range(m) for j in range(n)]
-    residual=_norm(errors)
+    residual=_norm(errors);full=_norm([v for r in a for v in r])
     return dict(singularValues=singular,rank=rank,rankThreshold=rt*singular[0],conditionEstimate=singular[0]/singular[rank-1] if rank else None,left=[[c[i] for c in left] for i in range(m)],right=_columns(right),
-                sweeps=sweeps,residualNorm=_finite(residual*scale),relativeResidual=residual/frob if frob else 0.,
+                sweeps=sweeps,residualNorm=_finite(residual),relativeResidual=residual/full if full else 0.,
                 orthogonalityError=max(_orth(left),_orth(right)))
 def small_svd(a,rank_tolerance=1e-12):return _decompose(_matrix(a),_tol(rank_tolerance))
 def _reconstruct(s,m,n,k):
@@ -83,33 +127,36 @@ def truncated_svd(a,k,rank_tolerance=1e-12):
 def principal_components(samples,k,rank_tolerance=1e-12):
     x=_matrix(samples);m,n=len(x),len(x[0]);_count(k,n)
     if m<2:raise ValueError("PCA requires at least two samples")
-    ref=x[0];delta=[_sum(r[j]-u for r in x)/m for j,u in enumerate(ref)]
-    mean=[a+b for a,b in zip(ref,delta)]
-    centred=[[(v-ref[j])-delta[j] for j,v in enumerate(r)] for r in x]
+    ref=[_anchor(c) for c in _columns(x)];offsets=[[v-ref[j] for j,v in enumerate(r)] for r in x];oc=_columns(offsets)
+    totals=[_expansion(c) for c in oc];delta=[_sum(e)/m for e in totals];mean=[_sum([a,b]) for a,b in zip(ref,delta)]
+    centred=[[v-delta[j] for j,v in enumerate(r)] for r in offsets]
     s=_decompose(centred,_tol(rank_tolerance));used=min(k,s["rank"])
-    columns=_columns(centred);covariance=[[_dot(u,v)/(m-1) for v in columns] for u in columns]
+    covariance=[[_covariance_entry(u,v,totals[i],totals[j],m) for j,v in enumerate(oc)] for i,u in enumerate(oc)]
     variance=[_finite(v*v/(m-1)) for v in s["singularValues"]];total=_sum(variance)
-    scores=[[_sum(v*s["right"][i][j] for i,v in enumerate(r)) for j in range(used)] for r in centred]
-    projected=[[_sum(v*s["right"][j][i] for i,v in enumerate(r)) for j in range(n)] for r in scores]
-    reconstructed=[[_finite(v+mean[j]) for j,v in enumerate(r)] for r in projected]
+    scores=[[_sum(_precise_dot(r,c)) for c in _columns(s["right"])[:used]] for r in centred]
+    projected=[[_sum(_precise_dot(r,c[:used])) for c in s["right"]] for r in scores]
+    reconstructed=[r[:] for r in x] if used==n else [[_sum(_expansion([ref[j],delta[j],v])) for j,v in enumerate(r)] for r in projected]
     residual=_norm([v-projected[i][j] for i,r in enumerate(centred) for j,v in enumerate(r)])
     return dict(mean=mean,covariance=covariance,explainedVariance=variance,explainedVarianceRatio=[v/total if total else 0. for v in variance],
                 components=s["right"],rank=s["rank"],componentsUsed=used,scores=scores,reconstructed=reconstructed,
                 residualNorm=residual,zeroVariance=_maxabs(centred)==0,orthogonalityError=s["orthogonalityError"])
 def least_squares_fit(a,b,rank_tolerance=1e-12):
     x=_matrix(a);m=len(x);y=_vector(b,m);s=_decompose(x,_tol(rank_tolerance))
-    weights=[_finite(_dot([r[k] for r in s["left"]],y)/s["singularValues"][k]) for k in range(s["rank"])]
-    coefficients=[_sum(_finite(w*r[k]) for k,w in enumerate(weights)) for r in s["right"]]
-    fitted=[_dot(r,coefficients) for r in x];residual=[_finite(u-v) for u,v in zip(y,fitted)]
+    weights=[_finite(_sum(_precise_dot([r[k] for r in s["left"]],y))/s["singularValues"][k]) for k in range(s["rank"])]
+    coefficients=[_sum(_precise_dot(weights,r[:s["rank"]])) for r in s["right"]]
+    fits=[_precise_dot(r,coefficients) for r in x];fitted=[_sum(e) for e in fits]
+    residual_e=[_grow([-v for v in e],b) for e,b in zip(fits,y)];residual=[_sum(e) for e in residual_e]
     return dict(coefficients=coefficients,fitted=fitted,residual=residual,residualNorm=_norm(residual),
-                normalResidual=[_dot(c,residual) for c in _columns(x)],rank=s["rank"],singularValues=s["singularValues"])
+                normalResidual=[_expanded_dot(c,residual_e) for c in _columns(x)],rank=s["rank"],singularValues=s["singularValues"])
 def least_squares_step(a,b,beta,learning_rate):
     x=_matrix(a);m,n=len(x),len(x[0]);y=_vector(b,m);w=_vector(beta,n)
     if 0<_maxabs(x)<MIN_SCALE:raise ValueError("Nonzero matrix scale below 1e-100")
     if type(learning_rate) not in (int,float) or not 0<=learning_rate<=float("1.7976931348623157e308") or not isfinite(learning_rate):
         raise ValueError("Expected nonnegative finite learning rate")
-    residual=[_finite(_dot(r,w)-v) for r,v in zip(x,y)];gradient=[_dot(c,residual)/m for c in _columns(x)]
-    next_w=[_finite(v-learning_rate*g) for v,g in zip(w,gradient)];next_r=[_finite(_dot(r,next_w)-v) for r,v in zip(x,y)]
+    residual_e=[_grow(_precise_dot(r,w),-v) for r,v in zip(x,y)];residual=[_sum(e) for e in residual_e]
+    gradient=[_expanded_dot(c,residual_e)/m for c in _columns(x)]
+    next_w=[_sum(_add_product([v],-learning_rate,g)) for v,g in zip(w,gradient)]
+    next_r=[_sum(_grow(_precise_dot(r,next_w),-v)) for r,v in zip(x,y)]
     curvature=_sum(v*v for r in x for v in r)/m;safe=_finite(1/curvature) if curvature else None
     return dict(gradient=gradient,next=next_w,loss=_dot(residual,residual)/(2*m),nextLoss=_dot(next_r,next_r)/(2*m),
                 safeMaxRate=safe,safeStep=safe is None or learning_rate<=safe)

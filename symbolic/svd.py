@@ -84,7 +84,23 @@ def corpus():
     deficient=(B@C).tolist()
     out.extend([svd(deficient),truncate(deficient,2),pca(deficient,3),fit(deficient,[rng.randint(-3,3) for _ in range(12)])])
     return "\n".join(out)+"\n"
+def adverse_exact():
+    from itertools import permutations
+    a=s.ones(3,1);z=s.Rational(float(1e100))
+    for vals in permutations([z,s.Integer(1),-z]):
+        b=s.Matrix(vals);mu=sum(vals)/3;assert mu==s.Rational(1,3)
+        assert a.pinv()*b==s.Matrix([mu])
+        g=a.T*(-b)/3;assert g==s.Matrix([-mu]);assert -g/2==s.Matrix([s.Rational(1,6)])
+        assert (b-a*mu)[vals.index(1)]==s.Rational(2,3)
+    b=s.Matrix([z,0,-z]);g=a.T*(a-b)/3;assert g==s.Matrix([1]);assert s.ones(1,1)-g/2==s.Matrix([s.Rational(1,2)])
+    d=s.Rational(1,2**27);A=s.Matrix([1+d,1]);B=s.Matrix([1-d,-1]);assert -(A.T*B)[0]/2==s.Rational(1,2**55)
+    X=s.Matrix([[z,0],[1,1],[-z,0]])
+    mu=s.ones(1,3)*X/3;C=X-s.ones(3,1)*mu;assert (C.T*C/2)[0,1]==s.Rational(1,3)
+    offset=s.Matrix([10**16,10**16+2]);mean=sum(offset)/2;assert mean==10**16+1
+    assert offset-s.ones(2,1)*mean==s.Matrix([-1,1])
+
 def main():
+    adverse_exact()
     generated=corpus().splitlines();saved=(ROOT/"tests/linear-algebra/svd-fixtures.txt").read_text().splitlines()
     assert len(generated)==len(saved)
     for a,b in zip(generated,saved):

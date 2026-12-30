@@ -46,6 +46,7 @@ rather than claim convergence. No universal convergence rate or
 backward-stability guarantee for this finite-precision implementation
 is asserted. Singular values are column norms after rotations,
 rescaled and sorted descending (including discarded small modes).
+Discarded column norms and their tail energy are resolution-limited estimates, not certified small singular values; ignored columns may remain nonorthogonal or underflow during scaling. The rank cutoff is unaffected.
 The sign of each right vector is fixed using its largest-magnitude
 coordinate, with the corresponding left vector sign matched; repeated
 or very close singular values define a subspace, not unique individual
@@ -57,14 +58,14 @@ not the condition of a rank-deficient full matrix), `left` (m×rank
 retained orthonormal columns), `right` (n×n full right basis),
 `sweeps` (number of sweeps in which rotations were required),
 `residualNorm` and `relativeResidual` for actual retained reconstruction
-in Frobenius norm, and maximum measured `orthogonalityError` across
+in Frobenius norm evaluated in original input units (the relative residual can still underflow), and maximum measured `orthogonalityError` across
 both factors. No left orthonormal completion of discarded zero modes
 is returned.
 
 `truncatedSvd(A,k,rankTolerance)` reconstructs
 Σ_{i<min(k,rank)} σ_i u_i v_iᵀ, k∈[0,n]. Reports actual residual and
 relative residual plus ideal `tailEnergy` = Σ discarded σ_i², spectrum,
-rank and `componentsUsed`. The exact SVD identity gives optimal
+rank and `componentsUsed`. Discarded norms can be unresolved, so tail energy is an estimate and may underflow; use the actual residual for attained approximation error. The exact SVD identity gives optimal
 Frobenius rank-k approximation; these finite-precision factors are
 approximate, especially at a rank gap close to tolerance. Repeated
 singular values permit equally optimal different reconstructions when
@@ -73,16 +74,24 @@ k cuts through a degenerate block.
 ## Centered PCA
 
 `principalComponents(samples,k,rankTolerance)` requires at least two
-rows. Center using first-row reference offsets: average (x−reference),
-then center by (x−reference)−meanDelta. The reported mean is reference+
-meanDelta; it may round when offset variations are tiny relative to
-absolute magnitude. The sample covariance is centered XᵀX/(m−1)
-(computed directly; **not** used to find the singular vectors).
+rows. For each feature use a first-row anchor only when all its entries
+have the same sign and lie within a factor of two (exact subtraction by
+Sterbenz's lemma); otherwise use zero. Sum offsets with error-free
+TwoSum expansions before dividing by m, then center by
+(offset−meanDelta). The reported mean is anchor+meanDelta and may round
+at large absolute offsets. Evaluate sample covariance using the exact
+offset-coordinate identity
+`(m Σ offset_j offset_k − (Σ offset_j)(Σ offset_k))/(m(m−1))`
+with expanded products and sums; this preserves cross-feature covariance
+through cancellation and is **not** used to find singular vectors.
 PCA uses the same SVD of centered X, full right components V,
 variance σ²/(m−1), explained-variance ratios, retained scores
-X V_k and reconstruction mean + score V_kᵀ. `residualNorm` measures
-centered-space reconstruction error, not mean-rounding loss on large
-absolute offsets. Zero variance is an explicit flag; all explained
+X V_k and reconstruction by summing anchor, meanDelta and projection
+together, rather than restoring only the rounded mean. If all n directions
+are retained, the full orthonormal projection is the identity; return the
+original samples directly (avoids gratuitous rounding). `residualNorm`
+still measures the computed centered-space projection error, not a bound
+on the error of a rounded mean or an exact floating-point certificate. Zero variance is an explicit flag; all explained
 ratios are conventionally zero in that case, since the fractions are
 mathematically undefined. Standardisation/feature rescaling is not
 performed automatically. A requested k above rank uses only retained
@@ -100,7 +109,9 @@ principalComponents([[1,2],[2,3],[3,4]],1); // mean [2,3], sample covariance all
 `leastSquaresFit(A,b,rankTolerance)` uses the same retained singular
 subspace: β=Σ_{i<rank} v_i (u_iᵀb)/σ_i. No normal-equation solve. Returns
 coefficients, fitted=Aβ, residual=b−fitted, its norm,
-`normalResidual`=Aᵀ residual, rank and spectrum. It is minimum-norm
+`normalResidual`=Aᵀ(b−Aβ) for the returned coefficients, accumulated from
+the expanded residual before rounding the individual public residual
+entries, rank and spectrum. It is minimum-norm
 least squares **in the retained numerical subspace**; if that is the
 complete nonzero singular subspace, it gives the usual Moore–Penrose
 solution (rank-deficient matrices supported). Deliberately discarded
@@ -110,7 +121,9 @@ column in A; no intercept is inserted or penalised.
 
 `leastSquaresStep(A,b,beta,learningRate)` uses
 L(β)=||Aβ−b||²/(2m), gradient g=Aᵀ(Aβ−b)/m,
-β_next=β−ηg. Takes one checked, finite step at any nonnegative finite η
+β_next=β−ηg. Preserve low components of Aβ−b while computing the normal
+gradient, and combine the update using compensated products. Takes one
+checked, finite step at any nonnegative finite η
 to support exploration of instability (not a guarantee of descent).
 Returns gradient, next, loss, nextLoss, `safeMaxRate`=m/||A||_F²
 (conservative reciprocal curvature bound; null if A=0), and
@@ -121,6 +134,21 @@ on spectrum and direction. Near a fixed optimum, eigenmode error
 multiplies by 1−ηλ where λ is the eigenvalue of AᵀA/m, with contraction
 for 0<ηλ<2. Nullspace coordinates are unchanged. No full nonlinear
 optimiser, uncertainty estimate or regularisation is included.
+
+Critical regression projections, covariance, scores and gradient updates
+use nonoverlapping TwoSum expansions and error-free products (Dekker in
+JS/Python, fused multiply-add residual in Rust/Julia; Wolfram uses exact
+stored-number rational arithmetic). Ordinary scaled Jacobi sums use
+Neumaier compensation. Cancellation-sensitive nonzero products below
+2⁻⁹⁶⁸ are conservatively rejected in the expansion paths, rather than
+silently lose their low bits or underflow before cancellation. Overflow
+also rejects. This is a deliberate domain limit, not a guarantee of
+correct rounding for every output; computed singular vectors, rounded
+centered coordinates, division and subspace conditioning remain
+finite-precision approximations. For example an approximately known
+singular vector itself can make an extremely cancelling projection
+uncertain. Losses use rounded residual values; tiny exact loss changes
+may be invisible at the absolute magnitude of the loss.
 
 ```js
 import { leastSquaresFit, leastSquaresStep } from '@tonyxtyan/mathkit/linear-algebra';
@@ -155,7 +183,13 @@ eigenvectors. Main tolerance is 5×10⁻⁹ times max(|reference|, appropriate
 matrix/data scale,10⁻³⁰⁰); tighter orthogonality/reconstruction and tiny
 known diagonal-mode checks are included. A 1000-step regression reaches
 the analytic line solution with monotone safe-rate loss; one large rate
-increases loss. This does not establish general machine convergence.
+increases loss. This does not establish general machine convergence. Strict corrective
+regressions additionally exercise all six permutations of
+[10¹⁰⁰, 1, −10¹⁰⁰], the 1/3 intercept and gradient, a residual whose small
+parts are lost by naive subtraction, a 2⁻⁵⁵ gradient from rounded-product
+cancellation, PCA mean and mixed covariance 1/3, full-rank exact sample
+restoration, [10¹⁶, 10¹⁶+2] and an original-scale 10⁻³⁰⁰ residual.
+Independent exact SymPy rational checks establish these reference values.
 
 [Lean](../lean/SVD.lean) proves actual exact Jacobi pair rotation, Gram
 moments and energy, algebraic root/cross annihilation, row action
@@ -166,15 +200,19 @@ energy with certified orthonormal singular factors and sorted-mode
 selection within the supplied orthogonal modes, exact centering,
 normal-gradient finite-sum identity, Cauchy/Frobenius curvature bound and
 conditional safe gradient descent, and finite geometric eigenmode
-error/contraction factor. These are exact algebraic and conditional
+error/contraction factor. Three exact algebraic additions certify the
+centered cross expansion, covariance numerator, and split residual
+gradient; no claim of a verified floating expansion implementation. These are exact algebraic and conditional
 certificates, not the complete general Eckart–Young proof for arbitrary
 rank-k matrices, floating Jacobi sweep convergence/stability, exact
 rank determination or machine error proof.
 
 The small bounded reference uses scalar CPU loops. A local informational
 Node 24.24.0 measurement on x86_64 AMD EPYC 9V74 (seven measurements after
-one warm-up of deterministic dense data) gave median 1.229 ms for 16×8
-and 2.732 ms for 128×8, both six changed sweeps. Larger image/PCA/least
+one warm-up of deterministic dense trigonometric data, corrected scalar
+implementation) gave median 0.868 ms for 16×8 (five changed sweeps)
+and 2.294 ms for 128×8 (six sweeps). This is not a controlled before/after
+speed comparison. Larger image/PCA/least
 squares batches are suitable SIMD/GPU/blocked linear algebra workloads,
 but no new accelerated path or speedup claim is made here. General
 wide/large matrices, image compression, arbitrary exact best-rank proof,
@@ -200,7 +238,12 @@ NumPy is optional for independent reference regeneration, not an implementation
 dependency. Wolfram port and tests supplied but unrun because runtime unavailable.
 No dependency pins or build architecture changed.
 
-Full local suites passed: Node 73, Python 36, Rust 31, Julia 853 assertions.
-All nine Lean modules compiled; all 48 new theorem axiom checks used only
-standard Lean axioms and no sorryAx. Wolfram source and test runner received
+Full corrected local suites passed: Node 74, Python 37, Rust 32, Julia
+911 assertions; all nine Lean modules compiled. All 51 SVD theorem axiom
+checks (48 original plus three exact identities) use only standard Lean
+axioms/no sorryAx. Additional independent 200 exact-rational gradient
+checks covered two executable ports (JS/Python), maximum relative error
+2.23×10⁻¹⁶; 240 LAPACK SVD/least-squares cases matched retained rank, with
+worst normalized singular error 2.02×10⁻¹⁴ and retained condition-dependent
+coefficient relative error 5.01×10⁻⁶. Wolfram remains unexecuted. Wolfram source and test runner received
 only a delimiter inspection, not execution.

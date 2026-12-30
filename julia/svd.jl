@@ -31,11 +31,42 @@ end
 function ksum(values)
     s=0.;c=0.
     for v in values
-        y=v-c;t=s+y;c=(t-s)-y;s=t
+        t=s+v;c+=abs(s)>=abs(v) ? (s-t)+v : (v-t)+s;s=t
     end
-    finite(s)
+    finite(s+c)
 end
 dotc(a,b)=ksum(finite(u*v) for (u,v) in zip(a,b))
+function grow(e,q)
+    out=Float64[]
+    for v in e
+        t=finite(q+v);b=t-q;low=(q-(t-b))+(v-b);low!=0&&push!(out,low);q=t
+    end
+    q!=0&&push!(out,q);out
+end
+function expansion(values)
+    e=Float64[];for v in values;e=grow(e,v);end;e
+end
+function add_product(e,a,b)
+    (a==0||b==0)&&return e
+    p=finite(a*b);abs(p)>=2.0^-968||throw(ArgumentError("Under-resolved cancellation-sensitive product"))
+    grow(grow(e,finite(fma(a,b,-p))),p)
+end
+function precise_dot(a,b)
+    e=Float64[];for (u,v) in zip(a,b);e=add_product(e,u,v);end;e
+end
+function expanded_dot(a,b)
+    e=Float64[];for (u,v) in zip(a,b),q in v;e=add_product(e,u,q);end;ksum(e)
+end
+function covariance_entry(u,v,su,sv,m)
+    e=Float64[];for q in precise_dot(u,v);e=add_product(e,Float64(m),q);end
+    for a in su,b in sv;e=add_product(e,-a,b);end
+    ksum(e)/(m*(m-1))
+end
+function anchor(col)
+    lo,hi=extrema(col)
+    (lo>0&&lo>=hi/2)||(hi<0&&-hi>=-lo/2) ? col[1] : 0.
+end
+
 normc(a)=foldl(hypot,a;init=0.)
 columns(a)=[a[:,j] for j in axes(a,2)]
 maxabs(a)=maximum(abs,a)
@@ -77,10 +108,10 @@ function decompose(a,rt)
         push!(right,sign.*v[i])
         length(left)<rank&&push!(left,sign.*b[i]./s)
     end
-    errors=[(scale==0 ? 0. : a[i,j]/scale)-ksum(u[i]*ordered[k][2]*right[k][j] for (k,u) in enumerate(left)) for i in 1:m,j in 1:n]
-    residual=normc(errors)
+    errors=[a[i,j]-ksum(u[i]*singular[k]*right[k][j] for (k,u) in enumerate(left)) for i in 1:m,j in 1:n]
+    residual=normc(errors);full=normc(a)
     (singularValues=singular,rank=rank,rankThreshold=rt*singular[1],conditionEstimate=rank==0 ? nothing : singular[1]/singular[rank],left=[left[k][i] for i in 1:m,k in 1:rank],right=hcat(right...),sweeps=sweeps,
-      residualNorm=finite(residual*scale),relativeResidual=frob==0 ? 0. : residual/frob,
+      residualNorm=finite(residual),relativeResidual=full==0 ? 0. : residual/full,
       orthogonalityError=max(orth(left),orth(right)))
 end
 small_svd(a,rank_tolerance=1e-12)=decompose(array(a),tolerance(rank_tolerance))
@@ -95,33 +126,37 @@ function truncated_svd(a,k,rank_tolerance=1e-12)
 end
 function principal_components(samples,k,rank_tolerance=1e-12)
     x=array(samples);m,n=size(x);count(k,n);m>=2||throw(ArgumentError("PCA requires at least two samples"))
-    ref=x[1,:];delta=[ksum(x[i,j]-ref[j] for i in 1:m)/m for j in 1:n];mean=ref.+delta
-    centred=[(x[i,j]-ref[j])-delta[j] for i in 1:m,j in 1:n]
+    ref=anchor.(columns(x));offsets=[x[i,j]-ref[j] for i in 1:m,j in 1:n];oc=columns(offsets)
+    totals=expansion.(oc);delta=[ksum(e)/m for e in totals];mean=[ksum((ref[j],delta[j])) for j in 1:n]
+    centred=[offsets[i,j]-delta[j] for i in 1:m,j in 1:n]
     s=decompose(centred,tolerance(rank_tolerance));used=min(k,s.rank)
-    c=columns(centred);covariance=[dotc(u,v)/(m-1) for u in c,v in c]
+    covariance=[covariance_entry(oc[i],oc[j],totals[i],totals[j],m) for i in 1:n,j in 1:n]
     variance=[finite(v*v/(m-1)) for v in s.singularValues];total=ksum(variance)
-    scores=[ksum(centred[i,j]*s.right[j,p] for j in 1:n) for i in 1:m,p in 1:used]
-    projected=[ksum(scores[i,p]*s.right[j,p] for p in 1:used) for i in 1:m,j in 1:n]
-    reconstructed=[finite(projected[i,j]+mean[j]) for i in 1:m,j in 1:n]
+    scores=[ksum(precise_dot(centred[i,:],s.right[:,p])) for i in 1:m,p in 1:used]
+    projected=[ksum(precise_dot(scores[i,:],s.right[j,1:used])) for i in 1:m,j in 1:n]
+    reconstructed=used==n ? copy(x) : [ksum(expansion((ref[j],delta[j],projected[i,j]))) for i in 1:m,j in 1:n]
     (mean=mean,covariance=covariance,explainedVariance=variance,explainedVarianceRatio=[total==0 ? 0. : v/total for v in variance],
      components=s.right,rank=s.rank,componentsUsed=used,scores=scores,reconstructed=reconstructed,
      residualNorm=normc(centred.-projected),zeroVariance=maxabs(centred)==0,orthogonalityError=s.orthogonalityError)
 end
 function least_squares_fit(a,b,rank_tolerance=1e-12)
     x=array(a);m,n=size(x);y=vector(b,m);s=decompose(x,tolerance(rank_tolerance))
-    weights=[finite(dotc(s.left[:,k],y)/s.singularValues[k]) for k in 1:s.rank]
-    coefficients=[ksum(finite(weights[k]*s.right[i,k]) for k in 1:s.rank) for i in 1:n]
-    fitted=[dotc(x[i,:],coefficients) for i in 1:m];residual=finite.(y.-fitted)
+    weights=[finite(ksum(precise_dot(s.left[:,k],y))/s.singularValues[k]) for k in 1:s.rank]
+    coefficients=[ksum(precise_dot(weights,s.right[i,1:s.rank])) for i in 1:n]
+    fits=[precise_dot(x[i,:],coefficients) for i in 1:m];fitted=ksum.(fits)
+    residual_e=[grow(-fits[i],y[i]) for i in 1:m];residual=ksum.(residual_e)
     (coefficients=coefficients,fitted=fitted,residual=residual,residualNorm=normc(residual),
-     normalResidual=[dotc(c,residual) for c in columns(x)],rank=s.rank,singularValues=s.singularValues)
+     normalResidual=[expanded_dot(c,residual_e) for c in columns(x)],rank=s.rank,singularValues=s.singularValues)
 end
 function least_squares_step(a,b,beta,learning_rate)
     x=array(a);m,n=size(x);y=vector(b,m);w=vector(beta,n);scale=maxabs(x)
     0<scale<MIN_SCALE&&throw(ArgumentError("Nonzero matrix scale below 1e-100"))
     learning_rate isa Real&&!(learning_rate isa Bool)&&isfinite(Float64(learning_rate))&&learning_rate>=0||throw(ArgumentError("Expected nonnegative finite learning rate"))
     eta=Float64(learning_rate)
-    residual=finite.([dotc(x[i,:],w)-y[i] for i in 1:m]);gradient=[dotc(c,residual)/m for c in columns(x)]
-    next=finite.(w.-eta.*gradient);next_r=finite.([dotc(x[i,:],next)-y[i] for i in 1:m])
+    residual_e=[grow(precise_dot(x[i,:],w),-y[i]) for i in 1:m];residual=ksum.(residual_e)
+    gradient=[expanded_dot(c,residual_e)/m for c in columns(x)]
+    next=[ksum(add_product([v],-eta,g)) for (v,g) in zip(w,gradient)]
+    next_r=[ksum(grow(precise_dot(x[i,:],next),-y[i])) for i in 1:m]
     curvature=ksum(v*v for v in x)/m;safe=curvature==0 ? nothing : finite(1/curvature)
     (gradient=gradient,next=next,loss=dotc(residual,residual)/(2*m),nextLoss=dotc(next_r,next_r)/(2*m),
      safeMaxRate=safe,safeStep=safe===nothing||eta<=safe)

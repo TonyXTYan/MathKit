@@ -82,4 +82,22 @@ class SvdTests(unittest.TestCase):
         p=principal_components([[1e16,0],[1e16+2,2],[1e16+4,4]],1)
         self.match(flat(p["covariance"]),[4,4,4,4],4);self.assertEqual(p["rank"],1)
         p=principal_components([[2,3],[2,3]],1);self.assertTrue(p["zeroVariance"]);self.assertEqual(p["rank"],0)
+    def test_cancellation(self):
+        from itertools import permutations
+        a=[[1],[1],[1]];z=1e100
+        for b in permutations([z,1,-z]):
+            f=least_squares_fit(a,b);g=least_squares_step(a,b,[0],.5)
+            self.near(f["coefficients"][0],1/3,1/3,1e-14);self.near(f["normalResidual"][0],0,1,1e-14)
+            self.near(g["gradient"][0],-1/3,1/3,1e-14);self.near(g["next"][0],1/6,1/6,1e-14)
+            p=principal_components([[v] for v in b],1)
+            self.near(p["mean"][0],1/3,1/3,1e-14);self.near(p["scores"][b.index(1)][0],2/3,2/3,1e-14)
+            self.assertEqual(p["reconstructed"],[[v] for v in b]);self.assertEqual(p["residualNorm"],0)
+        g=least_squares_step(a,[z,0,-z],[1],.5);self.assertEqual(g["gradient"],[1]);self.assertEqual(g["next"],[.5])
+        d=2.**-27;h=least_squares_step([[1+d],[1]],[1-d,-1],[0],.5)
+        self.near(h["gradient"][0],2.**-55,2.**-55,1e-14);self.near(h["next"][0],-2.**-56,2.**-56,1e-14)
+        p=principal_components([[z,0],[1,1],[-z,0]],2)
+        self.near(p["covariance"][0][1],1/3,1/3,1e-14);self.near(p["covariance"][1][0],1/3,1/3,1e-14);self.assertEqual(p["reconstructed"][1][0],1)
+        self.assertEqual(principal_components([[1e16],[1e16+2]],1)["reconstructed"],[[1e16],[1e16+2]])
+        self.near(small_svd([[z,0],[0,1e-300]])["residualNorm"],1e-300,1e-300,1e-14)
+        with self.assertRaisesRegex(ValueError,"Under-resolved"):least_squares_step([[1]],[1e-300],[0],1)
 if __name__=="__main__":unittest.main()

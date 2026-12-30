@@ -35,5 +35,22 @@ report=TestReport[Join[tests,{
  VerificationTest[SmallSVD[{{1}},10^-13],$Failed],
  VerificationTest[SmallSVD[{{10^-101}}],$Failed],
  VerificationTest[SmallPrincipalComponents[{{1}},1],$Failed],
- VerificationTest[LeastSquaresStep[{{1}},{1},{0},-1],$Failed]}]];
+ VerificationTest[LeastSquaresStep[{{1}},{1},{0},-1],$Failed],
+ VerificationTest[Module[{a=ConstantArray[{1.},3],z=10.^100,strict,f,g,p},
+  strict[x_,y_]:=Abs[x-y]<10^-14 Abs[y];
+  And@@Table[f=LeastSquaresFit[a,b];g=LeastSquaresStep[a,b,{0.},.5];p=SmallPrincipalComponents[List/@b,1];
+   strict[f["coefficients"][[1]],1/3]&&Abs[f["normalResidual"][[1]]]<10^-14&&
+   strict[g["gradient"][[1]],-1/3]&&strict[g["next"][[1]],1/6]&&
+   strict[p["mean"][[1]],1/3]&&strict[p["scores"][[First[FirstPosition[b,1.]],1]],2/3]&&
+   p["reconstructed"]===(List/@b)&&p["residualNorm"]==0,{b,Permutations[{z,1.,-z}]}]],True],
+ VerificationTest[Module[{g=LeastSquaresStep[ConstantArray[{1.},3],{10.^100,0.,-10.^100},{1.},.5]},
+  g["gradient"]=={1.}&&g["next"]=={.5}],True],
+ VerificationTest[Module[{d=2.^-27,g,p},
+  g=LeastSquaresStep[{{1+d},{1.}},{1-d,-1.},{0.},.5];
+  p=SmallPrincipalComponents[{{10.^100,0.},{1.,1.},{-10.^100,0.}},2];
+  Abs[g["gradient"][[1]]/2^-55-1]<10^-14&&Abs[g["next"][[1]]/(-2^-56)-1]<10^-14&&
+  Abs[p["covariance"][[1,2]]-1/3]<10^-14&&p["reconstructed"][[2,1]]==1.],True],
+ VerificationTest[SmallPrincipalComponents[{{10.^16},{10.^16+2}},1]["reconstructed"]==={{10.^16},{10.^16+2}},True],
+ VerificationTest[Abs[SmallSVD[{{10.^100,0.},{0.,10.^-300}}]["residualNorm"]/10.^-300-1]<10^-14,True],
+ VerificationTest[LeastSquaresStep[{{1.}},{10.^-300},{0.},1.],$Failed]}]];
 Print[report];If[report["TestsFailedCount"]>0,Exit[1],Exit[0]];

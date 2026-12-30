@@ -86,3 +86,24 @@ test('domain guards and stable centering',()=>{
   matching(p.covariance.flat(),[4,4,4,4],4);assert.equal(p.rank,1);
   const zero=principalComponents([[2,3],[2,3]],1);assert.equal(zero.rank,0);assert.equal(zero.zeroVariance,true);
 });
+
+test('cancellation-sensitive regression, moments and original-scale reconstruction',()=>{
+  const a=[[1],[1],[1]],z=1e100;
+  for(const b of [[z,1,-z],[z,-z,1],[1,z,-z],[1,-z,z],[-z,z,1],[-z,1,z]]){
+    const exact=1/3,f=leastSquaresFit(a,b),g=leastSquaresStep(a,b,[0],.5);
+    near(f.coefficients[0],exact,exact,1e-14);near(f.normalResidual[0],0,1,1e-14);
+    near(g.gradient[0],-exact,exact,1e-14);near(g.next[0],1/6,1/6,1e-14);
+    const p=principalComponents(b.map(v=>[v]),1);
+    near(p.mean[0],exact,exact,1e-14);near(p.scores[b.indexOf(1)][0],2/3,2/3,1e-14);
+    assert.deepEqual(p.reconstructed,b.map(v=>[v]));assert.equal(p.residualNorm,0);
+  }
+  const g=leastSquaresStep(a,[z,0,-z],[1],.5);assert.equal(g.gradient[0],1);assert.equal(g.next[0],.5);
+  const d=2**-27,h=leastSquaresStep([[1+d],[1]],[1-d,-1],[0],.5);
+  near(h.gradient[0],2**-55,2**-55,1e-14);near(h.next[0],-(2**-56),2**-56,1e-14);
+  const p=principalComponents([[z,0],[1,1],[-z,0]],2);
+  near(p.covariance[0][1],1/3,1/3,1e-14);near(p.covariance[1][0],1/3,1/3,1e-14);
+  assert.equal(p.reconstructed[1][0],1);
+  assert.deepEqual(principalComponents([[1e16],[1e16+2]],1).reconstructed,[[1e16],[1e16+2]]);
+  near(smallSvd([[z,0],[0,1e-300]]).residualNorm,1e-300,1e-300,1e-14);
+  assert.throws(()=>leastSquaresStep([[1]],[1e-300],[0],1),/Under-resolved/);
+});
