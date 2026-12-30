@@ -1,5 +1,8 @@
 (* Physicists' Hermite and ordinary Laguerre, explicitly bounded. *)
 OrthogonalValid[f_, n_] := MemberQ[{"hermite", "laguerre"}, f] && IntegerQ[n] && 0<=n<=12;
+(* Bound checks use the exact stored real, while exact integers and
+   rationals retain their value. Rationalize[x,0] can lose boundary bits. *)
+OrthogonalStored[x_] := If[Head[x] === Real, SetPrecision[x, Infinity], x];
 OrthogonalFactors[f_, k_] := If[f==="hermite", {0,2,2 k}, {2 k+1,-1,k^2}];
 OrthogonalCoefficients[f_, n_] := Module[{prev={}, p={1}, a,b,c,k},
   If[!OrthogonalValid[f,n], Return[$Failed]];
@@ -10,7 +13,7 @@ OrthogonalCoefficients[f_, n_] := Module[{prev={}, p={1}, a,b,c,k},
   If[Max[Abs[p]]>2^53-1,$Failed,p]
 ];
 OrthogonalJet[f_,n_,x_] := Module[{prev={0.,0.,0.},p={1.,0.,0.},u,a,b,c,z,k},
-  If[!OrthogonalValid[f,n] || !MatchQ[x,_Integer|_Rational|_Real] || !TrueQ[If[f==="hermite",-8<=Rationalize[x,0]<=8,0<=Rationalize[x,0]<=32]],Return[$Failed]];
+  If[!OrthogonalValid[f,n] || !MatchQ[x,_Integer|_Rational|_Real] || !TrueQ[If[f==="hermite",-8<=OrthogonalStored[x]<=8,0<=OrthogonalStored[x]<=32]],Return[$Failed]];
   u=N[x];
   Do[
     {a,b,c}=OrthogonalFactors[f,k];z=a+b u;

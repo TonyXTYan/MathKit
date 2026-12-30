@@ -15,4 +15,17 @@ check[line_String]:=Module[{row=StringSplit[line,"\t"],f,n,x,coeff,ref,got},
   TrueQ[OrthogonalCoefficients[f,n]===coeff && And@@Thread[Abs[got-Take[ref,3]]<=Take[ref,{4,6}]] && Abs[OrthogonalNormSquared[f,n]-ref[[7]]]<=2.*^-15 ref[[7]] && Abs[OrthogonalMode[f,n,x]-ref[[8]]]<=ref[[9]]]
 ];
 If[!TrueQ[AllTrue[rows,check] && OrthogonalJet["laguerre",1,-1/10]===$Failed && OrthogonalJet["hermite",13,1]===$Failed],Print["Orthogonal mode check failed"];Exit[1]];
+(* Exact bit checks at adjacent machine values around the bounded domain. *)
+insideH=N[8-2^-50]; outsideH=N[8+2^-49]; insideL=N[32-2^-48]; outsideL=N[32+2^-47];
+If[!TrueQ[And@@(MachineNumberQ /@ {insideH,outsideH,insideL,outsideL}) &&
+  OrthogonalStored[insideH]===8-2^-50 && OrthogonalStored[outsideH]===8+2^-49 &&
+  OrthogonalStored[insideL]===32-2^-48 && OrthogonalStored[outsideL]===32+2^-47 &&
+  And@@Table[OrthogonalJet["hermite",1,v]=!=$Failed,{v,{-8.,-insideH,insideH,8.}}] &&
+  And@@Table[OrthogonalJet["hermite",1,v]===$Failed && OrthogonalMode["hermite",1,v]===$Failed,{v,{-outsideH,outsideH}}] &&
+  And@@Table[OrthogonalJet["laguerre",1,v]=!=$Failed,{v,{0.,insideL,32.}}] &&
+  OrthogonalJet["laguerre",1,outsideL]===$Failed && OrthogonalMode["laguerre",1,outsideL]===$Failed &&
+  OrthogonalStored[1/3]===1/3 && OrthogonalStored[8]===8 &&
+  OrthogonalJet["hermite",1,8-2^-80]=!=$Failed && OrthogonalJet["hermite",1,8+2^-80]===$Failed &&
+  OrthogonalJet["hermite",1,-8-2^-80]===$Failed && OrthogonalJet["laguerre",1,32+2^-80]===$Failed &&
+  OrthogonalJet["laguerre",1,-2^-80]===$Failed],Print["Orthogonal exact boundary checks failed"];Exit[1]];
 Print["Orthogonal mode checks passed"];
