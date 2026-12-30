@@ -79,6 +79,10 @@ supplies precisely the derivative jump 2iκc e^{iκ|y|}=γG(0,y);
 for y=0 the source and interaction jumps coexist,
 (2iκ−γ)G(0,0)=1. An opposite resolvent convention (H−z)⁻¹
 would give the negative kernel; do not mix these.
+For E=κ²>0, the local continuum spectral density at the interaction
+point has πρ(E)=−Im G(0,0)=h*scale/d; this follows from the returned
+exact origin coefficient and is not a general spatial spectral-density
+solver. The attractive bound-state delta contribution is separate.
 
 ## Analytic pole, attractive bound state and threshold
 
@@ -123,3 +127,16 @@ documented integer bounds. Exact pole normalisation integral is checked
 symbolically, not claimed as a Lean theorem. Scalar branch-dependent
 algebra has no meaningful GPU/SIMD route here; no acceleration claims.
 Wolfram fixture source uses ReportSucceeded; actual runtime unavailable.
+
+### Executed checks
+
+* `npm test`: 72 passed (2 new).
+* `python -m unittest discover -s tests -p 'test_*.py'`: 35 passed (2 new).
+* `rustc --test rust/<module>.rs` for all standalone modules, default
+  and explicit 2021 editions: 30 tests passed per edition.
+* Julia 1.11.7 all `tests/*.jl`: 647 assertions (292 new).
+* Lean 4.36.0 all modules compile; 24 new axiom reports, only
+  propext/Classical.choice/Quot.sound or none; no sorryAx.
+* `python symbolic/delta_scattering.py` independent exact SymPy
+  symbolic and numerical-rational checks passed.
+* Wolfram: source only, runtime unavailable.
