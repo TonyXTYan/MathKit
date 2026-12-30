@@ -34,10 +34,9 @@ architecture and no dependency pins beyond this skeleton.
 
 1. Make `labs/<name>/` with `lab.json`, `lab.html`, `lab.js` and `picture.svg` or `picture.webp`. The top of
    [`tools/pages/site.mjs`](../tools/pages/site.mjs) says what goes in each.
-2. Add its title, area, level, tags and related labs under `MathKit` in `labs.json` on `labs-shared`, and take that commit.
-   Its `area` is a subject of the
-  [map](subjects.md), and the tag `physics` says that physics uses it.
-   With the first lab, take `soon` for MathKit out of `kits.json` and say there what the kit can do now.
+2. Add its title, area, level, tags and related labs under `labs` in [`kit.json`](../kit.json). Its `area` is a subject of the
+   [map](subjects.md), and the tag `physics` says that physics uses it.
+   With the first lab, take `soon` out and let `can` and `use` say what the kit can do now.
 3. Run `npm test`. It fails for a lab without an entry, an entry without a lab, or a missing file.
 
 The front page, the page around the lab, its links to the documentation and to Lean, and the related labs are built
@@ -48,6 +47,9 @@ from these.
 - `main` is Tony's. Work on a branch such as `claude/<topic>-<yyyy-mm-dd>` or `codex/<topic>` and open a pull
   request. He says when it is merged. Keep changes focused and ask before hard-to-reverse choices.
 - Write in British English. Lasting documentation goes in the README or `docs/`. Call an interactive page a lab.
+- What MathKit says about itself is in [`kit.json`](../kit.json), and in no other place. Its own pages are made from it, and so is the
+  [page of all kits](https://tonyxtyan.github.io/PhysicsKits/), which says that labs are on the way until MathKit has a public site. When Tony
+  opens one, its address goes into `kits.json` on `labs-shared`, and PhysicsKits and the kits take that.
 - Pages: the site isn't published yet. Its look is shared by all the kits and kept on the branch `labs-shared` of
   [TonyXTYan.github.io](https://github.com/TonyXTYan/TonyXTYan.github.io). `tools/pages/` is a copy of it at one commit.
   Change it there, then run `node tools/pages/take.mjs CHECKOUT COMMIT`. Don't copy the pages of a sibling kit.
