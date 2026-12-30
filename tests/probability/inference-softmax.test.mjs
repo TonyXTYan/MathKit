@@ -99,3 +99,24 @@ test('finite-difference gradient and actual two-layer propagation',()=>{
   const out=denseLayer([[.5,2],[-.5,1]],[0,1],h.activation);
   assert.deepEqual(out.activation,[4,-3]);assert.equal(stableSoftmax(out.activation).prediction,0);
 });
+
+test('strict stored-input cancellation and saturated gradient',()=>{
+ const rel=(a,b)=>assert.ok(a!==0 && Math.abs(a/b-1)<3e-14,`${a} vs ${b}`);
+ for(const xs of [[1e6,1e-12,-1e6],[1e6,-1e6,1e-12],[1e-12,1e6,-1e6],[1e-12,-1e6,1e6],[-1e6,1e6,1e-12],[-1e6,1e-12,1e6]]){
+   const r=gaussianMeanLikelihood(xs,0,1e-6);rel(r.estimate,1e-12/3);rel(r.score,1);
+ }
+ rel(gaussianMeanLikelihood([1e6,-1e6],1e-12,1e-6).score,-2);
+ rel(poissonMeanLikelihood([1,0,0],1/3).score,1.6653345369377348e-16);
+ rel(denseLayer([[1000,1,-1000]],[0],[1e6,1e-8,1e6]).preActivation[0],1e-8);
+ const a=denseLayer([[1+2**-27,1],[0,0]],[0,0],[1-2**-27,-1]);
+ assert.equal(a.preActivation[0],-(2**-54));assert.equal(stableSoftmax(a.activation).prediction,1);
+ rel(denseLayer([[1,1]],[1],[1e-12,-1]).activation[0],1e-12);
+ for(const X of [[[1000],[1e-13],[-1000]],[[1e-13],[-1000],[1000]],[[-1000],[1000],[1e-13]]]){
+   const r=linearSoftmaxBatch([[0],[0]],[0,0],X,[0,0,0]);
+   rel(r.weightGradient[0][0],-1.6666666666666667e-14);rel(r.weightGradient[1][0],1.6666666666666667e-14);
+ }
+ for(const [gap,ref] of [[40,4.248354255291589e-18],[100,3.720075976020836e-44],[700,9.85967654375977e-305]]){
+   for(const label of [0,1]){const z=label===0?[0,-gap]:[-gap,0];const r=softmaxCrossEntropy(z,label);
+   rel(r.loss,ref);rel(r.gradient[label],-ref);rel(r.gradient[1-label],ref);}
+ }
+});

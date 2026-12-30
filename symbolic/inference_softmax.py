@@ -161,3 +161,24 @@ if __name__=='__main__':
     print(n,'independent high-precision inference/softmax and NumPy cases')
     print(f'seven-segment synthetic train/heldout accuracy: {acc:.3f}/{ha:.3f}; 40 train, 40 heldout, 180 steps')
     seed_coverage()
+
+# Cancellation references are evaluated from exact stored binary floats (not decimal idealisations).
+# The strict tests in each implementation use these values rather than an absolute 2e-10 floor.
+def cancellation_references():
+    from fractions import Fraction as F
+    from itertools import permutations
+    mp.mp.dps=450
+    samples=[1e6,1e-12,-1e6]
+    for order in permutations(samples):
+        acc=sum(map(F,order))
+        assert float(acc/3)==float(F(1e-12)/3)
+        assert abs(float(acc/(F(1e-6)**2))-1)<3e-16
+    a,b=F(1+2**-27),F(1-2**-27)
+    assert a*b-1==-F(1,2**54)
+    assert float(sum(map(F,[1000.,1e-13,-1000.]))*F(-1,6))==-1.6666666666666667e-14
+    lam=F(1/3);assert float((1-3*lam)/lam)==1.6653345369377348e-16
+    for gap in (40,100,700):
+        t=mp.exp(-gap);loss=mp.log1p(t);grad=-t/(1+t)
+        assert loss>0 and grad<0
+        print('strict saturation reference',gap,float(loss),float(grad))
+if __name__=='__main__':cancellation_references()

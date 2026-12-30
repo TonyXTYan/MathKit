@@ -2,8 +2,24 @@
 type Res<T>=Result<T,&'static str>;
 const Z95:f64=1.959963984540054;
 fn bound(x:f64,lo:f64,hi:f64)->Res<f64>{if x.is_finite()&&x>=lo&&x<=hi{Ok(x)}else{Err("numeric bound")}}
+// Scaled error-free product expansions for bounded stored inputs.
+const SCALE:f64=340282366920938463463374607431768211456.;
+const UNSCALE:f64=8.636168555094445e-78;
+fn grow(e:Vec<f64>,x:f64)->Vec<f64>{
+    let mut out=Vec::new();let mut q=x;
+    for v in e{let t=q+v;let b=t-q;let low=(q-(t-b))+(v-b);if low!=0.{out.push(low)}q=t;}
+    if q!=0.{out.push(q)}out
+}
 fn ksum(xs:impl IntoIterator<Item=f64>)->f64{
-    let(mut s,mut c)=(0.,0.);for x in xs{let y=x-c;let t=s+y;c=(t-s)-y;s=t} s
+    let mut e=Vec::new();for x in xs{e=grow(e,x);}e.iter().sum()
+}
+fn addprod(e:Vec<f64>,x:f64,y:f64)->Vec<f64>{
+    let(a,b)=(x*SCALE,y*SCALE);if a==0.||b==0.{return e}
+    let p=a*b;grow(grow(e,a.mul_add(b,-p)),p)
+}
+fn scaledtotal(e:Vec<f64>,d:f64)->f64{(ksum(e)/d)*UNSCALE}
+fn dot(xs:impl IntoIterator<Item=(f64,f64)>,bias:f64,d:f64)->f64{
+    let mut e=addprod(Vec::new(),bias,1.);for(a,b)in xs{e=addprod(e,a,b)}scaledtotal(e,d)
 }
 fn gaussian_obs(xs:&[f64])->Res<()>{
     if !(1..=4096).contains(&xs.len()){return Err("observation shape")}
@@ -21,7 +37,7 @@ pub fn gaussian_mean_likelihood(xs:&[f64],mu:f64,sigma:f64)->Res<Gaussian>{
     let sq=ksum(xs.iter().map(|x|((x-mu)/sigma).powi(2)));
     Ok(Gaussian{count:n,estimate:ksum(xs.iter().copied())/nf,
         log_likelihood:-nf*(sigma.ln()+0.5*(2.*std::f64::consts::PI).ln())-0.5*sq,
-        score:ksum(xs.iter().map(|x|x-mu))/(sigma*sigma),fisher_information:nf/(sigma*sigma),standard_error:sigma/nf.sqrt()})
+        score:dot(xs.iter().map(|x|(*x,1.)).chain(std::iter::once((mu,-nf))),0.,sigma*sigma),fisher_information:nf/(sigma*sigma),standard_error:sigma/nf.sqrt()})
 }
 pub fn gaussian_mean_fit(xs:&[f64],sigma:f64)->Res<(Gaussian,[f64;2])>{
     gaussian_obs(xs)?;let mu=ksum(xs.iter().copied())/xs.len()as f64;let r=gaussian_mean_likelihood(xs,mu,sigma)?;
@@ -42,7 +58,7 @@ pub fn poisson_mean_likelihood(xs:&[u32],lam:f64)->Res<Poisson>{
     let max=*xs.iter().max().unwrap()as usize;let mut fac=vec![0.;max+1];
     for i in 1..=max{fac[i]=fac[i-1]+(i as f64).ln();}
     Ok(Poisson{count:n,total,estimate,log_likelihood:Some(ksum(xs.iter().map(|k|*k as f64*lam.ln()-lam-fac[*k as usize]))),
-       score:Some(total as f64/lam-n as f64),fisher_information:Some(n as f64/lam),standard_error:Some((lam/n as f64).sqrt()),status:PoissonStatus::Interior})
+       score:Some(dot([(lam,-(n as f64))],total as f64,lam)),fisher_information:Some(n as f64/lam),standard_error:Some((lam/n as f64).sqrt()),status:PoissonStatus::Interior})
 }
 pub fn poisson_mean_fit(xs:&[u32])->Res<Poisson>{poisson_obs(xs)?;let total:u64=xs.iter().map(|x|*x as u64).sum();poisson_mean_likelihood(xs,total as f64/xs.len()as f64)}
 fn vector(v:&[f64],min:usize,max:usize,limit:f64,len:Option<usize>)->Res<()>{
@@ -59,13 +75,13 @@ pub fn stable_softmax(logits:&[f64])->Res<Softmax>{
     vector(logits,2,16,1e12,None)?;
     let m=logits.iter().copied().fold(f64::NEG_INFINITY,f64::max);
     let shifted:Vec<_>=logits.iter().map(|x|x-m).collect();let ex:Vec<_>=shifted.iter().map(|x|x.exp()).collect();
-    let den=ksum(ex.iter().copied());let logd=den.ln();
+    let anchor=logits.iter().position(|x|*x==m).unwrap();let tail=ksum(ex.iter().enumerate().filter(|(i,_)|*i!=anchor).map(|(_,x)|*x));let den=1.+tail;let logd=tail.ln_1p();
     Ok(Softmax{probabilities:ex.iter().map(|x|x/den).collect(),log_probabilities:shifted.iter().map(|x|x-logd).collect(),
        prediction:logits.iter().position(|x|*x==m).unwrap(),max_logit:m,log_normalizer_offset:logd})
 }
 pub fn softmax_cross_entropy(logits:&[f64],label:usize)->Res<CrossEntropy>{
     let r=stable_softmax(logits)?;if label>=logits.len(){return Err("label bound")}
-    let gradient=r.probabilities.iter().enumerate().map(|(i,p)|p-if i==label{1.}else{0.}).collect();
+    let gradient=r.probabilities.iter().enumerate().map(|(i,p)|if i==label{-ksum(r.probabilities.iter().enumerate().filter(|(j,_)|*j!=label).map(|(_,v)|*v))}else{*p}).collect();
     Ok(CrossEntropy{loss:-r.log_probabilities[label],softmax:r,gradient})
 }
 fn parameters(w:&[Vec<f64>],b:&[f64],minclasses:usize)->Res<usize>{
@@ -74,7 +90,7 @@ fn parameters(w:&[Vec<f64>],b:&[f64],minclasses:usize)->Res<usize>{
     vector(b,minclasses,16,1000.,Some(w.len()))?;Ok(d)
 }
 fn affine(w:&[Vec<f64>],b:&[f64],x:&[f64])->Vec<f64>{
-    w.iter().zip(b).map(|(r,bi)|bi+ksum(r.iter().zip(x).map(|(v,z)|v*z))).collect()
+    w.iter().zip(b).map(|(r,bi)|dot(r.iter().zip(x).map(|(v,z)|(*v,*z)),*bi,1.)).collect()
 }
 #[derive(Clone,Copy,Debug)]
 pub enum Activation{Linear,Relu}
@@ -94,14 +110,14 @@ pub fn linear_softmax_batch(w:&[Vec<f64>],b:&[f64],features:&[Vec<f64>],labels:&
     let d=parameters(w,b,2)?;let n=features.len();let k=w.len();
     if !(1..=512).contains(&n)||labels.len()!=n||labels.iter().any(|y|*y>=k){return Err("batch shape or label")}
     for x in features{vector(x,1,64,1000.,Some(d))?;}
-    let mut g=vec![vec![0.;d];k];let mut bg=vec![0.;k];let(mut loss,mut correct,mut norm)=(0.,0,0.);
+    let mut g=vec![vec![Vec::<f64>::new();d];k];let mut bg=vec![Vec::<f64>::new();k];let(mut losses,mut correct,mut norm)=(Vec::new(),0,0.);
     for(x,y)in features.iter().zip(labels){
-        let r=softmax_cross_entropy(&affine(w,b,x),*y)?;loss+=r.loss;correct+=usize::from(r.softmax.prediction==*y);
+        let r=softmax_cross_entropy(&affine(w,b,x),*y)?;losses.push(r.loss);correct+=usize::from(r.softmax.prediction==*y);
         norm+=1.+ksum(x.iter().map(|v|v*v));
-        for i in 0..k{bg[i]+=r.gradient[i];for j in 0..d{g[i][j]+=r.gradient[i]*x[j]}}
+        for i in 0..k{bg[i]=addprod(std::mem::take(&mut bg[i]),r.gradient[i],1.);for j in 0..d{g[i][j]=addprod(std::mem::take(&mut g[i][j]),r.gradient[i],x[j]);}}
     }
-    let nf=n as f64;for row in &mut g{for x in row{*x/=nf}}for x in &mut bg{*x/=nf}
-    Ok(Batch{mean_loss:loss/nf,accuracy:correct as f64/nf,weight_gradient:g,bias_gradient:bg,safe_rate:nf/norm,prediction_count:correct,count:n})
+    let nf=n as f64;let g=g.into_iter().map(|r|r.into_iter().map(|e|scaledtotal(e,nf)).collect()).collect();let bg=bg.into_iter().map(|e|scaledtotal(e,nf)).collect();
+    Ok(Batch{mean_loss:ksum(losses)/nf,accuracy:correct as f64/nf,weight_gradient:g,bias_gradient:bg,safe_rate:nf/norm,prediction_count:correct,count:n})
 }
 pub fn linear_softmax_step(w:&[Vec<f64>],b:&[f64],features:&[Vec<f64>],labels:&[usize],eta:f64)->Res<(Vec<Vec<f64>>,Vec<f64>,Batch)>{
     let r=linear_softmax_batch(w,b,features,labels)?;bound(eta,f64::from_bits(1),r.safe_rate)?;
@@ -187,5 +203,27 @@ mod tests{
         compare(&[r.accuracy,hr.accuracy,r.mean_loss,hr.mean_loss],&meta[2..6]);
         let predict=|x:&Vec<f64>|stable_softmax(&dense_layer(&w,&b,x,Activation::Linear).unwrap().activation).unwrap().prediction as f64;
         assert_eq!(x.iter().map(predict).collect::<Vec<_>>(),vals(s[4]));assert_eq!(h.iter().map(predict).collect::<Vec<_>>(),vals(s[5]));
+    }
+
+    #[test]fn strict_cancellation(){
+        fn rel(a:f64,b:f64){assert!(a!=0.&&(a/b-1.).abs()<3e-14,"{} vs {}",a,b)}
+        for x in [[1e6,1e-12,-1e6],[1e6,-1e6,1e-12],[1e-12,1e6,-1e6],[1e-12,-1e6,1e6],[-1e6,1e6,1e-12],[-1e6,1e-12,1e6]]{
+            let r=gaussian_mean_likelihood(&x,0.,1e-6).unwrap();rel(r.estimate,1e-12/3.);rel(r.score,1.);
+        }
+        rel(gaussian_mean_likelihood(&[1e6,-1e6],1e-12,1e-6).unwrap().score,-2.);
+        rel(poisson_mean_likelihood(&[1,0,0],1./3.).unwrap().score.unwrap(),1.6653345369377348e-16);
+        rel(dense_layer(&[vec![1000.,1.,-1000.]],&[0.],&[1e6,1e-8,1e6],Activation::Linear).unwrap().pre_activation[0],1e-8);
+        let a=dense_layer(&[vec![1.+2f64.powi(-27),1.],vec![0.,0.]],&[0.,0.],&[1.-2f64.powi(-27),-1.],Activation::Linear).unwrap();
+        assert_eq!(a.pre_activation[0],-2f64.powi(-54));assert_eq!(stable_softmax(&a.activation).unwrap().prediction,1);
+        rel(dense_layer(&[vec![1.,1.]],&[1.],&[1e-12,-1.],Activation::Linear).unwrap().activation[0],1e-12);
+        for x in [[1000.,1e-13,-1000.],[1e-13,-1000.,1000.],[-1000.,1000.,1e-13]]{
+            let r=linear_softmax_batch(&[vec![0.],vec![0.]],&[0.,0.],&x.map(|v|vec![v]),&[0,0,0]).unwrap();
+            rel(r.weight_gradient[0][0],-1.6666666666666667e-14);rel(r.weight_gradient[1][0],1.6666666666666667e-14);
+        }
+        for(gap,reference)in [(40.,4.248354255291589e-18),(100.,3.720075976020836e-44),(700.,9.85967654375977e-305)]{
+            for label in 0..2{let z=if label==0{[0.,-gap]}else{[-gap,0.]};let r=softmax_cross_entropy(&z,label).unwrap();
+                rel(r.loss,reference);rel(r.gradient[label],-reference);rel(r.gradient[1-label],reference);
+            }
+        }
     }
 }

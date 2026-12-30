@@ -20,8 +20,7 @@ with respect to μ), Fisher information I and standard error of the mean:
     μ_hat = Σ_i x_i/n, I(μ)=n/σ², SE=σ/√n.
 
 The log-likelihood is computed on standardized residuals, not by
-subtracting raw large squares. Compensated sums are used for mean,
-residuals and squared residuals. `gaussianMeanFit` evaluates at the
+subtracting raw large squares. Nonoverlapping expansions preserve the signed sum for the mean. The score is evaluated as the equivalent exact numerator Σxᵢ−nμ divided by σ², not as a sum of individually rounded residuals. Squared residuals use an expanded scalar sum. `gaussianMeanFit` evaluates at the
 sample estimate and returns the 95% interval μ_hat±1.959963984540054 SE.
 For independent Gaussian observations with known σ this is a
 normal-theory confidence interval with nominal 95% coverage (not a
@@ -37,7 +36,7 @@ and positive λ∈[10^−6,10^6], evaluating
     ℓ(λ)=Σ_i(k_i log λ−λ−log(k_i!))
     score=Σ_i k_i/λ−n, I(λ)=n/λ, SE=√(λ/n).
 
-The factorial logs are tabulated once up to the largest count via a
+The interior score uses the equivalent (Σkᵢ−nλ)/λ with a product residual, so a stored mean near the exact MLE need not report a false zero. The factorial logs are tabulated once up to the largest count via a
 finite sum, not huge factorials. `poissonMeanFit` evaluates at
 λ_hat=Σ_i k_i/n; its interior SE is the plug-in value. At λ=0,
 all-zero observations have log-likelihood 0 and status zero-boundary;
@@ -53,8 +52,7 @@ Poisson confidence interval or small-count coverage is asserted.
 returns a snapshot of input, exact computed affine preactivation,
 and activation vector. Weight matrix is rows (output units) ×
 columns (input features); 1–16 outputs and 1–64 features.
-Weights/bias finite ±1000; input finite ±10^6. The dot sums use
-compensated arithmetic. Multiple layers can be composed by passing
+Weights/bias finite ±1000; input finite ±10^6. The dot sums, including bias, retain product residuals in a nonoverlapping expansion. Multiple layers can be composed by passing
 the previous activation to the next one within declared bounds.
 All outputs are snapshots rather than a decorative approximation;
 the input matrices are not mutated by a layer or training step.
@@ -76,8 +74,7 @@ m=max logits before exponentiation, with positive denominator
 prediction (smallest zero-based index for ties), maxLogit and
 logNormalizerOffset. The log probabilities are computed directly
 from shifted logits minus log denominator, not log of potentially
-underflowed probabilities. Cross-entropy for one class y returns
-loss −log p_y and gradient p−onehot(y), even if p_y rounds to zero.
+underflowed probabilities. The log denominator uses log1p of the sum of exponentials excluding one maximal term, so a confident prediction can retain a nonzero loss even when p_y rounds to 1. Cross-entropy for one class y returns loss −log p_y and gradient p−onehot(y). The target component is computed as minus the sum of other probabilities, avoiding subtraction from 1.
 Logits are not calibrated class probabilities and the synthetic
 accuracy is not measured generalisation to real handwritten data.
 
@@ -89,7 +86,7 @@ Shapes: K=2–16 classes, d=1–64 features, n=1–512 examples,
 feature vectors within ±1000, labels integers in [0,K−1].
 Cross-entropy is convex in this affine parameterisation; no matrix
 inverse is needed, and rank deficiency does not invalidate the
-gradient (unique minimizer is not asserted).
+gradient (unique minimizer is not asserted). Batch weight/bias gradient accumulators use signed product expansions before averaging.
 
 The exact reference update is
 
@@ -151,7 +148,7 @@ shift-scale invariance, onehot/logit gradient, conditional log/exp
 derivative identity, affine arithmetic and batch gradient
 direction, covariance nonnegativity and upper bound, finite
 Cauchy–Schwarz, augmented feature-norm batch Hessian bound,
-safe-rate identity and conditional descent. Standard calculus
+safe-rate identity and conditional descent, exact Poisson numerator, anchored denominator and target-gradient complement identities. Standard calculus
 exp/log differentiation and statistical model moments are
 stated hypotheses; no formal binary64 or elementary distribution
 coverage proof, no general neural-network generalization theorem.
@@ -171,7 +168,7 @@ known model, not a new production RNG path or a guarantee for other
 likelihoods. The earlier finite-probability sampling draft is
 independent; a later integration can reuse that RNG.
 
-Parity tolerance 2×10^−10 max(1,|reference|), plus explicit
+Strict independent exact stored-input and 450-digit cancellation checks include score cancellation under all sample permutations, a near-MLE Poisson numerator, an affine product residual of −2⁻⁵⁴, cancelling batch gradients and correct-class loss/gradient at gaps 40, 100 and 700. The four machine ports scale both factors by 2¹²⁸ before product transforms to protect relevant small products, then round the reduced expansion; WL instead uses exact rational arithmetic on stored inputs for these cancellation-sensitive reductions (source-only). No claim is made of correctly rounded transcendental values, universal relative accuracy for ill-conditioned/subnormal answers, or an exact floating-point proof. Ordinary parity tolerance 2×10^−10 max(1,|reference|), plus explicit
 scale-aware score tolerance for rounded Gaussian mean fit;
 finite differences for unsaturated classifier tested to 10^−8.
 Full commands:
@@ -184,9 +181,7 @@ Full commands:
 - Optional `wolframscript -file tests/inference_softmax.wl` supplied
   but runtime absent and **unrun**.
 
-Local informational CPU median: 101.64 ms for the 180-step synthetic
-training reference, Node 24.24.0 on AMD EPYC 9V74, seven measured runs
-after warm-up (98.21–134.84 ms). No GPU/SIMD speedup claim; this tiny
+Corrected local informational CPU median: 327.43 ms for the 180-step synthetic training reference, Node 24.24.0, AMD EPYC 9V74, seven measured runs after warm-up (304.95–502.66 ms). This is a local observation, not a cross-platform performance comparison. No GPU/SIMD speedup claim; this tiny
 bounded educational model is cheap on CPU. Larger batched matrices,
 real handwriting/image datasets and trained neural-network paths
 would warrant validated SIMD/WebGPU kernels and measured parity.

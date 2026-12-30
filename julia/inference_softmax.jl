@@ -7,9 +7,32 @@ function bound(x,lo,hi)
     Float64(x)
 end
 intbound(x,lo,hi)=x isa Integer&&!(x isa Bool)&&lo<=x<=hi ? Int(x) : throw(ArgumentError("integer bound"))
+# Scaled error-free transforms within the bounded binary64 domain.
+const SCALE=2.0^128
+const UNSCALE=2.0^-256
+function grow(e,x)
+    out=Float64[];q=x
+    for v in e
+        t=q+v;b=t-q;low=(q-(t-b))+(v-b)
+        low!=0&&push!(out,low);q=t
+    end
+    q!=0&&push!(out,q);out
+end
 function ksum(xs)
-    s=c=0.
-    for x in xs;y=x-c;t=s+y;c=(t-s)-y;s=t;end;s
+    e=Float64[]
+    for x in xs;e=grow(e,x);end
+    sum(e;init=0.)
+end
+function addprod(e,x,y)
+    a=x*SCALE;b=y*SCALE
+    (a==0||b==0)&&return e
+    p=a*b;grow(grow(e,fma(a,b,-p)),p)
+end
+scaledtotal(e,divisor=1.)=(ksum(e)/divisor)*UNSCALE
+function exactdot(x,y,bias=0.,divisor=1.)
+    e=addprod(Float64[],bias,1.)
+    for (a,b) in zip(x,y);e=addprod(e,a,b);end
+    scaledtotal(e,divisor)
 end
 function observations(xs,poisson=false)
     xs isa AbstractVector&&1<=length(xs)<=4096||throw(ArgumentError("observation shape"))
@@ -18,7 +41,7 @@ end
 function gaussian(xs,mu,sigma)
     mu=bound(mu,-1e6,1e6);sigma=bound(sigma,1e-6,1e6);n=length(xs);r=xs.-mu
     (count=n,estimate=ksum(xs)/n,logLikelihood=-n*(log(sigma)+.5*log(2*pi))-.5*ksum((x/sigma)^2 for x in r),
-     score=ksum(r)/(sigma*sigma),fisherInformation=n/(sigma*sigma),standardError=sigma/sqrt(n))
+     score=exactdot([xs;mu],[ones(n);-n],0.,sigma*sigma),fisherInformation=n/(sigma*sigma),standardError=sigma/sqrt(n))
 end
 gaussian_mean_likelihood(xs,mu,sigma)=gaussian(observations(xs),mu,sigma)
 function gaussian_mean_fit(xs,sigma)
@@ -33,7 +56,7 @@ function poisson(xs,lam)
     fac=zeros(Float64,maximum(xs)+1)
     for i in 1:maximum(xs);fac[i+1]=fac[i]+log(i);end
     (count=n,total=total,estimate=estimate,logLikelihood=ksum(k*log(lam)-lam-fac[k+1] for k in xs),
-     score=total/lam-n,fisherInformation=n/lam,standardError=sqrt(lam/n),status="interior")
+     score=exactdot([lam],[-n],total,lam),fisherInformation=n/lam,standardError=sqrt(lam/n),status="interior")
 end
 poisson_mean_likelihood(xs,lam)=poisson(observations(xs,true),lam)
 function poisson_mean_fit(xs)
@@ -44,12 +67,12 @@ function vector(v,minlen,maxlen,limit,len=nothing)
     [bound(x,-limit,limit) for x in v]
 end
 function soft(logits,label=nothing)
-    z=vector(logits,2,16,1e12);m=maximum(z);shift=z.-m;ex=exp.(shift);den=ksum(ex);logd=log(den)
+    z=vector(logits,2,16,1e12);m=maximum(z);shift=z.-m;ex=exp.(shift);anchor=findfirst(==(m),z);tail=ksum(ex[i] for i in eachindex(ex) if i!=anchor);den=1+tail;logd=log1p(tail)
     p=ex./den;lp=shift.-logd;prediction=findfirst(==(m),z)-1
     r=(probabilities=p,logProbabilities=lp,prediction=prediction,maxLogit=m,logNormalizerOffset=logd)
     label===nothing&&return r
     label=intbound(label,0,length(z)-1)
-    merge(r,(loss=-lp[label+1],gradient=[p[i]-(i-1==label) for i in eachindex(p)]))
+    merge(r,(loss=-lp[label+1],gradient=[i-1==label ? -ksum(p[j] for j in eachindex(p) if j!=i) : p[i] for i in eachindex(p)]))
 end
 stable_softmax(z)=soft(z)
 softmax_cross_entropy(z,label)=soft(z,intbound(label,0,15))
@@ -58,7 +81,7 @@ function parameters(weights,bias,minclasses=1)
     d=length(weights[1]);w=[vector(r,1,64,1000,d) for r in weights];b=vector(bias,minclasses,16,1000,length(w))
     w,b,d
 end
-affine(w,b,x)=[b[i]+ksum(w[i][j]*x[j] for j in eachindex(x)) for i in eachindex(w)]
+affine(w,b,x)=[exactdot(w[i],x,b[i]) for i in eachindex(w)]
 function dense_layer(weights,bias,input,activation="linear")
     w,b,d=parameters(weights,bias);x=vector(input,1,64,1e6,d)
     activation in ("linear","relu")||throw(ArgumentError("unknown activation"))
@@ -67,15 +90,15 @@ end
 function batch(w,b,d,features,labels)
     features isa AbstractVector&&1<=length(features)<=512&&labels isa AbstractVector&&length(labels)==length(features)||throw(ArgumentError("batch shape"))
     X=[vector(x,1,64,1000,d) for x in features];Y=[intbound(y,0,length(w)-1) for y in labels]
-    n=length(X);K=length(w);G=[zeros(Float64,d) for _ in w];B=zeros(Float64,K);loss=0.;correct=0;norm=0.
+    n=length(X);K=length(w);G=[[Float64[] for _ in 1:d] for _ in w];B=[Float64[] for _ in 1:K];losses=Float64[];correct=0;norm=0.
     for (x,y) in zip(X,Y)
-        r=soft(affine(w,b,x),y);loss+=r.loss;correct+=r.prediction==y;norm+=1+ksum(v*v for v in x)
+        r=soft(affine(w,b,x),y);push!(losses,r.loss);correct+=r.prediction==y;norm+=1+ksum(v*v for v in x)
         for k in 1:K
-            B[k]+=r.gradient[k]
-            for j in 1:d;G[k][j]+=r.gradient[k]*x[j];end
+            B[k]=addprod(B[k],r.gradient[k],1.)
+            for j in 1:d;G[k][j]=addprod(G[k][j],r.gradient[k],x[j]);end
         end
     end
-    (meanLoss=loss/n,accuracy=correct/n,weightGradient=[r./n for r in G],biasGradient=B./n,
+    (meanLoss=ksum(losses)/n,accuracy=correct/n,weightGradient=[[scaledtotal(v,n) for v in r] for r in G],biasGradient=[scaledtotal(v,n) for v in B],
      safeRate=n/norm,predictionCount=correct,count=n)
 end
 function linear_softmax_batch(weights,bias,features,labels)

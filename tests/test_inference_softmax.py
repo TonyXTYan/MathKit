@@ -66,3 +66,22 @@ class InferenceTests(unittest.TestCase):
         self.compare([r['accuracy'],h['accuracy'],r['meanLoss'],h['meanLoss']],[acc,ha,loss,hl])
         def predict(x):return stable_softmax(dense_layer(W,B,x)['activation'])['prediction']
         self.assertEqual([predict(x) for x in X],vals(pred));self.assertEqual([predict(x) for x in H],vals(hpred))
+
+    def test_strict_cancellation(self):
+        from itertools import permutations
+        def rel(a,b):self.assertTrue(a!=0 and abs(a/b-1)<3e-14,f'{a} vs {b}')
+        for xs in permutations([1e6,1e-12,-1e6]):
+            r=gaussian_mean_likelihood(xs,0,1e-6);rel(r['estimate'],1e-12/3);rel(r['score'],1.)
+        rel(gaussian_mean_likelihood([1e6,-1e6],1e-12,1e-6)['score'],-2.)
+        rel(poisson_mean_likelihood([1,0,0],1/3)['score'],1.6653345369377348e-16)
+        rel(dense_layer([[1000,1,-1000]],[0],[1e6,1e-8,1e6])['preActivation'][0],1e-8)
+        a=dense_layer([[1+2**-27,1],[0,0]],[0,0],[1-2**-27,-1])
+        self.assertEqual(a['preActivation'][0],-2**-54);self.assertEqual(stable_softmax(a['activation'])['prediction'],1)
+        rel(dense_layer([[1,1]],[1],[1e-12,-1])['activation'][0],1e-12)
+        for xs in permutations([1000.,1e-13,-1000.]):
+            r=linear_softmax_batch([[0],[0]],[0,0],[[x] for x in xs],[0,0,0])
+            rel(r['weightGradient'][0][0],-1.6666666666666667e-14);rel(r['weightGradient'][1][0],1.6666666666666667e-14)
+        for gap,ref in [(40,4.248354255291589e-18),(100,3.720075976020836e-44),(700,9.85967654375977e-305)]:
+            for label in (0,1):
+                r=softmax_cross_entropy([0,-gap] if label==0 else [-gap,0],label)
+                rel(r['loss'],ref);rel(r['gradient'][label],-ref);rel(r['gradient'][1-label],ref)

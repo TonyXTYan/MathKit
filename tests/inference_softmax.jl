@@ -83,3 +83,21 @@ end
     predict(x)=stable_softmax(dense_layer(W,B,x).activation).prediction
     @test predict.(X)==vals(pred);@test predict.(H)==vals(hpred)
 end
+
+@testset "strict stored cancellation" begin
+  rel(a,b)=@test a!=0 && abs(a/b-1)<3e-14
+  for x in ([1e6,1e-12,-1e6],[1e6,-1e6,1e-12],[1e-12,1e6,-1e6],[1e-12,-1e6,1e6],[-1e6,1e6,1e-12],[-1e6,1e-12,1e6])
+    r=gaussian_mean_likelihood(x,0,1e-6);rel(r.estimate,1e-12/3);rel(r.score,1.)
+  end
+  rel(gaussian_mean_likelihood([1e6,-1e6],1e-12,1e-6).score,-2.)
+  rel(poisson_mean_likelihood([1,0,0],1/3).score,1.6653345369377348e-16)
+  rel(dense_layer([[1000,1,-1000]],[0],[1e6,1e-8,1e6]).preActivation[1],1e-8)
+  a=dense_layer([[1+2.0^-27,1],[0,0]],[0,0],[1-2.0^-27,-1]);@test a.preActivation[1]==-2.0^-54;@test stable_softmax(a.activation).prediction==1
+  rel(dense_layer([[1,1]],[1],[1e-12,-1]).activation[1],1e-12)
+  for x in ([1000.,1e-13,-1000.],[1e-13,-1000.,1000.],[-1000.,1000.,1e-13])
+    r=linear_softmax_batch([[0],[0]],[0,0],[[v] for v in x],[0,0,0]);rel(r.weightGradient[1][1],-1.6666666666666667e-14);rel(r.weightGradient[2][1],1.6666666666666667e-14)
+  end
+  for (gap,ref) in ((40.,4.248354255291589e-18),(100.,3.720075976020836e-44),(700.,9.85967654375977e-305)), label in 0:1
+    r=softmax_cross_entropy(label==0 ? [0.,-gap] : [-gap,0.],label);rel(r.loss,ref);rel(r.gradient[label+1],-ref);rel(r.gradient[2-label],ref)
+  end
+end

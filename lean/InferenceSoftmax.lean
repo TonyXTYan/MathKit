@@ -599,4 +599,42 @@ theorem poisson_fisher_variance (lambda : Rat) (n : Nat) (hn : 0<n) (hl : lambda
   have hn' : (0:Rat)<(n:Rat) := Rat.natCast_lt_natCast.mpr hn
   grind
 
+/- Exact reformulations of the cancellation-sensitive implementations.
+   These identities are not a floating-point error bound. -/
+theorem poisson_score_numerator (s lambda : Rat) (n : Nat) (hl : lambda≠0) :
+    poissonScore s lambda n=(s-(n:Rat)*lambda)/lambda := by
+  unfold poissonScore
+  grind
+
+def otherProbability (w : Nat → Rat) (n label : Nat) :=
+  total (fun i => if i=label then 0 else normalized w n i) n
+
+theorem target_gradient_complement (w : Nat → Rat) (n label : Nat)
+    (h : total w n≠0) (hl : label<n) :
+    logitGradient w n label label = -otherProbability w n label := by
+  have he : total (fun i => normalized w n i) n =
+      total (fun i => (if i=label then 0 else normalized w n i)
+                       + normalized w n label * onehot label i) n := by
+    apply total_congr
+    intro i hi
+    by_cases hi' : i=label
+    · subst i; simp [onehot] <;> grind
+    · simp [onehot,hi'] <;> grind
+  rw [total_add,total_scale,onehot_sum label n hl,normalized_sum w n h] at he
+  unfold logitGradient otherProbability
+  simp [onehot] <;> grind
+
+theorem anchored_weight_total (w : Nat → Rat) (n label : Nat)
+    (hl : label<n) (ha : w label=1) :
+    total w n = 1+total (fun i => if i=label then 0 else w i) n := by
+  have he : total w n =
+      total (fun i => (if i=label then 0 else w i)+onehot label i) n := by
+    apply total_congr
+    intro i hi
+    by_cases hi' : i=label
+    · subst i; simp [onehot,ha] <;> grind
+    · simp [onehot,hi'] <;> grind
+  rw [he,total_add,onehot_sum label n hl]
+  grind
+
 end MathKit.InferenceSoftmax

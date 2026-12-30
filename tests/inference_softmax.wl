@@ -63,4 +63,20 @@ If[r===$Failed||hr===$Failed,errors++,AppendTo[actual,r["meanLoss"]];compare[act
  compare[(StableSoftmax[DenseLayer[ww,bb,#]["activation"]]["prediction"])&/@held[[All,2]],vals[hpred]]];
 If[GaussianMeanLikelihood[{},0,1]=!=$Failed||PoissonMeanFit[{-1}]=!=$Failed||
  LinearSoftmaxStep[{{0},{0}},{0,0},{{1}},{0},1]=!=$Failed,errors++];
+(* Strict relative checks, no broad absolute tolerance that could hide these regressions. *)
+strict[a_,b_]:=If[!TrueQ[isStored[a]!=0&&Abs[isStored[a]/isStored[b]-1]<3 10^-14],errors++];
+Do[r=GaussianMeanLikelihood[x,0,10^-6];strict[r["estimate"],N[10^-12/3]];strict[r["score"],1],
+ {x,Permutations[{10.^6,10.^-12,-10.^6}]}];
+strict[GaussianMeanLikelihood[{10.^6,-10.^6},10.^-12,10.^-6]["score"],-2];
+strict[PoissonMeanLikelihood[{1,0,0},N[1/3]]["score"],1.6653345369377348*^-16];
+strict[DenseLayer[{{1000,1,-1000}},{0},{10.^6,10.^-8,10.^6}]["preActivation"][[1]],10.^-8];
+r=DenseLayer[{{1+2.^-27,1},{0,0}},{0,0},{1-2.^-27,-1}];
+If[isStored[r["preActivation"][[1]]]!=-2^-54||StableSoftmax[r["activation"]]["prediction"]!=1,errors++];
+strict[DenseLayer[{{1,1}},{1},{10.^-12,-1}]["activation"][[1]],10.^-12];
+Do[r=LinearSoftmaxBatch[{{0},{0}},{0,0},List /@ x,{0,0,0}];
+ strict[r["weightGradient"][[1,1]],-1.6666666666666667*^-14];strict[r["weightGradient"][[2,1]],1.6666666666666667*^-14],
+ {x,Permutations[{1000.,10.^-13,-1000.}]}];
+Do[{gap,ref}=pair;r=SoftmaxCrossEntropy[If[label==0,{0,-gap},{-gap,0}],label];
+ strict[r["loss"],ref];strict[r["gradient"][[label+1]],-ref];strict[r["gradient"][[2-label]],ref],
+ {pair,{{40,4.248354255291589*^-18},{100,3.720075976020836*^-44},{700,9.85967654375977*^-305}}},{label,0,1}];
 If[errors>0,Print[errors," failed"];Exit[1],Print["inference and synthetic classifier fixtures passed"];Exit[0]];
