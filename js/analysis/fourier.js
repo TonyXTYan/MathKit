@@ -32,6 +32,21 @@ export function lissajous(t, p, q, phase = 0) {
   return { x: Math.sin(angle(p, t) + finite(phase)), y: Math.sin(angle(q, t)) };
 }
 
+// Neumaier compensation retains small residuals after large cancellation.
+function compensatedPush(s, c, v) {
+  const t=s+v;
+  return [t,c+(Math.abs(s)>=Math.abs(v)?(s-t)+v:(v-t)+s)];
+}
+function rootPair(index,n) {
+  const r=((index%n)+n)%n;
+  if(r===0)return [1,0];
+  if(2*r===n)return [-1,0];
+  if(4*r===n)return [0,1];
+  if(4*r===3*n)return [0,-1];
+  const a=tau*(2*r>n?r-n:r)/n;
+  return [Math.cos(a),Math.sin(a)];
+}
+
 /**
  * Direct complex DFT for small, evenly spaced sample sets, omitting the repeated endpoint.
  * c_k = (1/N) Σ z_j exp(−2πi kj/N). The even Nyquist bin is assigned positive frequency.
@@ -45,15 +60,17 @@ export function fourierCoefficients(samples) {
   }
   return Array.from({ length: n }, (_, bin) => {
     const k = bin <= n / 2 ? bin : bin - n;
-    let x = 0, y = 0;
+    let x=0,y=0,xc=0,yc=0;
     for (let j = 0; j < n; j++) {
-      const a = tau * ((k * j) % n) / n;
-      const c = Math.cos(a), s = Math.sin(a);
+      const [c,s]=rootPair(k*j,n);
       const point = samples[j];
-      x += point.x * c + point.y * s;
-      y += point.y * c - point.x * s;
+      // Accumulate products separately, avoiding cancellation within each term.
+      [x,xc]=compensatedPush(x,xc,point.x*c);
+      [x,xc]=compensatedPush(x,xc,point.y*s);
+      [y,yc]=compensatedPush(y,yc,point.y*c);
+      [y,yc]=compensatedPush(y,yc,-point.x*s);
     }
-    return { k, x: finite(x / n), y: finite(y / n) };
+    return { k, x: finite((x+xc) / n), y: finite((y+yc) / n) };
   });
 }
 

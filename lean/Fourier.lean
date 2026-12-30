@@ -166,4 +166,66 @@ theorem invert (w v x : Nat → K) (n i : Nat) (hn : (Nat.cast n : K) ≠ 0) (hi
         grind
   rw [select n (by omega), ite_eq_left hi]
 
+/- Real-spectrum consumers reuse the transform and its inverse above.
+   Bilinear Parseval is the complex-conjugate identity when y and w are
+   respectively the conjugates of x and v. -/
+theorem total_div (f : Nat → K) (n : Nat) (a : K) :
+    total (fun k => f k / a) n = total f n / a := by
+  induction n with
+  | zero => simp only [total]; grind
+  | succ n ih => simp only [total, ih]; grind
+
+theorem adjoint (v x c : Nat → K) (n : Nat) :
+    total (fun k => coefficient v x n k * c k) n =
+      total (fun j => x j * synthesise v c n j) n / (Nat.cast n : K) := by
+  have expand (k : Nat) : coefficient v x n k * c k =
+      total (fun j => (v j ^ k * x j * c k) / (Nat.cast n : K)) n := by
+    unfold coefficient
+    rw [← total_div, ← total_scale]
+    congr 1
+    funext j
+    grind
+  simp only [expand]
+  rw [swap, ← total_div]
+  congr 1
+  funext j
+  rw [total_div]
+  unfold synthesise
+  have h : total (fun k => v j ^ k * x j * c k) n =
+      total (fun k => c k * v j ^ k) n * x j := by
+    rw [← total_scale]
+    congr 1
+    funext k
+    grind
+  rw [h]
+  grind
+
+theorem parseval_bilinear (v w x y : Nat → K) (n : Nat)
+    (hn : (Nat.cast n : K) ≠ 0)
+    (root : ∀ i j, i < n → j < n → (w j * v i)^n = 1)
+    (distinct : ∀ i j, i < n → j < n → (w j * v i = 1 ↔ j = i)) :
+    total (fun k => coefficient v x n k * coefficient w y n k) n =
+      total (fun j => x j * y j) n / (Nat.cast n : K) := by
+  rw [adjoint]
+  congr 1
+  have bound (m : Nat) (hm : m ≤ n) :
+      total (fun j => x j * synthesise v (coefficient w y n) n j) m =
+      total (fun j => x j * y j) m := by
+    induction m with
+    | zero => rfl
+    | succ m ih =>
+      rw [total, total, ih (by omega)]
+      have lt : m < n := by omega
+      rw [invert v w y n m hn lt (root m · lt ·) (distinct m · lt ·)]
+  exact bound n (by omega)
+
+theorem alias_integer_period (w : K) (n k m : Nat) (root : w^n=1) :
+    w^(k+n*m) = w^k := by
+  have h : w^(n*m)=1 := by
+    induction m with
+    | zero => simp [Semiring.pow_zero]
+    | succ m ih => rw [Nat.mul_succ, Semiring.pow_add, ih, root]; grind
+  rw [Semiring.pow_add, h]
+  grind
+
 end MathKit.Fourier
