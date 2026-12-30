@@ -1,20 +1,29 @@
 # When diffusion grows
 
-Heat spreads and evens out. Why can a computer show a warm spot breaking into
-a sawtooth of hot and cold cells instead?
+Heat spreads and evens out. Yet a computer that takes too long a time step turns a
+smooth picture into a growing checkerboard.
 
-In the [lab](../labs/diffusion/), play the warm spot with **Just below**, then with
-**Just above**. At first the two look alike. Then the long step brings up a wave that
-alternates from cell to cell, and it grows until it hides the heat. The mean
-temperature stays put throughout. The dashed line solves the same grid with exact time.
+In the [lab](../labs/diffusion/), paint something hot and something cold and let it spread. Then
+choose **Too long**. A checkerboard comes up out of nothing and soon hides everything. Now
+choose **Half**. The checkerboard goes, and the picture underneath has spread
+just as it should have. It was never damaged, only hidden: each wave on the grid is multiplied by its own
+gain at every step, whatever the other waves do.
 
-The lower plot gives the reason before you play. Every wave that fits the ring is
-multiplied by its own gain at each step. Inside the band from −1 to 1 it shrinks or
-holds. Below −1 it flips and grows. The shortest wave leaves the band first.
+The plot beside it shows those gains. Inside the band from −1 to 1 a wave
+shrinks or holds. Below −1 it flips and grows, and the checkerboard is the first to
+get there. The lab draws every second step, so a wave that flips doesn't flicker.
+It stops at 10¹², before rounding eats into the picture.
 
-Drag across the upper plot to draw a start of your own. A start may hold none of the
-growing waves. With eight cells and a hot half, the step can be 5% too long and nothing goes
-wrong in exact arithmetic. Rounding can still set the growth off.
+## The puzzle
+
+Even out a hot block in as few steps as you can. Steps at the limit take 32. Long steps are unstable, but they do
+most for the broad waves, which are the slow ones. Follow them with short steps, which wipe out what the long
+ones blew up. All gains multiply, so the order makes no difference, apart from rounding.
+With steps of 0.6, 1, 3 and 9 limits the block can be evened out in 12, for example six, two, two and two of them.
+A search through every combination finds none with 11.
+
+This is the idea behind Chebyshev or super time stepping, which chooses the lengths so that the product of the gains
+stays as small as possible over the whole range of rates.
 
 ## Spatial frequencies
 
@@ -52,25 +61,21 @@ grid.maxStep;                                  // 0.25 seconds
 diffusionGain(grid.rate([4, 3]), grid.maxStep); // -1
 ```
 
-To follow the values themselves on one periodic axis, compare the two functions below.
+To follow the values themselves, take the steps.
 
 ```js
-import { eulerDiffusion, exactDiffusion } from './js/numerical-analysis/index.js';
+import { eulerDiffusion } from './js/numerical-analysis/index.js';
 
-// Values, spacing, diffusivity, step and number of steps.
-eulerDiffusion([1, 0, 0, 0], 1, 1, 0.25, 2); // [0.375, 0.25, 0.125, 0.25]
-// The same two half seconds with exact time.
-exactDiffusion([1, 0, 0, 0], 1, 1, 0.5);     // ≈ [0.4678, 0.2162, 0.0999, 0.2162]
+// Values, shape, spacing, diffusivity, step and number of steps.
+eulerDiffusion([1, 0, 0, 0], [4], [1], 1, 0.25, 2); // Float64Array [0.375, 0.25, 0.125, 0.25]
 ```
 
-`eulerDiffusion` takes unstable steps too, since showing them is the point. It refuses a
-result that overflows. `exactDiffusion` fades each wave by exp(−r t) and takes a time
-proportional to the square of the number of cells.
+The cells of a grid come in one list, with the last axis running fastest. `eulerDiffusion` takes unstable steps too,
+since showing them is the point, and refuses a result that overflows.
 
 Use arrays with one entry per axis. In SI units give metres and m²/s.
 The [implementation](../js/numerical-analysis/diffusion.js) rejects invalid
-indices, non-positive spacings and unresolved rate scales. The lab evaluates
-the fastest gain directly from the step fraction to represent equality exactly.
+indices, non-positive spacings and unresolved rate scales.
 Near the limit, rounding a computed step can change the sign of a stability
 comparison. Leave a safety margin in applications.
 
@@ -78,8 +83,8 @@ The [tests](../tests/numerical-analysis/diffusion.test.mjs) enumerate all
 modes on grids of one to four dimensions. They apply the spatial stencil to
 cosines at the origin and compare rates within 3 × 10⁻¹⁴ in the tested units.
 They also check the exact sign reversal on an even grid. The values after several
-Euler steps are compared with the gain of each wave, below and above the limit, and
-the exact values with the limit of short steps.
+Euler steps are compared with the gain of each wave in one to three dimensions, below and above the limit.
+Both counts of the puzzle, 32 and 12, are in the tests too.
 
 ## Lean proof
 

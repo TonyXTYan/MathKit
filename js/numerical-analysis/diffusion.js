@@ -42,32 +42,33 @@ export function diffusionGain(rate, step) {
   return 1 - step * rate;
 }
 
-function ring(values, spacing, diffusivity) {
-  if (!Array.isArray(values) || !values.every(Number.isFinite)) throw new RangeError('Expected an array of finite values');
-  return periodicDiffusion([values.length], [spacing], diffusivity);
-}
-const finite = values => {
-  if (!values.every(Number.isFinite)) throw new RangeError('The values overflow');
-  return values;
-};
-
-/** Forward Euler on one periodic axis: the values after `count` steps, stable or not. */
-export function eulerDiffusion(values, spacing, diffusivity, step, count = 1) {
-  ring(values, spacing, diffusivity);
-  if (!Number.isFinite(step) || step < 0) throw new RangeError('Expected a non-negative step');
+/**
+ * Forward Euler on a periodic grid of any dimension, stable or not: the values after `count` steps.
+ * `values` holds the cells in one list, with the last axis running fastest. `out` may be the array to write to, `values` itself included.
+ */
+export function eulerDiffusion(values, shape, spacing, diffusivity, step, count = 1, out = new Float64Array(values.length)) {
+  periodicDiffusion(shape, spacing, diffusivity); // refuses a grid that it can't use
+  if (!(Number.isFinite(step) && step >= 0)) throw new RangeError('Expected a non-negative step');
   if (!Number.isSafeInteger(count) || count < 0) throw new RangeError('Expected a whole number of steps');
-  const n = values.length, share = step * diffusivity / spacing / spacing;
-  let now = [...values];
-  for (let i = 0; i < count; i++) now = now.map((a, j) => a + share * (now[(j + 1) % n] - 2 * a + now[(j + n - 1) % n]));
-  return finite(now);
-}
-
-/** The same grid with exact time: each cosine and sine fades as exp(−rate × time). */
-export function exactDiffusion(values, spacing, diffusivity, time) {
-  const grid = ring(values, spacing, diffusivity), n = values.length;
-  if (!Number.isFinite(time) || time < 0) throw new RangeError('Expected a non-negative time');
-  const fade = values.map((_, k) => Math.exp(-grid.rate([k]) * time));
-  // What a unit of heat in one cell becomes, by distance round the ring.
-  const spread = values.map((_, d) => fade.reduce((sum, f, k) => sum + f * Math.cos(2 * Math.PI * (k * d % n) / n), 0) / n);
-  return finite(values.map((_, j) => values.reduce((sum, a, m) => sum + a * spread[(j - m + n) % n], 0)));
+  const cells = shape.reduce((product, n) => product * n, 1);
+  if (values.length !== cells || out.length !== cells) throw new RangeError('Expected one value for each cell');
+  const shares = spacing.map(h => step * diffusivity / h / h);
+  let now = Float64Array.from(values), next = new Float64Array(cells);
+  for (let i = 0; i < count; i++) {
+    next.set(now);
+    let stride = cells;
+    shape.forEach((n, axis) => {
+      const around = stride, share = shares[axis]; // the cells of a whole turn along this axis
+      stride /= n;
+      for (let at = 0; at < cells; at++) {
+        const place = Math.floor(at / stride) % n;
+        const after = place === n - 1 ? at + stride - around : at + stride, before = place ? at - stride : at - stride + around;
+        next[at] += share * (now[after] - 2 * now[at] + now[before]);
+      }
+    });
+    [now, next] = [next, now];
+  }
+  if (!now.every(Number.isFinite)) throw new RangeError('The values are not finite');
+  out.set(now);
+  return out;
 }

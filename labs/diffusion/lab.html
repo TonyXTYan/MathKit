@@ -1,59 +1,50 @@
 <style>
 .lab h1 { white-space: normal; }
-.demo { --wave: #63c8ea; --mark: #ffba76; }
-[data-theme="light"] .demo { --wave: #086788; --mark: #9c4600; }
+.demo { --cold: #2f9bff; --hot: #ff7a2e; --band: #63c8ea; --low0: #0b3f7a; --low1: #a6e6ff; --high0: #8a2208; --high1: #ffe08a; }
+[data-theme="light"] .demo { --cold: #1677c8; --hot: #d9480f; --band: #086788; --low0: #9fd0f2; --low1: #062f57; --high0: #ffc39a; --high1: #6b1500; }
 .demo .panel { display: grid; gap: 14px; }
-.demo .control { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+.demo .control { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin-top: 10px; }
 .demo input { width: 100%; margin: 0; grid-column: 1 / -1; accent-color: var(--accent); min-height: 28px; }
 .demo output { font-variant-numeric: tabular-nums; color: var(--accent); }
-.demo .presets { display: flex; flex-wrap: wrap; gap: 8px; }
-.demo button { padding: 7px 12px; min-height: 44px; }
-.demo button:hover { border-color: var(--accent); }
-.demo button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-.demo .run { display: grid; grid-template-columns: auto auto minmax(110px, 1fr); gap: 8px 12px; align-items: center; margin-top: 12px; }
+.demo .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo .stage .row { margin-top: 12px; }
+.demo button { padding: 7px 14px; min-height: 44px; }
+.demo button:hover, .demo button[aria-pressed="true"] { border-color: var(--accent); }
+.demo button[aria-pressed="true"] { color: var(--accent); }
 .demo #play { border-color: var(--accent); min-width: 5.6em; }
 .demo .stage { text-align: left; }
-.demo .stage svg { background: var(--well); border-radius: var(--corner); user-select: none; -webkit-user-select: none; }
-.demo text { font: 14px var(--sans); fill: var(--text); }
-.demo .draw { fill: transparent; cursor: crosshair; touch-action: pan-y; }
-.demo .readings { display: flex; gap: 10px 32px; flex-wrap: wrap; border-block: 1px solid var(--line); padding: 12px 0; margin-top: 14px; }
-.demo .readings span { color: var(--soft); font-size: 14px; }
-.demo .readings b { display: block; font: 18px var(--mono); color: var(--ink); }
+.demo canvas { display: block; width: 100%; background: var(--well); border-radius: var(--corner); user-select: none; -webkit-user-select: none; }
+.demo #sheet { width: min(100%, max(52vh, 260px) * 1.6); image-rendering: pixelated; touch-action: none; cursor: crosshair; }
+.demo.puzzle #sheet { touch-action: auto; cursor: default; }
 .demo h2 { font-size: 1.45rem; margin-top: 14px; }
 .demo p { margin-top: 6px; }
+.demo.puzzle .paint, .demo:not(.puzzle) .solve { display: none; }
 </style>
 <section class="demo">
   <div class="stage">
-    <svg>
-      <g id="scene" role="img" aria-label="Above, the temperature of each cell on the ring as bars, with the exact answer as a dashed line. Below, the gain in one step of each wave that fits the ring, with a shaded band from −1 to 1."></g>
-      <rect class="draw"/>
-    </svg>
-    <div class="run">
-      <button id="play">Play</button><button id="next">One step</button>
-      <div class="control"><label for="steps">Steps</label><output for="steps"></output><input type="range" id="steps" min="0" max="80" value="0"></div>
+    <canvas id="sheet" role="img"></canvas>
+    <div class="row paint">
+      <button id="play">Play</button>
+      <button id="hot" aria-pressed="true">Paint hot</button><button id="cold" aria-pressed="false">Paint cold</button>
+      <button id="splash">Splash</button><button id="again">Start over</button>
     </div>
+    <div class="control paint"><label for="percent">Length of a time step, against the limit</label><output for="percent"></output><input type="range" id="percent" min="5" max="130" value="80"></div>
+    <div class="row solve" id="moves" role="group" aria-label="Take a time step"></div>
+    <div class="row solve"><button id="undo">Undo</button><button id="retry">Start over</button></div>
     <h2 id="state" aria-live="polite"></h2>
     <p id="why"></p>
-    <div class="readings">
-      <span>Largest stable step (s)<b id="limit"></b></span>
-      <span>Your step (s)<b id="dt"></b></span>
-      <span>Hottest<b id="hot"></b></span>
-      <span>Coldest<b id="cold"></b></span>
-      <span>Mean<b id="mean"></b></span>
-    </div>
   </div>
   <div class="panel">
-    <div class="control"><label for="percent">Step, against the limit</label><output for="percent"></output><input type="range" id="percent" min="5" max="120" value="105"></div>
-    <div class="presets" role="group" aria-label="Steps to try">
-      <button data-percent="50">Half</button><button data-percent="95">Just below</button>
-      <button data-percent="100">At the limit</button><button data-percent="105">Just above</button>
+    <div class="row" role="group" aria-label="What to do">
+      <button id="paint" aria-pressed="true">Paint</button><button id="puzzle" aria-pressed="false">Puzzle</button>
     </div>
-    <div class="control"><label for="cells">Cells round the ring</label><output for="cells"></output><input type="range" id="cells" min="4" max="40" value="24"></div>
-    <div class="presets" role="group" aria-label="Starting temperatures">
-      <button data-shape="spot">Warm spot</button><button data-shape="half">Hot half</button><button data-shape="wave">Shortest wave</button>
+    <canvas id="gain" role="img"></canvas>
+    <p id="reads"></p>
+    <div class="row paint">
+      <button data-percent="50">Half</button><button data-percent="100">At the limit</button><button data-percent="106">Too long</button>
     </div>
-    <p>Or draw your own start: drag across the upper plot.</p>
-    <p>Each cell is 1 m wide and the diffusivity is 1 m²/s. The last cell is next to the first.</p>
-    <p>Set the step just above the limit and play. Which wave takes over, and could you have told from the lower plot?</p>
+    <p class="paint">Paint something and let it spread. Then push the step past 100% and see what the computer makes of it. Can you save your picture afterwards?</p>
+    <p class="solve">The sheet has one hot block. Even it out, until no cell is more than 0.1 from the mean, in as few steps as you can. Steps at the limit alone take 32. The fewest that these four lengths allow is 12.</p>
+    <p>The sheet has no edges: heat that leaves on one side comes in on the other.</p>
   </div>
 </section>
