@@ -20,7 +20,7 @@ can reject them. Arithmetic is checked for nonfinite results, not
 guaranteed accurate for all finite inputs. Relative rank tolerance is
 in [10⁻¹²,10⁻²], default 10⁻¹²; singular modes with
 σ_i > rankTolerance × σ_max are retained. This is a numerical rank
-definition, not an exact rank certificate or a statistical noise cutoff.
+definition, not an exact rank certificate or a statistical noise cutoff. The Wolfram port uses exact stored binary representations for discrete input magnitude/scale, rank-tolerance, retained-rank and safe-step comparisons (the rank threshold is the computed rounded threshold). Adjacent machine-value source fixtures distinguish equality from one-bit steps, without changing Jacobi orthogonality or residual tolerances.
 Ill-conditioned retained solutions can have large coefficient error
 even when residual is small.
 

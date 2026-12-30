@@ -9,11 +9,15 @@ Begin["`Private`"];
 require[q_] := If[!TrueQ[q],Throw[$Failed,invalid]];
 finiteQ[x_] := NumberQ[x]&&TrueQ[Im[x]==0];
 finite[x_] := (require[finiteQ[x]];x);
-value[x_] := (require[finiteQ[N[x]]&&TrueQ[Abs[x]<=10.^100]];N[x]);
+(* Public magnitude/scale and rank/safe-step predicates are discrete, not
+   approximate comparison tolerances. Compare the stored binary values. *)
+value[x_] := Module[{v=N[x],limit=stored[1.*^100]},
+ require[finiteQ[v]&&TrueQ[Abs[stored[x]]<=limit]&&TrueQ[Abs[stored[v]]<=limit]];v];
 vector[x_,n_] := (require[ListQ[x]&&Length[x]==n];value/@x);
 matrix[a_] := Module[{m,n},require[ListQ[a]&&1<=Length[a]<=128&&ListQ[First[a]]];
  m=Length[a];n=Length[First[a]];require[1<=n<=8&&n<=m];vector[#,n]&/@a];
-tol[t_] := (require[finiteQ[N[t]]&&10.^-12<=t<=10.^-2];N[t]);
+tol[t_] := Module[{v=N[t],lo=stored[1.*^-12],hi=stored[1.*^-2]},
+ require[finiteQ[v]&&TrueQ[lo<=stored[t]<=hi]&&TrueQ[lo<=stored[v]<=hi]];v];
 count[k_,n_] := require[IntegerQ[k]&&0<=k<=n];
 ksum[v_] := Module[{s=0.,c=0.,t},Do[t=s+x;c=c+If[Abs[s]>=Abs[x],(s-t)+x,(x-t)+s];s=t,{x,v}];finite[s+c]];
 stored[x_] := If[InexactNumberQ[x],SetPrecision[x,Infinity],x];
@@ -32,8 +36,8 @@ maxabs[a_] := Max[Abs[Flatten[a]]];
 orth[c_] := If[Length[c]==0,0.,Max[Flatten[Table[Abs[dot[c[[i]],c[[j]]]-Boole[i==j]],{i,Length[c]},{j,i}]]]];
 decompose[a_,rt_] := Module[{m,n,scale,b,v,frob,tiny,sweeps=-1,changed,alpha,beta,gamma,tau,t,cc,ss,u,w,
  ordered,singular,rank,left={},right={},i,k,sign,errors,residual,full},
- {m,n}=Dimensions[a];scale=maxabs[a];require[scale==0||scale>=10.^-100];
- b=Transpose[If[scale==0,ConstantArray[0.,{m,n}],a/scale]];v=N[IdentityMatrix[n]];
+ {m,n}=Dimensions[a];scale=maxabs[a];require[stored[scale]==0||stored[scale]>=stored[1.*^-100]];
+ b=Transpose[If[stored[scale]==0,ConstantArray[0.,{m,n}],a/scale]];v=N[IdentityMatrix[n]];
  frob=norm[Flatten[b]];tiny=10.^-14 frob;
  Do[changed=False;
   Do[alpha=dot[b[[p]],b[[p]]];beta=dot[b[[q]],b[[q]]];gamma=dot[b[[p]],b[[q]]];
@@ -45,7 +49,7 @@ decompose[a_,rt_] := Module[{m,n,scale,b,v,frob,tiny,sweeps=-1,changed,alpha,bet
   If[!changed,sweeps=sweep;Break[]],{sweep,0,63}];
  require[sweeps>=0];
  ordered=SortBy[Table[{i,norm[b[[i]]]},{i,n}],{(-#[[2]])&,First}];
- singular=finite[#[[2]] scale]&/@ordered;rank=Count[ordered,q_/;q[[2]]>rt ordered[[1,2]]];
+ singular=finite[#[[2]] scale]&/@ordered;rank=Count[ordered,q_/;TrueQ[stored[q[[2]]]>stored[rt ordered[[1,2]]]]];
  Do[i=q[[1]];k=First[FirstPosition[Abs[v[[i]]],Max[Abs[v[[i]]]]]];sign=If[v[[i,k]]<0,-1.,1.];
   AppendTo[right,sign v[[i]]];If[Length[left]<rank,AppendTo[left,sign b[[i]]/q[[2]]]],{q,ordered}];
  errors=Flatten[Table[a[[i,j]]-ksum[Table[left[[k,i]] singular[[k]] right[[k,j]],{k,rank}]],{i,m},{j,n}]];
@@ -83,11 +87,11 @@ LeastSquaresFit[a_,b_,rankTolerance_:10.^-12] := Catch[Module[{x=matrix[a],y,s,w
  <|"coefficients"->coeff,"fitted"->fitted,"residual"->residual,"residualNorm"->norm[residual],
  "normalResidual"->(expandedDot[#,residualExact]&/@Transpose[x]),"rank"->s["rank"],"singularValues"->s["singularValues"]|>],invalid];
 LeastSquaresStep[a_,b_,beta_,learningRate_] := Catch[Module[{x=matrix[a],m,n,y,w,eta,residualExact,residual,gradient,next,new,curvature,safe,scale},
- {m,n}=Dimensions[x];y=vector[b,m];w=vector[beta,n];scale=maxabs[x];require[scale==0||scale>=10.^-100];
- eta=finite[N[learningRate]];require[eta>=0];residualExact=(preciseDot[#,w]&/@x)-(stored/@y);residual=rounded/@residualExact;
+ {m,n}=Dimensions[x];y=vector[b,m];w=vector[beta,n];scale=maxabs[x];require[stored[scale]==0||stored[scale]>=stored[1.*^-100]];
+ eta=finite[N[learningRate]];require[stored[eta]>=0];residualExact=(preciseDot[#,w]&/@x)-(stored/@y);residual=rounded/@residualExact;
  gradient=rounded[preciseDot[#,residualExact]/m]&/@Transpose[x];
  next=MapThread[rounded[stored[#1]-criticalProduct[eta,#2]]&,{w,gradient}];new=rounded/@((preciseDot[#,next]&/@x)-(stored/@y));curvature=ksum[Flatten[x]^2]/m;
- safe=If[curvature==0,Null,finite[1/curvature]];
+ safe=If[stored[curvature]==0,Null,finite[1/curvature]];
  <|"gradient"->gradient,"next"->next,"loss"->dot[residual,residual]/(2 m),"nextLoss"->dot[new,new]/(2 m),
- "safeMaxRate"->safe,"safeStep"->(safe===Null||eta<=safe)|>],invalid];
+ "safeMaxRate"->safe,"safeStep"->(safe===Null||TrueQ[stored[eta]<=stored[safe]])|>],invalid];
 End[];EndPackage[];

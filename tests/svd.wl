@@ -52,5 +52,24 @@ report=TestReport[Join[tests,{
   Abs[p["covariance"][[1,2]]-1/3]<10^-14&&p["reconstructed"][[2,1]]==1.],True],
  VerificationTest[SmallPrincipalComponents[{{10.^16},{10.^16+2}},1]["reconstructed"]==={{10.^16},{10.^16+2}},True],
  VerificationTest[Abs[SmallSVD[{{10.^100,0.},{0.,10.^-300}}]["residualNorm"]/10.^-300-1]<10^-14,True],
- VerificationTest[LeastSquaresStep[{{1.}},{10.^-300},{0.},1.],$Failed]}]];
+ VerificationTest[LeastSquaresStep[{{1.}},{10.^-300},{0.},1.],$Failed],
+ (* Adjacent binary64 guards: verify exact stored offsets before checking decisions. *)
+ VerificationTest[Module[{rt=N[10^-12],rtHi=N[10^-2],lo=N[10^-100],hi=N[10^100],d},
+   d=rt+2.^-92;
+   SetPrecision[d,Infinity]-SetPrecision[rt,Infinity]===2^-92&&
+   SetPrecision[rt,Infinity]-SetPrecision[rt-2.^-92,Infinity]===2^-92&&
+   SetPrecision[rtHi+2.^-59,Infinity]-SetPrecision[rtHi,Infinity]===2^-59&&
+   SetPrecision[lo,Infinity]-SetPrecision[lo-2.^-385,Infinity]===2^-385&&
+   SetPrecision[hi+2.^280,Infinity]-SetPrecision[hi,Infinity]===2^280&&
+   SmallSVD[{{1.}},rt-2.^-92]===$Failed&&SmallSVD[{{1.}},rtHi+2.^-59]===$Failed&&
+   SmallSVD[{{1.}},rt]=!=$Failed&&SmallSVD[{{1.}},rtHi]=!=$Failed&&
+   SmallSVD[{{lo-2.^-385}}]===$Failed&&SmallSVD[{{lo}}]=!=$Failed&&
+   SmallSVD[{{hi+2.^280}}]===$Failed&&SmallSVD[{{hi}}]=!=$Failed&&
+   LeastSquaresStep[{{lo-2.^-385}},{0.},{0.},0.]===$Failed&&
+   SmallSVD[{{1.,0.},{0.,d}},rt]["rank"]===2&&
+   SmallSVD[{{1.,0.},{0.,rt}},rt]["rank"]===1&&
+   SmallSVD[{{1.,0.},{0.,rt-2.^-92}},rt]["rank"]===1],True],
+ VerificationTest[Module[{s=LeastSquaresStep[{{1.}},{0.},{0.},1.+2.^-52],eq},
+   eq=LeastSquaresStep[{{1.}},{0.},{0.},1.];
+   s["safeMaxRate"]==1.&&s["safeStep"]===False&&eq["safeStep"]===True],True]}]];
 Print[report];If[report["TestsFailedCount"]>0,Exit[1],Exit[0]];
