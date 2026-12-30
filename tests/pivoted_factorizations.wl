@@ -16,10 +16,18 @@ fixturePass[line_] := Module[{p=StringSplit[line,"|"],n,tol,A,f,b,ref,bs,ratio},
  ref=parseArray[p[[8]]];bs=Max[Abs[b]];If[bs==0,bs=1.];ratio=bs/f["factor"]["scale"];near[f["coefficients"]/ratio,ref/ratio,parseReal[p[[9]]]],
  _,False]];
 files=FileNames["pivoted-factorizations-*.txt","tests/fixtures"];lines=Flatten[Import[#,"Lines"]& /@ files];
+wilkinson[n_] := Table[If[j==n||i==j,1,If[i>j,-1,0]],{i,n},{j,n}];
 report=TestReport[{
  VerificationTest[Length[lines],163],
  VerificationTest[AllTrue[lines,fixturePass],True],
  VerificationTest[PivotedQR[{{1.,0.},{0.,1.}}]["permutation"],{0,1}],
+ VerificationTest[PivotedQR[{{2^53,0},{0,2^53+1}}]["permutation"],{0,1}],
+ VerificationTest[PivotedQR[{{-2^53,0},{0,-(2^53+1)}}]["permutation"],{0,1}],
+ VerificationTest[LeastSquaresQR[{{1},{0}},{0,1}]["backwardError"],Null],
+ VerificationTest[LeastSquaresQR[{{1},{0}},{0,1}]["normalizedResidual"],1.],
+ VerificationTest[PivotedLU[wilkinson[32]]["growthFactor"],N[2^31]],
+ VerificationTest[SolvePivotedLU[wilkinson[32],Total /@ wilkinson[32]],$Failed],
+ VerificationTest[SolvePivotedLU[wilkinson[64],Total /@ wilkinson[64]],$Failed],
  VerificationTest[LeastSquaresQR[{{1.},{1.},{1.},{1.}},{1.*^100,1.,1.,-1.*^100}],$Failed],
  VerificationTest[LeastSquaresQR[{{1.,1.},{2.,2.},{3.,3.}},{1.,2.,3.}],$Failed],
  VerificationTest[SolvePivotedLU[{{1.,1.},{0.,1.}},{1.,1.}]["cancellationRisk"],True],

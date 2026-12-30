@@ -59,7 +59,7 @@ function factor_residual(S,L,U,perm,column)
 end
 function pivoted_lu(A,tol=nothing)
     S,m,n,scale,rankTol,normScaled,threshold=prepare(A,tol);m==n||throw(ArgumentError("LU requires square matrix"))
-    U=deepcopy(S);L=mat(n,n,(i,j)->i==j ? 1. : 0.);permutation=collect(1:n);pivots=Int[];parity=1
+    U=deepcopy(S);L=mat(n,n,(i,j)->i==j ? 1. : 0.);permutation=collect(1:n);pivots=Int[];parity=1;maxInitial=maximum(abs,flat(S));maxGrowth=maxInitial
     for k in 1:n
         p=k;for i in k+1:n;if abs(U[i][k])>abs(U[p][k]);p=i;end;end
         push!(pivots,p-1)
@@ -70,11 +70,11 @@ function pivoted_lu(A,tol=nothing)
         U[k][k]==0&&continue
         for i in k+1:n
             f=divc(U[i][k],U[k][k]);L[i][k]=f;U[i][k]=0.
-            for j in k+1:n;U[i][j]=checked(U[i][j]-prodc(f,U[k][j]));end
+            for j in k+1:n;U[i][j]=checked(U[i][j]-prodc(f,U[k][j]));maxGrowth=max(maxGrowth,abs(U[i][j]));end
         end
     end
     diagonal=[U[i][i] for i in 1:n];_,ambiguous=rank_info(diagonal,threshold);fullRank=all(d->abs(d)>threshold,diagonal)&&!ambiguous
-    (;L,U,permutation=permutation.-1,pivots,parity,scale,rankTol,normScaled,threshold,diagonal,ambiguous,fullRank,factorResidual=factor_residual(S,L,U,permutation,false))
+    (;L,U,permutation=permutation.-1,pivots,parity,scale,rankTol,normScaled,threshold,diagonal,ambiguous,fullRank,growthFactor=maxInitial==0 ? 0. : divc(maxGrowth,maxInitial),solveBackwardTolerance=64*n*EPS,factorResidual=factor_residual(S,L,U,permutation,false))
 end
 function pivoted_qr(A,tol=nothing)
     S,m,n,scale,rankTol,normScaled,threshold=prepare(A,tol);kmax=min(m,n);W=deepcopy(S);permutation=collect(1:n);pivots=Int[];reflectors=Vector{Float64}[]
@@ -113,12 +113,15 @@ end
 function diagnostics(A,bs,bscale,ascale,normScaled,xs,Q,cancellationRisk)
     ratio=divc(bscale,ascale);coefficients=[prodc(z,ratio) for z in xs];actual=[divc(z,ratio) for z in coefficients];S=[[divc(Float64(v),ascale) for v in r] for r in A]
     pred=[dotc(r,actual) for r in S];r=[checked(v-p) for (v,p) in zip(bs,pred)];rn=normc(r);bn=normc(bs);xn=normc(actual);den=checked(prodc(normScaled,xn)+bn)
-    (;coefficients,cancellationRisk,projection=[prodc(v,bscale) for v in pred],residual=[prodc(v,bscale) for v in r],residualNormScaled=rn,relativeResidual=bn==0 ? (rn==0 ? 0. : nothing) : divc(rn,bn),backwardError=den==0 ? (rn==0 ? 0. : nothing) : divc(rn,den),orthogonalityResidual=Q===nothing ? nothing : (bn==0 ? 0. : divc(normc([dotc(col(Q,i),r) for i in 1:length(Q[1])]),bn)))
+    normalizedResidual=den==0 ? (rn==0 ? 0. : nothing) : divc(rn,den)
+    (;coefficients,cancellationRisk,projection=[prodc(v,bscale) for v in pred],residual=[prodc(v,bscale) for v in r],residualNormScaled=rn,relativeResidual=bn==0 ? (rn==0 ? 0. : nothing) : divc(rn,bn),normalizedResidual,backwardError=Q===nothing ? normalizedResidual : nothing,orthogonalityResidual=Q===nothing ? nothing : (bn==0 ? 0. : divc(normc([dotc(col(Q,i),r) for i in 1:length(Q[1])]),bn)))
 end
 function solve_pivoted_lu(A,b,tol=nothing)
     f=pivoted_lu(A,tol);f.fullRank||throw(ArgumentError("LU rank unresolved"));bs,scale=rhs(b,length(A));v=zeros(length(A));risk=false
     for i in 1:length(v);row=f.L[i][1:i-1];head=v[1:i-1];b0=bs[f.permutation[i]+1];v[i]=checked(b0-dotc(row,head));risk=risk||nearcancel(v[i],checked(abs(b0)+dotmass(row,head)),length(v));end
-    x,br=back(f.U,v,length(v));(;diagnostics(A,bs,scale,f.scale,f.normScaled,x,nothing,risk||br)...,factor=f)
+    x,br=back(f.U,v,length(v));d=diagnostics(A,bs,scale,f.scale,f.normScaled,x,nothing,risk||br)
+    (d.backwardError===nothing||d.backwardError>f.solveBackwardTolerance)&&throw(ArgumentError("LU solve unresolved backward error"))
+    (;d...,factor=f)
 end
 function least_squares_qr(A,b,tol=nothing)
     f=pivoted_qr(A,tol);m,n=length(A),length(A[1]);m>=n&&f.rank==n&&!f.ambiguous||throw(ArgumentError("QR requires unambiguous full column rank; use SVD for minimum norm"))

@@ -28,9 +28,22 @@ class FactorTests(unittest.TestCase):
                     b=arr(p[5]);g=(least_squares_qr if p[6]=='ls' else solve_pivoted_lu)(A,b,tol);ref=arr(p[7]);bs=max(map(abs,b)) or 1;ratio=bs/g['factor']['scale']
                     self.assertTrue(near([v/ratio for v in g['coefficients']],[v/ratio for v in ref],float(p[8])))
                     S=[[x/g['factor']['scale'] for x in r] for r in A];B=[v/bs for v in b];xs=[v/ratio for v in g['coefficients']];r=[v-dot(row,xs) for row,v in zip(S,B)];den=norm(flat(S))*norm(xs)+norm(B)
-                    self.assertLess(abs(g['backwardError']-(norm(r)/den if den else 0)),2e-12)
+                    self.assertLess(abs(g['normalizedResidual']-(norm(r)/den if den else 0)),2e-12)
         self.assertEqual(cases,163)
     def test_guards(self):
+        p=2**53
+        for sign in (1,-1):
+            A=[[sign*p,0],[0,sign*(p+1)]];f=pivoted_qr(A)
+            self.assertEqual(f['permutation'],[0,1]);self.assertEqual(f['scale'],float(p))
+            self.assertTrue(near(least_squares_qr(A,[p+1,-p])['coefficients'],[sign,-sign],1e-12))
+        orth=least_squares_qr([[1],[0]],[0,1])
+        self.assertEqual((orth['normalizedResidual'],orth['backwardError'],orth['orthogonalityResidual']),(1,None,0))
+        for n in (16,32,64):
+            A=[[1 if j==n-1 or i==j else -1 if i>j else 0 for j in range(n)] for i in range(n)];b=list(map(sum,A))
+            self.assertEqual(pivoted_lu(A)['growthFactor'],2**(n-1))
+            if n==16:self.assertTrue(near(solve_pivoted_lu(A,b)['coefficients'],[1]*n,1e-8))
+            else:
+                with self.assertRaisesRegex(ValueError,'backward error'):solve_pivoted_lu(A,b)
         I=[[1,0],[0,1]];self.assertEqual(pivoted_qr(I)['permutation'],[0,1]);self.assertEqual(pivoted_qr([[1,1],[2,2],[3,3]])['rank'],1)
         for A,b in [([[1,1],[2,2],[3,3]],[1,2,3]),([[1,0,0],[0,1,0]],[1,2]),([[1],[1],[1],[1]],[1e100,1,1,-1e100]),(I,[1])]:
             with self.assertRaises(ValueError):least_squares_qr(A,b)

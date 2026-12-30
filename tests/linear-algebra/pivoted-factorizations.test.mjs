@@ -23,14 +23,17 @@ test('independent factor and high precision solves',()=>{
     const b=arr(p[5]),ls=p[6]==='ls',g=(ls?leastSquaresQR:solvePivotedLU)(A,b,tol),ref=arr(p[7]),bscale=Math.max(...b.map(Math.abs))||1,ratio=bscale/g.factor.scale;
     assert.ok(near(g.coefficients.map(v=>v/ratio),ref.map(v=>v/ratio),+p[8]),line.slice(0,120));
     const S=A.map(r=>r.map(v=>v/g.factor.scale)),bs=b.map(v=>v/bscale),xs=g.coefficients.map(v=>v/ratio),r=bs.map((v,i)=>v-dot(S[i],xs)),den=norm(flat(S))*norm(xs)+norm(bs);
-    assert.ok(Math.abs(g.backwardError-(den===0?0:norm(r)/den))<2e-12);
+    assert.ok(Math.abs(g.normalizedResidual-(den===0?0:norm(r)/den))<2e-12);
    }
   }
  }
  assert.equal(cases,163);
 });
 test('rank, cancellation, finite guards and dimension cap',()=>{
- const I=[[1,0],[0,1]];assert.deepEqual(pivotedQR(I).permutation,[0,1]);assert.equal(pivotedQR([[1,1],[2,2],[3,3]]).rank,1);
+ const I=[[1,0],[0,1]];
+ const p=2**53;for(const sign of [1,-1]){const a=[[sign*p,0],[0,sign*(p+1)]];assert.deepEqual(pivotedQR(a).permutation,[0,1]);assert.equal(pivotedQR(a).scale,p);assert.ok(near(leastSquaresQR(a,[p+1,-p]).coefficients,[sign,-sign],1e-12));}
+ const orth=leastSquaresQR([[1],[0]],[0,1]);assert.equal(orth.normalizedResidual,1);assert.equal(orth.backwardError,null);assert.equal(orth.orthogonalityResidual,0);
+ for(const n of [16,32,64]){const A=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>j===n-1||i===j?1:i>j?-1:0)),b=A.map(r=>r.reduce((a,v)=>a+v,0));assert.equal(pivotedLU(A).growthFactor,2**(n-1));if(n===16)assert.ok(near(solvePivotedLU(A,b).coefficients,Array(n).fill(1),1e-8));else assert.throws(()=>solvePivotedLU(A,b),/backward error/);}assert.deepEqual(pivotedQR(I).permutation,[0,1]);assert.equal(pivotedQR([[1,1],[2,2],[3,3]]).rank,1);
  assert.throws(()=>leastSquaresQR([[1,1],[2,2],[3,3]],[1,2,3]));assert.throws(()=>leastSquaresQR([[1,0,0],[0,1,0]],[1,2]));
  assert.throws(()=>leastSquaresQR([[1],[1],[1],[1]],[1e100,1,1,-1e100]),/projected RHS/);
  assert.equal(solvePivotedLU([[1,1],[0,1]],[1,1]).cancellationRisk,true);

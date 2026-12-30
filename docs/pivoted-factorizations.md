@@ -28,7 +28,10 @@ raise an error. Python accepts builtin int/float, Julia bounded real
 integer/float (validates before Float64 conversion), JS numbers,
 Rust f64. Wolfram source accepts real/integer inputs converted to machine
 precision; unrun. Exactness of original arbitrary-precision integers
-is not promised by a binary64 API. Values of a solved coefficient can
+is not promised by a binary64 API. Python validates then converts
+integers to float before selecting the scale and pivot, so adjacent
+integers at ±2⁵³ that coincide in binary64 produce stored-value ties
+consistent with the other ports. Values of a solved coefficient can
 exceed the input bound if still finite normal binary64.
 
 All returned U/R are factors of the **scaled** matrix S=A/scale.
@@ -66,12 +69,24 @@ determinant product supplied). LU diagonal counts are **not** a
 general rank estimate when pivots vanish. `fullRank` means all pivots
 are above threshold and not ambiguous. Even singular LU returns
 factors/diagnostics when arithmetic remains resolved.
-`factorResidual` is ||P S−L U||_F/||S||_F, zero for a zero matrix.
+`factorResidual` is ||P S−L U||_F/||S||_F, zero for a zero matrix. `growthFactor` is the largest absolute
+intermediate elimination entry divided by the largest original scaled
+entry (zero for zero matrix), including the initial matrix. A large
+growth factor does not invalidate the algebraic factor relation, but
+warns of potentially unreliable triangular solving.
 
 `solvePivotedLU(A,b,tol?)` requires unambiguous full pivot rank.
 Permute independently scaled b, forward substitution in L and back
 substitution in U; rescale coefficients by bscale/scale. No explicit
-matrix inverse. The existing main `solveLinear` remains available.
+matrix inverse. The factor exposes `solveBackwardTolerance=64*n*eps`;
+if the recomputed direct-solve normwise backward error exceeds this
+policy threshold (or is undefined), the solve explicitly fails rather
+than return an unreliable solution. The factor remains inspectable.
+This is a conservative numerical acceptance gate, not a theorem that
+partial pivoting is backward stable for all matrices. In the Wilkinson
+growth matrix with diagonal and last column one, strictly lower entries
+−1, b=A·ones, n=32 and 64 exhibit growth 2³¹ and 2⁶³. The direct solve
+is rejected; n=16 passes with growth 2¹⁵. The existing main `solveLinear` remains available.
 
 ## Column-pivoted economy Householder QR
 
@@ -127,10 +142,15 @@ with residualNormScaled=||r/bscale||₂. Recompute projection and residual
 from the rounded returned coefficients, in scaled coordinates to avoid
 overflow; checked rescaling to physical units. Relative residual
 =||r||₂/||b||₂ (zero for both zero, null if zero denominator/nonzero
-residual); normwise backward error=||r||₂/(||A||_F||x||₂+||b||₂),
-same zero convention. QR additionally reports ||Qᵀr_scaled||₂/
+residual); `normalizedResidual`=||r||₂/(||A||_F||x||₂+||b||₂),
+same zero convention. For the direct LU equation solve this is returned
+as `backwardError` and gated as above. For least squares it is only
+an equation-consistency indicator, NOT a least-squares backward
+error (the latter field is null). For A=[[1],[0]], b=[0,1], the exact
+minimiser x=0 legitimately has normalizedResidual=1 and orthogonal
+residual. QR additionally reports ||Qᵀr_scaled||₂/
 ||b_scaled||₂, zero for zero RHS. LU orthogonality field null.
-A least-squares residual may legitimately be large. A small backward
+A least-squares residual may legitimately be large. A small LU backward
 error does not imply small forward coefficient error or small
 absolute residual for ill-conditioned or nearly orthogonal systems.
 No bound on numerical rank accuracy or a generic condition-number
@@ -146,7 +166,8 @@ references, plus exact SymPy integer examples. Tests stress tall/wide,
 singular, duplicate/zero columns, deterministic tie, exact/near rank
 threshold, Hilbert/Vandermonde/noisy fits, scales 10⁺¹⁰⁰ and 10⁻¹⁰⁰
 and independent matrix/RHS scales, cancellation/subnormals, zero RHS,
-and actual 128×128 cap. For very ill-conditioned inputs coefficient
+actual 128×128 cap, stored integer ties at ±2⁵³ and Wilkinson
+growth rejection. For very ill-conditioned inputs coefficient
 tolerance is condition-scaled and residual checks use appropriate
 normwise scale, not blanket forward-error promises. Independent
 reference initially exposed ordinary QR cancellation above and prompted

@@ -72,9 +72,9 @@ def solve_check(A,b,tol,kind,high=False):
     assert e<=tolx,(kind,e,tolx,A,b,x,ref)
     r=B-S@xs;den=np.linalg.norm(S)*np.linalg.norm(xs)+np.linalg.norm(B)
     berr=np.linalg.norm(r)/den if den else 0.
-    assert abs(f['backwardError']-berr)<=2e-12
+    assert abs(f['normalizedResidual']-berr)<=2e-12
     assert np.linalg.norm(np.asarray(f['residual'])/bs-r)<=2e-12*max(1.,np.linalg.norm(S)*np.linalg.norm(xs))
-    if kind=='ls':assert np.linalg.norm(S.T@r)<=256*EPS*max(1.,np.linalg.norm(S)*den),(A.shape,np.linalg.cond(S),np.linalg.norm(S.T@r),np.linalg.norm(r),np.linalg.norm(xs),np.linalg.norm(B),f['backwardError'])
+    if kind=='ls':assert np.linalg.norm(S.T@r)<=256*EPS*max(1.,np.linalg.norm(S)*den),(A.shape,np.linalg.cond(S),np.linalg.norm(S.T@r),np.linalg.norm(r),np.linalg.norm(xs),np.linalg.norm(B),f['normalizedResidual'])
     else:assert berr<=2e-12
     return f,ref,tolx,e
 def main():
@@ -117,7 +117,15 @@ def main():
     assert sum(sp.Rational(x) for x in b)/4==sp.Rational(1,2)
     try:least_squares_qr(A,b);raise AssertionError('unresolved projected RHS accepted')
     except ValueError as e:assert 'projected RHS' in str(e)
-    print(f'Independent NumPy {np.__version__}/SciPy QR+LU: {nq} QR, {nl} LU, {ns} solves ({hp} 100-digit references), {exact} exact SymPy examples; {len(lines)} portable fixtures; max scaled factor {maxf:.4g}, Q orthogonality {maxo:.4g}, coefficient reference discrepancy {maxs:.4g}; cancellation rejected')
+    # Wilkinson matrix growth: retain exact factors, refuse inadequate direct solve.
+    for n in (16,32,64):
+        A=np.array([[1. if j==n-1 or i==j else -1. if i>j else 0. for j in range(n)] for i in range(n)])
+        b=A@np.ones(n);f=pivoted_lu(A.tolist());assert f['growthFactor']==2**(n-1)
+        if n==16:assert np.linalg.norm(np.asarray(solve_pivoted_lu(A.tolist(),b.tolist())['coefficients'])-1)<1e-8
+        else:
+            try:solve_pivoted_lu(A.tolist(),b.tolist());raise AssertionError('poor LU backward error accepted')
+            except ValueError as e:assert 'backward error' in str(e)
+    print(f'Independent NumPy {np.__version__}/SciPy QR+LU: {nq} QR, {nl} LU, {ns} solves ({hp} 100-digit references), {exact} exact SymPy examples; {len(lines)} portable fixtures; max scaled factor {maxf:.4g}, Q orthogonality {maxo:.4g}, coefficient reference discrepancy {maxs:.4g}; cancellation and Wilkinson growth rejected')
     if '--write' in sys.argv:
         path=Path('tests/fixtures')
         for f in path.glob('pivoted-factorizations-*'):f.unlink()

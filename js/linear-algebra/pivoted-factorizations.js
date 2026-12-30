@@ -46,16 +46,16 @@ function factorResidual(S,L,U,perm,column){
 export function pivotedLU(A,tol){
   const {S,m,n,scale,rankTol,normScaled,threshold}=prepare(A,tol);
   if(m!==n)throw new RangeError('LU requires square matrix');
-  const U=S.map(r=>r.slice()),L=mat(n,n,(i,j)=>i===j?1:0),permutation=Array.from({length:n},(_,i)=>i),pivots=[];let parity=1;
+  const U=S.map(r=>r.slice()),L=mat(n,n,(i,j)=>i===j?1:0),permutation=Array.from({length:n},(_,i)=>i),pivots=[];let parity=1;const maxInitial=Math.max(...S.flat().map(Math.abs));let maxGrowth=maxInitial;
   for(let k=0;k<n;k++){
     let p=k;for(let i=k+1;i<n;i++)if(Math.abs(U[i][k])>Math.abs(U[p][k]))p=i;
     pivots.push(p);
     if(p!==k){[U[p],U[k]]=[U[k],U[p]];[permutation[p],permutation[k]]=[permutation[k],permutation[p]];for(let j=0;j<k;j++)[L[p][j],L[k][j]]=[L[k][j],L[p][j]];parity=-parity;}
     if(U[k][k]===0)continue;
-    for(let i=k+1;i<n;i++){const f=div(U[i][k],U[k][k]);L[i][k]=f;U[i][k]=0;for(let j=k+1;j<n;j++)U[i][j]=checked(U[i][j]-prod(f,U[k][j]));}
+    for(let i=k+1;i<n;i++){const f=div(U[i][k],U[k][k]);L[i][k]=f;U[i][k]=0;for(let j=k+1;j<n;j++){U[i][j]=checked(U[i][j]-prod(f,U[k][j]));maxGrowth=Math.max(maxGrowth,Math.abs(U[i][j]));}}
   }
   const diagonal=U.map((r,i)=>r[i]),{ambiguous}=rankInfo(diagonal,threshold),fullRank=diagonal.every(d=>Math.abs(d)>threshold)&&!ambiguous;
-  return {L,U,permutation,pivots,parity,scale,rankTol,normScaled,threshold,diagonal,ambiguous,fullRank,factorResidual:factorResidual(S,L,U,permutation,false)};
+  return {L,U,permutation,pivots,parity,scale,rankTol,normScaled,threshold,diagonal,ambiguous,fullRank,growthFactor:maxInitial===0?0:div(maxGrowth,maxInitial),solveBackwardTolerance:64*n*EPS,factorResidual:factorResidual(S,L,U,permutation,false)};
 }
 export function pivotedQR(A,tol){
   const {S,m,n,scale,rankTol,normScaled,threshold}=prepare(A,tol);
@@ -82,15 +82,18 @@ function diagnostics(A,bscaled,bscale,ascale,normScaled,xscaled,Q,cancellationRi
   const actual=coefficients.map(z=>div(z,ratio)),S=A.map(r=>Array.from(r,v=>div(v,ascale)));
   const pred=S.map(r=>dot(r,actual)),r=bscaled.map((v,i)=>checked(v-pred[i])),rn=norm(r),bn=norm(bscaled),xn=norm(actual);
   const den=checked(prod(normScaled,xn)+bn);
+  const normalizedResidual=den===0?(rn===0?0:null):div(rn,den);
   return {coefficients,cancellationRisk,projection:pred.map(v=>prod(v,bscale)),residual:r.map(v=>prod(v,bscale)),
-    residualNormScaled:rn,relativeResidual:bn===0?(rn===0?0:null):div(rn,bn),backwardError:den===0?(rn===0?0:null):div(rn,den),
+    residualNormScaled:rn,relativeResidual:bn===0?(rn===0?0:null):div(rn,bn),normalizedResidual,backwardError:Q?null:normalizedResidual,
     orthogonalityResidual:Q?(bn===0?0:div(norm(Q[0].map((_,i)=>dot(col(Q,i),r))),bn)):null};
 }
 export function solvePivotedLU(A,b,tol){
   const f=pivotedLU(A,tol);if(!f.fullRank)throw new RangeError('LU rank unresolved');
   const {scaled,scale}=rhs(b,A.length),v=Array(A.length).fill(0);let risk=false;
   for(let i=0;i<v.length;i++){const row=f.L[i].slice(0,i),head=v.slice(0,i),b0=scaled[f.permutation[i]];v[i]=checked(b0-dot(row,head));risk ||= nearCancel(v[i],checked(Math.abs(b0)+dotMass(row,head)),v.length);}
-  const back=backSub(f.U,v,v.length);return {...diagnostics(A,scaled,scale,f.scale,f.normScaled,back.x,null,risk||back.risk),factor:f};
+  const back=backSub(f.U,v,v.length),d=diagnostics(A,scaled,scale,f.scale,f.normScaled,back.x,null,risk||back.risk);
+  if(d.backwardError===null||d.backwardError>f.solveBackwardTolerance)throw new RangeError("LU solve unresolved backward error");
+  return {...d,factor:f};
 }
 export function leastSquaresQR(A,b,tol){
   const f=pivotedQR(A,tol),m=A.length,n=A[0].length;

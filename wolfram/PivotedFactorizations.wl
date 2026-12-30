@@ -29,14 +29,14 @@ pfRank[diag_,threshold_] := Module[{rank=0,amb=False,stopped=False,d,t=pfStored[
 pfFactorResidual[S_,L_,U_,perm_,column_] := Module[{den=pfNorm[Flatten[S]],r},
  r=Table[pfCheck[If[column,S[[i,perm[[j]]]],S[[perm[[i]],j]]]-pfDot[L[[i]],pfCol[U,j]]],{i,Length[S]},{j,Length[First[S]]}];
  If[pfStored[den]==0,0.,pfDiv[pfNorm[Flatten[r]],den]]];
-pfLu[A_,tol_] := Module[{S,m,n,sc,rt,ns,th,L,U,perm,pivots={},parity=1,p,k,f,v,diag,rank,amb,full},
+pfLu[A_,tol_] := Module[{S,m,n,sc,rt,ns,th,L,U,perm,pivots={},parity=1,p,k,f,v,diag,rank,amb,full,maxInitial,maxGrowth},
  {S,m,n,sc,rt,ns,th}=pfPrepare[A,tol];If[m!=n,Throw[$Failed,"pf"]];
- U=S;L=N[IdentityMatrix[n]];perm=Range[n];
+ U=S;L=N[IdentityMatrix[n]];perm=Range[n];maxInitial=Max[Abs[pfStored /@ Flatten[S]]];maxGrowth=maxInitial;
  Do[p=k;Do[If[Abs[pfStored[U[[i,k]]]]>Abs[pfStored[U[[p,k]]]],p=i],{i,k+1,n}];AppendTo[pivots,p-1];
  If[p!=k,{U[[p]],U[[k]]}={U[[k]],U[[p]]};{perm[[p]],perm[[k]]}={perm[[k]],perm[[p]]};Do[{L[[p,j]],L[[k,j]]}={L[[k,j]],L[[p,j]]},{j,1,k-1}];parity=-parity];
- If[pfStored[U[[k,k]]]!=0,Do[f=pfDiv[U[[i,k]],U[[k,k]]];L[[i,k]]=f;U[[i,k]]=0.;Do[U[[i,j]]=pfCheck[U[[i,j]]-pfProd[f,U[[k,j]]]],{j,k+1,n}],{i,k+1,n}]],{k,n}];
+ If[pfStored[U[[k,k]]]!=0,Do[f=pfDiv[U[[i,k]],U[[k,k]]];L[[i,k]]=f;U[[i,k]]=0.;Do[U[[i,j]]=pfCheck[U[[i,j]]-pfProd[f,U[[k,j]]]];maxGrowth=Max[maxGrowth,Abs[pfStored[U[[i,j]]]]],{j,k+1,n}],{i,k+1,n}]],{k,n}];
  diag=Diagonal[U];{rank,amb}=pfRank[diag,th];full=AllTrue[diag,Abs[pfStored[#]]>pfStored[th]&]&&!amb;
- <|"L"->L,"U"->U,"permutation"->(perm-1),"pivots"->pivots,"parity"->parity,"scale"->sc,"rankTol"->rt,"normScaled"->ns,"threshold"->th,"diagonal"->diag,"ambiguous"->amb,"fullRank"->full,"factorResidual"->pfFactorResidual[S,L,U,perm,False]|>];
+ <|"L"->L,"U"->U,"permutation"->(perm-1),"pivots"->pivots,"parity"->parity,"scale"->sc,"rankTol"->rt,"normScaled"->ns,"threshold"->th,"diagonal"->diag,"ambiguous"->amb,"fullRank"->full,"growthFactor"->If[maxInitial==0,0.,N[maxGrowth/maxInitial,MachinePrecision]],"solveBackwardTolerance"->N[64 n 2^-52],"factorResidual"->pfFactorResidual[S,L,U,perm,False]|>];
 pfQr[A_,tol_] := Module[{S,m,n,sc,rt,ns,th,W,kmax,perm,pivots={},refs={},p,best,v,x,sg,u,vn,t,Q,R,diag,rank,amb,gram},
  {S,m,n,sc,rt,ns,th}=pfPrepare[A,tol];kmax=Min[m,n];W=S;perm=Range[n];
  Do[p=k;best=pfNorm[pfCol[W,k,k]];Do[v=pfNorm[pfCol[W,j,k]];If[pfStored[v]>pfStored[best],best=v;p=j],{j,k+1,n}];AppendTo[pivots,p-1];
@@ -53,19 +53,20 @@ pfQr[A_,tol_] := Module[{S,m,n,sc,rt,ns,th,W,kmax,perm,pivots={},refs={},p,best,
  "factorResidual"->pfFactorResidual[S,Q,R,perm,True],"orthogonalityResidual"->pfNorm[Flatten[gram]]|>];
 pfRhs[b_,m_] := If[ListQ[b]&&Length[b]==m,pfScale[b],Throw[$Failed,"pf"]];
 pfBack[U_,b_,n_] := Module[{x=ConstantArray[0.,n],risk=False,row,tail,v},Do[row=Drop[U[[i]],i];tail=Drop[x,i];v=pfCheck[b[[i]]-pfDot[row,tail]];risk=risk||pfNearCancel[v,pfCheck[Abs[b[[i]]]+pfDotMass[row,tail]],n];x[[i]]=pfDiv[v,U[[i,i]]],{i,n,1,-1}];{x,risk}];
-pfDiagnostics[A_,bs_,bscale_,ascale_,ns_,xs_,Q_,risk_] := Module[{ratio,coef,actual,S,pred,r,rn,bn,xn,den,or},
+pfDiagnostics[A_,bs_,bscale_,ascale_,ns_,xs_,Q_,risk_] := Module[{ratio,coef,actual,S,pred,r,rn,bn,xn,den,or,normalizedResidual},
  ratio=pfDiv[bscale,ascale];coef=pfProd[#,ratio]& /@ xs;actual=pfDiv[#,ratio]& /@ coef;
  S=Map[pfDiv[N[#,MachinePrecision],ascale]&,A,{2}];pred=pfDot[#,actual]& /@ S;r=MapThread[pfCheck[#1-#2]&,{bs,pred}];
  rn=pfNorm[r];bn=pfNorm[bs];xn=pfNorm[actual];den=pfCheck[pfProd[ns,xn]+bn];or=If[Q===Null,Null,If[pfStored[bn]==0,0.,pfDiv[pfNorm[Table[pfDot[pfCol[Q,j],r],{j,Length[First[Q]]}]],bn]]];
+ normalizedResidual=If[pfStored[den]==0,If[pfStored[rn]==0,0.,Null],pfDiv[rn,den]];
  <|"coefficients"->coef,"cancellationRisk"->risk,"projection"->(pfProd[#,bscale]& /@ pred),"residual"->(pfProd[#,bscale]& /@ r),"residualNormScaled"->rn,
  "relativeResidual"->If[pfStored[bn]==0,If[pfStored[rn]==0,0.,Null],pfDiv[rn,bn]],
- "backwardError"->If[pfStored[den]==0,If[pfStored[rn]==0,0.,Null],pfDiv[rn,den]],"orthogonalityResidual"->or|>];
+ "normalizedResidual"->normalizedResidual,"backwardError"->If[Q===Null,normalizedResidual,Null],"orthogonalityResidual"->or|>];
 PivotedLU[A_,tol_:Automatic] := Catch[pfLu[A,tol],"pf"];
 PivotedQR[A_,tol_:Automatic] := Catch[pfQr[A,tol],"pf"];
-SolvePivotedLU[A_,b_,tol_:Automatic] := Catch[Module[{f=pfLu[A,tol],bs,sc,v,risk=False,row,head,b0,x,br},
+SolvePivotedLU[A_,b_,tol_:Automatic] := Catch[Module[{f=pfLu[A,tol],bs,sc,v,risk=False,row,head,b0,x,br,d},
  If[!f["fullRank"],Throw[$Failed,"pf"]];{bs,sc}=pfRhs[b,Length[A]];v=ConstantArray[0.,Length[A]];
  Do[row=Take[f["L"][[i]],i-1];head=Take[v,i-1];b0=bs[[f["permutation"][[i]]+1]];v[[i]]=pfCheck[b0-pfDot[row,head]];risk=risk||pfNearCancel[v[[i]],pfCheck[Abs[b0]+pfDotMass[row,head]],Length[v]],{i,Length[v]}];
- {x,br}=pfBack[f["U"],v,Length[v]];Join[pfDiagnostics[A,bs,sc,f["scale"],f["normScaled"],x,Null,risk||br],<|"factor"->f|>]],"pf"];
+ {x,br}=pfBack[f["U"],v,Length[v]];d=pfDiagnostics[A,bs,sc,f["scale"],f["normScaled"],x,Null,risk||br];If[d["backwardError"]===Null||pfStored[d["backwardError"]]>pfStored[f["solveBackwardTolerance"]],Throw[$Failed,"pf"]];Join[d,<|"factor"->f|>]],"pf"];
 LeastSquaresQR[A_,b_,tol_:Automatic] := Catch[Module[{f=pfQr[A,tol],m,n,bs,sc,y,mass,risk,v,br,x},
  m=Length[A];n=Length[First[A]];If[m<n||f["rank"]!=n||f["ambiguous"],Throw[$Failed,"pf"]];
  {bs,sc}=pfRhs[b,m];y=Table[pfDot[pfCol[f["Q"],j],bs],{j,n}];mass=Table[pfDotMass[pfCol[f["Q"],j],bs],{j,n}];risk=Or@@MapThread[pfNearCancel[#1,#2,m]&,{y,mass}];

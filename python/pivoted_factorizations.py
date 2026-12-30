@@ -34,7 +34,8 @@ def _col(A,j,start=0):return [r[j] for r in A[start:]]
 def _flat(A):return [x for r in A for x in r]
 def _scale(a):
     if not all(_input(x) for x in a):raise ValueError('bad finite bounded input')
-    scale=max(map(abs,a),default=0) or 1
+    a=list(map(float,a))
+    scale=max(map(abs,a),default=0.) or 1.
     scaled=[_div(x,scale) for x in a]
     if any(x!=0 and abs(x)<1e-100 for x in scaled):raise ValueError('unresolved input dynamic range')
     return scaled,scale
@@ -60,7 +61,7 @@ def _factor_residual(S,L,U,perm,column):
 def pivoted_lu(A,tol=None):
     S,m,n,scale,rankTol,normScaled,threshold=_prepare(A,tol)
     if m!=n:raise ValueError('LU requires square matrix')
-    U=[r[:] for r in S];L=_mat(n,n,lambda i,j:float(i==j));permutation=list(range(n));pivots=[];parity=1
+    U=[r[:] for r in S];L=_mat(n,n,lambda i,j:float(i==j));permutation=list(range(n));pivots=[];parity=1;maxInitial=max(map(abs,_flat(S)));maxGrowth=maxInitial
     for k in range(n):
         p=max(range(k,n),key=lambda i:abs(U[i][k]));pivots.append(p)
         if p!=k:
@@ -69,9 +70,10 @@ def pivoted_lu(A,tol=None):
         if U[k][k]==0:continue
         for i in range(k+1,n):
             f=_div(U[i][k],U[k][k]);L[i][k]=f;U[i][k]=0.
-            for j in range(k+1,n):U[i][j]=_checked(U[i][j]-_prod(f,U[k][j]))
+            for j in range(k+1,n):
+                U[i][j]=_checked(U[i][j]-_prod(f,U[k][j]));maxGrowth=max(maxGrowth,abs(U[i][j]))
     diagonal=[U[i][i] for i in range(n)];_,ambiguous=_rank(diagonal,threshold)
-    return dict(L=L,U=U,permutation=permutation,pivots=pivots,parity=parity,scale=scale,rankTol=rankTol,normScaled=normScaled,threshold=threshold,diagonal=diagonal,ambiguous=ambiguous,fullRank=all(abs(d)>threshold for d in diagonal) and not ambiguous,factorResidual=_factor_residual(S,L,U,permutation,False))
+    return dict(L=L,U=U,permutation=permutation,pivots=pivots,parity=parity,scale=scale,rankTol=rankTol,normScaled=normScaled,threshold=threshold,diagonal=diagonal,ambiguous=ambiguous,fullRank=all(abs(d)>threshold for d in diagonal) and not ambiguous,growthFactor=0. if maxInitial==0 else _div(maxGrowth,maxInitial),solveBackwardTolerance=64*n*EPS,factorResidual=_factor_residual(S,L,U,permutation,False))
 def pivoted_qr(A,tol=None):
     S,m,n,scale,rankTol,normScaled,threshold=_prepare(A,tol);kmax=min(m,n);W=[r[:] for r in S];permutation=list(range(n));pivots=[];reflectors=[]
     for k in range(kmax):
@@ -109,16 +111,19 @@ def _back(U,b,n):
         row,tail=U[i][i+1:n],x[i+1:n];v=_checked(b[i]-_dot(row,tail));risk=risk or _near_cancel(v,_checked(abs(b[i])+_dot_mass(row,tail)),n);x[i]=_div(v,U[i][i])
     return x,risk
 def _diagnostics(A,bscaled,bscale,ascale,normScaled,xscaled,Q,cancellationRisk):
-    ratio=_div(bscale,ascale);coefficients=[_prod(z,ratio) for z in xscaled];actual=[_div(z,ratio) for z in coefficients];S=[[_div(v,ascale) for v in r] for r in A]
+    ratio=_div(bscale,ascale);coefficients=[_prod(z,ratio) for z in xscaled];actual=[_div(z,ratio) for z in coefficients];S=[[_div(float(v),ascale) for v in r] for r in A]
     pred=[_dot(row,actual) for row in S];r=[_checked(v-p) for v,p in zip(bscaled,pred)];rn=_norm(r);bn=_norm(bscaled);xn=_norm(actual);den=_checked(_prod(normScaled,xn)+bn)
-    return dict(coefficients=coefficients,cancellationRisk=cancellationRisk,projection=[_prod(v,bscale) for v in pred],residual=[_prod(v,bscale) for v in r],residualNormScaled=rn,relativeResidual=(0. if rn==0 else None) if bn==0 else _div(rn,bn),backwardError=(0. if rn==0 else None) if den==0 else _div(rn,den),orthogonalityResidual=(0. if bn==0 else _div(_norm([_dot(_col(Q,i),r) for i in range(len(Q[0]))]),bn)) if Q is not None else None)
+    normalizedResidual=(0. if rn==0 else None) if den==0 else _div(rn,den)
+    return dict(coefficients=coefficients,cancellationRisk=cancellationRisk,projection=[_prod(v,bscale) for v in pred],residual=[_prod(v,bscale) for v in r],residualNormScaled=rn,relativeResidual=(0. if rn==0 else None) if bn==0 else _div(rn,bn),normalizedResidual=normalizedResidual,backwardError=normalizedResidual if Q is None else None,orthogonalityResidual=(0. if bn==0 else _div(_norm([_dot(_col(Q,i),r) for i in range(len(Q[0]))]),bn)) if Q is not None else None)
 def solve_pivoted_lu(A,b,tol=None):
     f=pivoted_lu(A,tol)
     if not f['fullRank']:raise ValueError('LU rank unresolved')
     scaled,scale=_rhs(b,len(A));v=[0.]*len(A);risk=False
     for i in range(len(v)):
         row,head,b0=f['L'][i][:i],v[:i],scaled[f['permutation'][i]];v[i]=_checked(b0-_dot(row,head));risk=risk or _near_cancel(v[i],_checked(abs(b0)+_dot_mass(row,head)),len(v))
-    x,backrisk=_back(f['U'],v,len(v));return dict(**_diagnostics(A,scaled,scale,f['scale'],f['normScaled'],x,None,risk or backrisk),factor=f)
+    x,backrisk=_back(f['U'],v,len(v));d=_diagnostics(A,scaled,scale,f['scale'],f['normScaled'],x,None,risk or backrisk)
+    if d['backwardError'] is None or d['backwardError']>f['solveBackwardTolerance']:raise ValueError('LU solve unresolved backward error')
+    return dict(**d,factor=f)
 def least_squares_qr(A,b,tol=None):
     f=pivoted_qr(A,tol);m,n=len(A),len(A[0])
     if m<n or f['rank']!=n or f['ambiguous']:raise ValueError('QR requires unambiguous full column rank; use SVD for minimum norm')

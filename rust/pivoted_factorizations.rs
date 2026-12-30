@@ -38,18 +38,18 @@ fn factor_residual(s:&Matrix,l:&Matrix,u:&Matrix,perm:&[usize],column:bool)->Res
     for i in 0..s.len(){for j in 0..s[0].len(){r.push(checked((if column{s[i][perm[j]]}else{s[perm[i]][j]})-dot(&l[i],&col(u,j,0))?)?);}}
     if den==0.{Ok(0.)}else{div(norm(&r)?,den)}
 }
-#[derive(Debug)]pub struct Lu{pub l:Matrix,pub u:Matrix,pub permutation:Vec<usize>,pub pivots:Vec<usize>,pub parity:i32,pub scale:f64,pub rank_tol:f64,pub norm_scaled:f64,pub threshold:f64,pub diagonal:Vec<f64>,pub ambiguous:bool,pub full_rank:bool,pub factor_residual:f64}
+#[derive(Debug)]pub struct Lu{pub l:Matrix,pub u:Matrix,pub permutation:Vec<usize>,pub pivots:Vec<usize>,pub parity:i32,pub scale:f64,pub rank_tol:f64,pub norm_scaled:f64,pub threshold:f64,pub diagonal:Vec<f64>,pub ambiguous:bool,pub full_rank:bool,pub growth_factor:f64,pub solve_backward_tolerance:f64,pub factor_residual:f64}
 pub fn pivoted_lu(a:&Matrix,tol:Option<f64>)->Res<Lu>{
     let Prep{s,m,n,scale,rank_tol,norm_scaled,threshold}=prepare(a,tol)?;if m!=n{return Err("LU requires square matrix")}
-    let mut u=s.clone();let mut l=mat(n,n,|i,j|if i==j{1.}else{0.});let mut permutation=(0..n).collect::<Vec<_>>();let mut pivots=vec![];let mut parity=1;
+    let mut u=s.clone();let mut l=mat(n,n,|i,j|if i==j{1.}else{0.});let mut permutation=(0..n).collect::<Vec<_>>();let mut pivots=vec![];let mut parity=1;let max_initial=flat(&s).iter().map(|x|x.abs()).fold(0.,f64::max);let mut max_growth=max_initial;
     for k in 0..n{
         let mut p=k;for i in k+1..n{if u[i][k].abs()>u[p][k].abs(){p=i;}}
         pivots.push(p);if p!=k{u.swap(p,k);permutation.swap(p,k);for j in 0..k{let v=l[p][j];l[p][j]=l[k][j];l[k][j]=v;}parity=-parity;}
         if u[k][k]==0.{continue}
-        for i in k+1..n{let f=div(u[i][k],u[k][k])?;l[i][k]=f;u[i][k]=0.;for j in k+1..n{u[i][j]=checked(u[i][j]-prod(f,u[k][j])?)?;}}
+        for i in k+1..n{let f=div(u[i][k],u[k][k])?;l[i][k]=f;u[i][k]=0.;for j in k+1..n{u[i][j]=checked(u[i][j]-prod(f,u[k][j])?)?;max_growth=max_growth.max(u[i][j].abs());}}
     }
     let diagonal=(0..n).map(|i|u[i][i]).collect::<Vec<_>>();let(_,ambiguous)=rank_info(&diagonal,threshold);let full_rank=diagonal.iter().all(|d|d.abs()>threshold)&&!ambiguous;let residual=factor_residual(&s,&l,&u,&permutation,false)?;
-    Ok(Lu{l,u,permutation,pivots,parity,scale,rank_tol,norm_scaled,threshold,diagonal,ambiguous,full_rank,factor_residual:residual})
+    Ok(Lu{l,u,permutation,pivots,parity,scale,rank_tol,norm_scaled,threshold,diagonal,ambiguous,full_rank,growth_factor:if max_initial==0.{0.}else{div(max_growth,max_initial)?},solve_backward_tolerance:64.*n as f64*EPS,factor_residual:residual})
 }
 #[derive(Debug)]pub struct Qr{pub q:Matrix,pub r:Matrix,pub permutation:Vec<usize>,pub pivots:Vec<usize>,pub reflectors:Vec<Vec<f64>>,pub scale:f64,pub rank_tol:f64,pub norm_scaled:f64,pub threshold:f64,pub diagonal:Vec<f64>,pub rank:usize,pub ambiguous:bool,pub factor_residual:f64,pub orthogonality_residual:f64}
 pub fn pivoted_qr(a:&Matrix,tol:Option<f64>)->Res<Qr>{
@@ -71,7 +71,7 @@ pub fn pivoted_qr(a:&Matrix,tol:Option<f64>)->Res<Qr>{
 }
 fn rhs(b:&[f64],m:usize)->Res<(Vec<f64>,f64)>{if b.len()!=m{return Err("bad right-hand side")}scale_array(b)}
 fn back(u:&Matrix,b:&[f64],n:usize)->Res<(Vec<f64>,bool)>{let mut x=vec![0.;n];let mut risk=false;for i in (0..n).rev(){let row=&u[i][i+1..n];let tail=&x[i+1..n];let v=checked(b[i]-dot(row,tail)?)?;risk=risk||near_cancel(v,checked(b[i].abs()+dot_mass(row,tail)?)?,n);x[i]=div(v,u[i][i])?;}Ok((x,risk))}
-#[derive(Debug)]pub struct Diagnostics{pub coefficients:Vec<f64>,pub cancellation_risk:bool,pub projection:Vec<f64>,pub residual:Vec<f64>,pub residual_norm_scaled:f64,pub relative_residual:Option<f64>,pub backward_error:Option<f64>,pub orthogonality_residual:Option<f64>}
+#[derive(Debug)]pub struct Diagnostics{pub coefficients:Vec<f64>,pub cancellation_risk:bool,pub projection:Vec<f64>,pub residual:Vec<f64>,pub residual_norm_scaled:f64,pub relative_residual:Option<f64>,pub normalized_residual:Option<f64>,pub backward_error:Option<f64>,pub orthogonality_residual:Option<f64>}
 #[derive(Debug)]pub struct Solution<T>{pub diagnostics:Diagnostics,pub factor:T}
 fn diagnostics(a:&Matrix,bs:&[f64],bscale:f64,ascale:f64,norm_scaled:f64,xs:&[f64],q:Option<&Matrix>,cancellation_risk:bool)->Res<Diagnostics>{
     let ratio=div(bscale,ascale)?;let coefficients=xs.iter().map(|z|prod(*z,ratio)).collect::<Res<Vec<_>>>()?;
@@ -80,14 +80,14 @@ fn diagnostics(a:&Matrix,bs:&[f64],bscale:f64,ascale:f64,norm_scaled:f64,xs:&[f6
     let r=bs.iter().zip(&pred).map(|(v,p)|checked(v-p)).collect::<Res<Vec<_>>>()?;
     let(rn,bn,xn)=(norm(&r)?,norm(bs)?,norm(&actual)?);let den=checked(prod(norm_scaled,xn)?+bn)?;
     let relative_residual=if bn==0.{if rn==0.{Some(0.)}else{None}}else{Some(div(rn,bn)?)};
-    let backward_error=if den==0.{if rn==0.{Some(0.)}else{None}}else{Some(div(rn,den)?)};
+    let normalized_residual=if den==0.{if rn==0.{Some(0.)}else{None}}else{Some(div(rn,den)?)};
     let orthogonality_residual=if let Some(q)=q{if bn==0.{Some(0.)}else{let v=(0..q[0].len()).map(|j|dot(&col(q,j,0),&r)).collect::<Res<Vec<_>>>()?;Some(div(norm(&v)?,bn)? )}}else{None};
-    Ok(Diagnostics{coefficients,cancellation_risk,projection:pred.iter().map(|v|prod(*v,bscale)).collect::<Res<Vec<_>>>()?,residual:r.iter().map(|v|prod(*v,bscale)).collect::<Res<Vec<_>>>()?,residual_norm_scaled:rn,relative_residual,backward_error,orthogonality_residual})
+    Ok(Diagnostics{coefficients,cancellation_risk,projection:pred.iter().map(|v|prod(*v,bscale)).collect::<Res<Vec<_>>>()?,residual:r.iter().map(|v|prod(*v,bscale)).collect::<Res<Vec<_>>>()?,residual_norm_scaled:rn,relative_residual,normalized_residual,backward_error:if q.is_none(){normalized_residual}else{None},orthogonality_residual})
 }
 pub fn solve_pivoted_lu(a:&Matrix,b:&[f64],tol:Option<f64>)->Res<Solution<Lu>>{
     let f=pivoted_lu(a,tol)?;if !f.full_rank{return Err("LU rank unresolved")}
     let(bs,scale)=rhs(b,a.len())?;let mut v=vec![0.;a.len()];let mut risk=false;for i in 0..v.len(){let row=&f.l[i][..i];let head=&v[..i];let b0=bs[f.permutation[i]];let vi=checked(b0-dot(row,head)?)?;risk=risk||near_cancel(vi,checked(b0.abs()+dot_mass(row,head)?)?,a.len());v[i]=vi;}
-    let(x,br)=back(&f.u,&v,v.len())?;let d=diagnostics(a,&bs,scale,f.scale,f.norm_scaled,&x,None,risk||br)?;Ok(Solution{diagnostics:d,factor:f})
+    let(x,br)=back(&f.u,&v,v.len())?;let d=diagnostics(a,&bs,scale,f.scale,f.norm_scaled,&x,None,risk||br)?;if d.backward_error.map_or(true,|v|v>f.solve_backward_tolerance){return Err("LU solve unresolved backward error")}Ok(Solution{diagnostics:d,factor:f})
 }
 pub fn least_squares_qr(a:&Matrix,b:&[f64],tol:Option<f64>)->Res<Solution<Qr>>{
     let f=pivoted_qr(a,tol)?;let(m,n)=(a.len(),a[0].len());if m<n||f.rank!=n||f.ambiguous{return Err("QR requires unambiguous full column rank; use SVD for minimum norm")}
@@ -111,11 +111,16 @@ pub fn basis_projection(a:&Matrix,b:&[f64],tol:Option<f64>)->Res<Solution<Qr>>{l
                 if q[0]=="q"{let f=pivoted_qr(&a,tol).unwrap();verify(&a,&f.q,&f.r,&f.permutation,f.scale,true);assert_eq!(f.ambiguous,q[6]=="1","{}",line);if !f.ambiguous{assert_eq!(f.rank,q[5].parse().unwrap())}}
                 else if q[0]=="u"{let f=pivoted_lu(&a,tol).unwrap();verify(&a,&f.l,&f.u,&f.permutation,f.scale,false);assert_eq!(f.full_rank,q[5]=="1");assert_eq!(f.ambiguous,q[6]=="1")}
                 else{let b=arr(q[5]);let(d,scale)=if q[6]=="ls"{let g=least_squares_qr(&a,&b,tol).unwrap();(g.diagnostics,g.factor.scale)}else{let g=solve_pivoted_lu(&a,&b,tol).unwrap();(g.diagnostics,g.factor.scale)};let bs=b.iter().map(|x|x.abs()).fold(0.,f64::max);let bs=if bs==0.{1.}else{bs};let ratio=bs/scale;
-                    let xs=d.coefficients.iter().map(|v|v/ratio).collect::<Vec<_>>();let refx=arr(q[7]).iter().map(|v|v/ratio).collect::<Vec<_>>();assert!(near(&xs,&refx,q[8].parse().unwrap()),"{}",line);let s=mat(a.len(),n,|i,j|a[i][j]/scale);let rr=b.iter().enumerate().map(|(i,v)|v/bs-s[i].iter().zip(&xs).map(|(x,y)|x*y).sum::<f64>()).collect::<Vec<_>>();let den=norm(&flat(&s)).unwrap()*norm(&xs).unwrap()+norm(&b.iter().map(|v|v/bs).collect::<Vec<_>>()).unwrap();assert!((d.backward_error.unwrap()-if den==0.{0.}else{norm(&rr).unwrap()/den}).abs()<2e-12);}
+                    let xs=d.coefficients.iter().map(|v|v/ratio).collect::<Vec<_>>();let refx=arr(q[7]).iter().map(|v|v/ratio).collect::<Vec<_>>();assert!(near(&xs,&refx,q[8].parse().unwrap()),"{}",line);let s=mat(a.len(),n,|i,j|a[i][j]/scale);let rr=b.iter().enumerate().map(|(i,v)|v/bs-s[i].iter().zip(&xs).map(|(x,y)|x*y).sum::<f64>()).collect::<Vec<_>>();let den=norm(&flat(&s)).unwrap()*norm(&xs).unwrap()+norm(&b.iter().map(|v|v/bs).collect::<Vec<_>>()).unwrap();assert!((d.normalized_residual.unwrap()-if den==0.{0.}else{norm(&rr).unwrap()/den}).abs()<2e-12);}
             }
         }assert_eq!(cases,163);
     }
     #[test]fn guards(){
+        let p=1i64<<53;
+        for &sign in &[1i64,-1]{let a=vec![vec![(sign*p) as f64,0.],vec![0.,(sign*(p+1)) as f64]];let f=pivoted_qr(&a,None).unwrap();assert_eq!(f.permutation,vec![0,1]);assert_eq!(f.scale,p as f64);assert!(near(&least_squares_qr(&a,&[(p+1) as f64,-(p as f64)],None).unwrap().diagnostics.coefficients,&[sign as f64,-(sign as f64)],1e-12));}
+        let ort=least_squares_qr(&vec![vec![1.],vec![0.]],&[0.,1.],None).unwrap().diagnostics;assert_eq!(ort.normalized_residual,Some(1.));assert_eq!(ort.backward_error,None);assert_eq!(ort.orthogonality_residual,Some(0.));
+        for &n in &[16usize,32,64]{let a=mat(n,n,|i,j|if j==n-1||i==j{1.}else if i>j{-1.}else{0.});let b=a.iter().map(|r|r.iter().sum()).collect::<Vec<_>>();assert_eq!(pivoted_lu(&a,None).unwrap().growth_factor,2f64.powi(n as i32-1));if n==16{assert!(near(&solve_pivoted_lu(&a,&b,None).unwrap().diagnostics.coefficients,&vec![1.;n],1e-8))}else{assert_eq!(solve_pivoted_lu(&a,&b,None).unwrap_err(),"LU solve unresolved backward error")}}
+
         let i=vec![vec![1.,0.],vec![0.,1.]];assert_eq!(pivoted_qr(&i,None).unwrap().permutation,vec![0,1]);
         assert!(least_squares_qr(&vec![vec![1.,1.],vec![2.,2.],vec![3.,3.]],&[1.,2.,3.],None).is_err());
         assert!(least_squares_qr(&vec![vec![1.];4],&[1e100,1.,1.,-1e100],None).is_err());

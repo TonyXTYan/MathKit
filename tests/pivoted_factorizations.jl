@@ -24,13 +24,25 @@ end
             b=arr(p[6]);g=p[7]=="ls" ? least_squares_qr(A,b,tol) : solve_pivoted_lu(A,b,tol);ref=arr(p[8]);bs=maximum(abs,b);bs==0&&(bs=1.);ratio=bs/g.factor.scale
             @test near(g.coefficients./ratio,ref./ratio,parse(Float64,p[9]))
             S=matrix(A)./g.factor.scale;B=b./bs;xs=g.coefficients./ratio;r=B-S*xs;den=norm(S)*norm(xs)+norm(B)
-            @test abs(g.backwardError-(den==0 ? 0. : norm(r)/den))<2e-12
+            @test abs(g.normalizedResidual-(den==0 ? 0. : norm(r)/den))<2e-12
         end
     end
  end
  @test cases==163
 end
 @testset "bounds and cancellation" begin
+ p=Int64(2)^53
+ for sg in (1,-1)
+    a=[[sg*p,0],[0,sg*(p+1)]];f=pivoted_qr(a)
+    @test f.permutation==[0,1];@test f.scale==Float64(p);@test near(least_squares_qr(a,[p+1,-p]).coefficients,[sg,-sg],1e-12)
+ end
+ ort=least_squares_qr([[1],[0]],[0,1]);@test ort.normalizedResidual==1;@test ort.backwardError===nothing;@test ort.orthogonalityResidual==0
+ for n in (16,32,64)
+    a=[[j==n||i==j ? 1 : i>j ? -1 : 0 for j in 1:n] for i in 1:n];b=sum.(a)
+    @test pivoted_lu(a).growthFactor==2.0^(n-1)
+    if n==16;@test near(solve_pivoted_lu(a,b).coefficients,ones(n),1e-8);else;@test_throws ArgumentError solve_pivoted_lu(a,b);end
+ end
+
  i=[[1,0],[0,1]];@test pivoted_qr(i).permutation==[0,1]
  @test pivoted_qr(((UInt8(1),Int8(0)),(Int8(0),UInt8(1)))).permutation==[0,1]
  @test_throws ArgumentError least_squares_qr([[1,1],[2,2],[3,3]],[1,2,3])
