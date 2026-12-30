@@ -47,5 +47,9 @@ report=TestReport[Join[tests,{
  VerificationTest[ComplexDivide[{1.,1.}*2.^-1022/2,{1.,1.}],$Failed],
  VerificationTest[ComplexDivide[{10.^100,0.},{10.,$MinMachineNumber/2}],$Failed],
  VerificationTest[near[ComplexDivide[{$MinMachineNumber,$MinMachineNumber},{$MinMachineNumber,$MinMachineNumber}],{1.,0.}],True],
+ (* Explicit endpoint/crossing short-circuit and malformed contour regressions. *)
+ VerificationTest[ContourHitsCut[{{-1,0},{1,1}}],True],
+ VerificationTest[ContourHitsCut[{{-1,-1},{-1,1}}],True],
+ VerificationTest[ContourHitsCut[{{1,-1},{1,1}}],False],
  VerificationTest[ContourHitsCut[{{0,0}}],$Failed]}]];
 Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];

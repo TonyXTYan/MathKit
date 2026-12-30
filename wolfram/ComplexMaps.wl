@@ -76,9 +76,9 @@ winding[v_,p_] := Module[{n=0,dist=Infinity,a,b,s},Do[{a,b}=e;s=cross[a,b,p];req
 WindingNumber[v_,p_] := Catch[First[winding[polygon[v],intpoint[p]]],invalid];
 ContourHitsCut[v_] := Catch[Module[{a,b,n,d},
  Do[{a,b}=e;
- If[(a[[2]]==0&&a[[1]]<=0)||(b[[2]]==0&&b[[1]]<=0),Return[True]];
+ If[(a[[2]]==0&&a[[1]]<=0)||(b[[2]]==0&&b[[1]]<=0),Throw[True,invalid]];
  If[a[[2]]<0<b[[2]]||b[[2]]<0<a[[2]],n=a[[1]] b[[2]]-b[[1]] a[[2]];d=b[[2]]-a[[2]];
- If[n==0||Xor[n<0,d<0],Return[True]]],{e,edges[polygon[v]]}];False],invalid];
+ If[n==0||Xor[n<0,d<0],Throw[True,invalid]]],{e,edges[polygon[v]]}];False],invalid];
 (* Accumulate exact stored machine values; split each coalesced coefficient
    back into representable pieces without discarding the exact residual. *)
 acc[state_,z_] := state+(asStored/@z);
