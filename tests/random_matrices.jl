@@ -20,6 +20,9 @@ arr(s)=parse.(Float64,split(s,','))
 end
 @testset "guards" begin
     @test spectral_histogram([-2,-1,0,1,2],[-1,0,1])==(counts=[1,2],below=1,above=1)
+    @test_throws ArgumentError spectral_histogram([2^53],[2^53,2^53+1])
+    @test spectral_histogram([2^53+1],[2^53-1,2^53])==(counts=[1],below=0,above=0)
+    @test spectral_histogram([-2^53-1],[-2^53,-2^53+1])==(counts=[1],below=0,above=0)
     @test ensemble_normals("gue",UInt8(3),Int8(3),UInt32(42))==ensemble_normals("gue",3,3,42)
     @test_throws ArgumentError ensemble_matrix("goe",typemin(Int),1,[])
     @test_throws ArgumentError ensemble_matrix("goe",typemax(UInt),1,[])

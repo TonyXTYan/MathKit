@@ -54,7 +54,10 @@ def _jacobi(A):
 
 def spectral_histogram(values,edges):
     def valid(a): return isinstance(a,(list,tuple)) and all(type(x) in (int,float) and abs(x)<=1.7976931348623157e308 and math.isfinite(x) for x in a)
-    if not valid(values) or len(values)>16 or not valid(edges) or not 2<=len(edges)<=129 or any(x>=y for x,y in zip(edges,edges[1:])): raise ValueError('bad histogram')
+    if not valid(values) or len(values)>16 or not valid(edges) or not 2<=len(edges)<=129: raise ValueError('bad histogram')
+    # The public histogram domain is binary64, including Python integer inputs.
+    values=list(map(float,values)); edges=list(map(float,edges))
+    if any(x>=y for x,y in zip(edges,edges[1:])): raise ValueError('bad histogram')
     counts=[0]*(len(edges)-1); below=above=0
     for x in values:
         if x<edges[0]: below+=1

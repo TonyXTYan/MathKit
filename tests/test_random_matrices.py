@@ -16,6 +16,9 @@ class TestRandomMatrices(unittest.TestCase):
                 self.assertTrue(all(x>=0 for x in g['spacings']))
     def test_bounds(self):
         self.assertEqual(spectral_histogram([-2,-1,0,1,2],[-1,0,1]),dict(counts=[1,2],below=1,above=1))
+        with self.assertRaises(ValueError): spectral_histogram([2**53],[2**53,2**53+1])
+        self.assertEqual(spectral_histogram([2**53+1],[2**53-1,2**53]),dict(counts=[1],below=0,above=0))
+        self.assertEqual(spectral_histogram([-2**53-1],[-2**53,-2**53+1]),dict(counts=[1],below=0,above=0))
         self.assertEqual(ensemble_normals('gue',3,3,42),ensemble_normals('gue',3,3,42))
         for args in [('goe',1,2,[0]),('goe',17,17,[]),('gue',2,2,[0,0,0]),('goe',1,1,[1e-71]),('goe',1,1,[True]),('goe',1,1,[float('inf')]),('goe',True,1,[0])]:
             with self.assertRaises(ValueError): ensemble_matrix(*args)

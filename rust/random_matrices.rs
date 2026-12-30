@@ -62,6 +62,10 @@ pub fn ensemble_spectrum(kind:Ensemble,n:usize,m:usize,z:&[f64],edges:&[f64])->R
     }
     #[test]fn guards(){
         assert_eq!(spectral_histogram(&[-2.,-1.,0.,1.,2.],&[-1.,0.,1.]).unwrap(),Histogram{counts:vec![1,2],below:1,above:1});
+        let n=1i64<<53;
+        assert!(spectral_histogram(&[n as f64],&[n as f64,(n+1) as f64]).is_err());
+        assert_eq!(spectral_histogram(&[(n+1) as f64],&[(n-1) as f64,n as f64]).unwrap(),Histogram{counts:vec![1],below:0,above:0});
+        assert_eq!(spectral_histogram(&[(-n-1) as f64],&[(-n) as f64,(-n+1) as f64]).unwrap(),Histogram{counts:vec![1],below:0,above:0});
         assert_eq!(ensemble_normals(Ensemble::Gue,3,3,42),ensemble_normals(Ensemble::Gue,3,3,42));
         assert!(ensemble_matrix(Ensemble::Goe,1,1,&[1e-71]).is_err());
         assert!(ensemble_matrix(Ensemble::Goe,1,1,&[f64::INFINITY]).is_err());

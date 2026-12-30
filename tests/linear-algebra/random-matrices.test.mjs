@@ -14,6 +14,9 @@ test('finite ensemble spectra against independent NumPy',()=>{
 });
 test('ensemble domain, exact histogram boundaries and seeded replay',()=>{
   assert.deepEqual(spectralHistogram([-2,-1,0,1,2],[-1,0,1]),{counts:[1,2],below:1,above:1});
+  assert.throws(()=>spectralHistogram([2**53],[2**53,2**53+1]));
+  assert.deepEqual(spectralHistogram([2**53+1],[2**53-1,2**53]),{counts:[1],below:0,above:0});
+  assert.deepEqual(spectralHistogram([-(2**53)-1],[-(2**53),-(2**53)+1]),{counts:[1],below:0,above:0});
   assert.deepEqual(ensembleNormals('gue',3,3,42),ensembleNormals('gue',3,3,42));
   assert.notDeepEqual(ensembleNormals('gue',3,3,42),ensembleNormals('gue',3,3,43));
   for(const args of [['goe',1,2,[0]],['goe',17,17,[]],['gue',2,2,[0,0,0]],['goe',1,1,[1e-71]],['goe',1,1,[true]],['goe',1,1,[Infinity]],['goe',1,1,Array(1)]])assert.throws(()=>ensembleMatrix(...args));

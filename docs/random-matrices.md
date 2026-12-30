@@ -51,7 +51,9 @@ The spectra provide adjacent sorted spacings (no unfolding), direct
 normalised trace moment1=Tr H/n, moment2=Tr H²/n (Hermitian Frobenius
 energy), and histogram counts. Interior bins are [edgeᵢ,edgeᵢ₊₁), last bin
 includes final edge, separate below/above counts. 2…129 strictly increasing
-finite binary64 edges; at most 16 finite values. Points near edges may fall
+finite binary64 edges; at most 16 finite values. Integer inputs are
+converted to binary64 before monotonicity and ownership tests; adjacent
+integers can coincide above 2⁵³. Points near edges may fall
 on different sides across numerical solvers. Counts plus outside counts
 equal n. Histogram is counts, not a normalised probability density.
 
@@ -107,7 +109,7 @@ are recorded after local execution.
 * `python -m unittest discover -s tests -p 'test_*.py'`: 35 passed (2 new).
 * `rustc --test rust/<module>.rs` for every standalone module, both
   default and explicit 2021 editions: 30 tests passed per edition.
-* Julia 1.11.7 all `tests/*.jl` scripts: 1,290 assertions (935 new).
+* Julia 1.11.7 all `tests/*.jl` scripts: 1,293 assertions (938 new).
 * Lean 4.36.0 all `lean/*.lean` compile; 22 new theorem axiom reports,
   only standard propext/Classical.choice/Quot.sound or none; no sorryAx.
 * Independent NumPy 2.3.5, SymPy and 80-digit mpmath checks passed.

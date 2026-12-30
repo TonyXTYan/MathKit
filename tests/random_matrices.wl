@@ -21,6 +21,9 @@ report=TestReport[{
  VerificationTest[EnsembleMatrix["goe",17,17,{}],$Failed],
  VerificationTest[TrueQ[rmStored[EnsembleSpectrum["wishart",1,1,{1.*^-70},{-1,1}]["moment2"]]>0],True],
  VerificationTest[SpectralHistogram[{}, {1.,1.}],$Failed],
+ VerificationTest[SpectralHistogram[{2^53},{2^53,2^53+1}],$Failed],
+ VerificationTest[SpectralHistogram[{2^53+1},{2^53-1,2^53}],<|"counts"->{1},"below"->0,"above"->0|>],
+ VerificationTest[SpectralHistogram[{-2^53-1},{-2^53,-2^53+1}],<|"counts"->{1},"below"->0,"above"->0|>],
  VerificationTest[EnsembleNormals["gue",3,3,42]===EnsembleNormals["gue",3,3,42],True]
 }];
 Print[report]; Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
