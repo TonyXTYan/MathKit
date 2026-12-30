@@ -39,3 +39,38 @@ using .DistributionHaar
     @test_throws ArgumentError finite_haar_threshold([1],-1)
     @test_throws ArgumentError finite_haar_threshold([1],32000001)
 end
+
+@testset "Bounded integer representations" begin
+    for T in (UInt,UInt8,Int8,Int16,BigInt,Int)
+        for den in (1,7,31), k in (0,1,2,6)
+            p=T.([1,2,3]);x=T(den);d=T(den);h=T(1)
+            @test polynomial_delta_pair(p,x,d,T(k))==polynomial_delta_pair(Int.(p),den,den,k)
+            @test polynomial_box_pair(p,x,h,d,T(k))==polynomial_box_pair(Int.(p),den,1,den,k)
+            @test polynomial_weak_jump(p,T(0),x,T(2den),d,T(1),T(2))==
+                  polynomial_weak_jump(Int.(p),0,den,2den,den,1,2)
+        end
+        @test finite_haar_threshold(T.([4,2,1,0]),T(1))==finite_haar_threshold([4,2,1,0],1)
+        @test_throws ArgumentError polynomial_delta_pair([1],T(0),T(0),T(0))
+        @test_throws ArgumentError polynomial_box_pair([1],T(0),T(1),T(0),T(0))
+        @test_throws ArgumentError polynomial_weak_jump([1],T(0),T(1),T(2),T(0),T(0),T(1))
+        @test_throws ArgumentError polynomial_delta_pair([1],T(0),T(1),T(7))
+        @test_throws ArgumentError polynomial_box_pair([1],T(0),T(2),T(1),T(0))
+        @test_throws ArgumentError polynomial_weak_jump([1],T(0),T(0),T(1),T(1),T(0),T(1))
+    end
+    for d in (UInt(1024),UInt16(1024),BigInt(1024),Int16(1024))
+        @test polynomial_delta_pair([0,0,1],-4096,d,UInt(1))==[8,1]
+        @test polynomial_box_pair([0,0,1],-4096,UInt(1024),d,0)==polynomial_box_pair([0,0,1],-4096,1024,1024,0)
+        @test polynomial_weak_jump([0,1],-4096,0,4096,d,-1000,1000)==polynomial_weak_jump([0,1],-4096,0,4096,1024,-1000,1000)
+    end
+    for d in (-1,UInt(1025),typemax(UInt),big(2)^100,-big(2)^100)
+        @test_throws ArgumentError polynomial_delta_pair([1],0,d,0)
+        @test_throws ArgumentError polynomial_box_pair([1],0,1,d,0)
+        @test_throws ArgumentError polynomial_weak_jump([1],0,1,2,d,0,1)
+    end
+    for a in (typemax(UInt),big(2)^100,-big(2)^100)
+        @test_throws ArgumentError polynomial_delta_pair([1],a,1,0)
+        @test_throws ArgumentError polynomial_box_pair([1],a,1,1,0)
+        @test_throws ArgumentError polynomial_weak_jump([1],0,a,2,1,0,1)
+        @test_throws ArgumentError finite_haar_threshold([1],a)
+    end
+end

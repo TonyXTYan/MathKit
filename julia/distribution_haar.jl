@@ -12,10 +12,10 @@ function polynomial(c)
     [big(integer(v,-1000,1000)) for v in c]
 end
 function point(a,d)
-    integer(d,1,1024);big(integer(a,-4*d,4*d))
+    d=integer(d,1,1024);big(integer(a,-4*d,4*d))
 end
 function derive(p,order)
-    integer(order,0,6)
+    order=integer(order,0,6)
     for _ in 1:order
         p=[(i-1)*p[i] for i in 2:length(p)]
     end
@@ -24,10 +24,12 @@ end
 common(d)=420*big(d)^6
 evalnum(p,a,d)=sum((420*v*a^(j-1)*big(d)^(7-j) for (j,v) in enumerate(p)),init=big(0))
 function polynomial_delta_pair(c,a,den,order=0)
+    den=integer(den,1,1024);order=integer(order,0,6)
     p=derive(polynomial(c),order);x=point(a,den)
     rational((-1)^order*evalnum(p,x,den),common(den))
 end
 function polynomial_box_pair(c,a,width,den,order=0)
+    den=integer(den,1,1024);order=integer(order,0,6)
     p=derive(polynomial(c),order);x=point(a,den);h=big(integer(width,1,den));d=big(den)
     D=common(d);sign=(-1)^order;delta=sign*evalnum(p,x,d)
     total=big(0)
@@ -41,6 +43,7 @@ function polynomial_box_pair(c,a,width,den,order=0)
     (pair=rational(total,D),delta=rational(delta,D),error=rational(errorv,D),bound=rational(bn,bd))
 end
 function polynomial_weak_jump(c,lo,a,hi,den,left,right)
+    den=integer(den,1,1024)
     p=polynomial(c);L,x,R=point(lo,den),point(a,den),point(hi,den)
     L<x<R||throw(ArgumentError("Expected ordered interval/jump"))
     l,r=integer(left,-1000,1000),integer(right,-1000,1000);D=common(den)
