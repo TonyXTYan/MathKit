@@ -1,0 +1,16 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","PerturbationAsymptotics.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=integer/@StringSplit[s,","];
+akeys={"coefficientDenominator","denominator","sum","next","lower","upper","residualNumerator","residualDenominator","positiveLevelLower","positiveLevelUpper"};
+lkeys={"denominator","sum","next","lower","upper","nextRatioNumerator","nextRatioDenominator"};
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","perturbation-asymptotics.txt"}],"Lines"];
+checks=Table[Module[{a=StringSplit[line,"|"],r},Switch[a[[1]],
+ "A",r=AvoidedCrossingCertificate@@ints[a[[2]]];VerificationTest[If[r===$Failed,False,r["coefficients"]===ints[a[[3]]]&&r["terms"]===ints[a[[4]]]&&(r/@akeys)===ints[a[[5]]]],True],
+ "L",r=LaplaceEndpointCertificate@@ints[a[[2]]];VerificationTest[If[r===$Failed,False,Flatten[r["rows"]]===ints[a[[3]]]&&(r/@lkeys)===ints[a[[4]]]],True]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],230],VerificationTest[AvoidedCrossingCertificate[0,0,0],$Failed],
+ VerificationTest[AvoidedCrossingCertificate[1,9,0],$Failed],VerificationTest[AvoidedCrossingCertificate[1,0,5],$Failed],
+ VerificationTest[AvoidedCrossingCertificate[1,1/2,0],$Failed],VerificationTest[AvoidedCrossingCertificate[16,0,4]["positiveLevelLower"],16*8388608],
+ VerificationTest[LaplaceEndpointCertificate[0,0],$Failed],VerificationTest[LaplaceEndpointCertificate[33,1],$Failed],
+ VerificationTest[LaplaceEndpointCertificate[1,9],$Failed],VerificationTest[LaplaceEndpointCertificate[1,8]["next"],40320]
+}]];Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
