@@ -1,0 +1,129 @@
+"""Bounded one-sided Jacobi SVD, PCA and least squares reference."""
+module SmallSVD
+export small_svd,truncated_svd,principal_components,least_squares_fit,least_squares_step
+const LIMIT=1e100
+const MIN_SCALE=1e-100
+const ORTH=1e-14
+const MAX_SWEEPS=64
+function finite(x)
+    isfinite(x)||throw(ArgumentError("Non-finite numerical arithmetic"))
+    x
+end
+function value(x)
+    x isa Real&&!(x isa Bool)&&-LIMIT<=x<=LIMIT&&isfinite(Float64(x))||throw(ArgumentError("Expected finite bounded numbers"))
+    Float64(x)
+end
+function vector(x,n)
+    x isa AbstractVector&&length(x)==n||throw(ArgumentError("Expected matching vector"))
+    value.(x)
+end
+function array(a)
+    a isa AbstractMatrix||throw(ArgumentError("Expected matrix"))
+    m,n=size(a);1<=m<=128&&1<=n<=8&&n<=m||throw(ArgumentError("Expected bounded tall/square matrix"))
+    value.(a)
+end
+function tolerance(t)
+    t=value(t);1e-12<=t<=1e-2||throw(ArgumentError("Rank tolerance in [1e-12,1e-2]"));t
+end
+function count(k,n)
+    k isa Integer&&!(k isa Bool)&&0<=k<=n||throw(ArgumentError("Invalid component count"))
+end
+function ksum(values)
+    s=0.;c=0.
+    for v in values
+        y=v-c;t=s+y;c=(t-s)-y;s=t
+    end
+    finite(s)
+end
+dotc(a,b)=ksum(finite(u*v) for (u,v) in zip(a,b))
+normc(a)=foldl(hypot,a;init=0.)
+columns(a)=[a[:,j] for j in axes(a,2)]
+maxabs(a)=maximum(abs,a)
+function rotate!(a,b,c,s)
+    for i in eachindex(a)
+        u,v=a[i],b[i];a[i]=c*u-s*v;b[i]=s*u+c*v
+    end
+end
+function orth(cols)
+    e=0.
+    for i in eachindex(cols),j in 1:i
+        e=max(e,abs(dotc(cols[i],cols[j])-(i==j ? 1. : 0.)))
+    end
+    e
+end
+function decompose(a,rt)
+    m,n=size(a);scale=maxabs(a)
+    0<scale<MIN_SCALE&&throw(ArgumentError("Nonzero matrix scale below 1e-100"))
+    b=columns(scale==0 ? zeros(m,n) : a./scale)
+    v=[[i==j ? 1. : 0. for j in 1:n] for i in 1:n]
+    frob=normc(Iterators.flatten(b));tiny=ORTH*frob
+    sweeps=-1
+    for sweep in 0:MAX_SWEEPS-1
+        changed=false
+        for i in 1:n,j in i+1:n
+            alpha=dotc(b[i],b[i]);beta=dotc(b[j],b[j]);gamma=dotc(b[i],b[j])
+            (sqrt(alpha)<=tiny||sqrt(beta)<=tiny||abs(gamma)<=ORTH*sqrt(alpha)*sqrt(beta))&&continue
+            tau=(beta-alpha)/(2*gamma);t=(tau<0 ? -1. : 1.)/(abs(tau)+hypot(1,tau));c=1/hypot(1,t);s=c*t
+            rotate!(b[i],b[j],c,s);rotate!(v[i],v[j],c,s);changed=true
+        end
+        if !changed;sweeps=sweep;break;end
+    end
+    sweeps>=0||throw(ArgumentError("Jacobi SVD sweep limit exceeded"))
+    ordered=sort([(i,normc(col)) for (i,col) in enumerate(b)];by=q->(-q[2],q[1]))
+    singular=[finite(s*scale) for (_,s) in ordered];rank=sum(s>rt*ordered[1][2] for (_,s) in ordered)
+    left=Vector{Vector{Float64}}();right=Vector{Vector{Float64}}()
+    for (i,s) in ordered
+        k=argmax(abs.(v[i]));sign=v[i][k]<0 ? -1. : 1.
+        push!(right,sign.*v[i])
+        length(left)<rank&&push!(left,sign.*b[i]./s)
+    end
+    errors=[(scale==0 ? 0. : a[i,j]/scale)-ksum(u[i]*ordered[k][2]*right[k][j] for (k,u) in enumerate(left)) for i in 1:m,j in 1:n]
+    residual=normc(errors)
+    (singularValues=singular,rank=rank,rankThreshold=rt*singular[1],conditionEstimate=rank==0 ? nothing : singular[1]/singular[rank],left=[left[k][i] for i in 1:m,k in 1:rank],right=hcat(right...),sweeps=sweeps,
+      residualNorm=finite(residual*scale),relativeResidual=frob==0 ? 0. : residual/frob,
+      orthogonalityError=max(orth(left),orth(right)))
+end
+small_svd(a,rank_tolerance=1e-12)=decompose(array(a),tolerance(rank_tolerance))
+function reconstruct(s,m,n,k)
+    [ksum(s.left[i,p]*s.singularValues[p]*s.right[j,p] for p in 1:k) for i in 1:m,j in 1:n]
+end
+function truncated_svd(a,k,rank_tolerance=1e-12)
+    x=array(a);m,n=size(x);count(k,n);s=decompose(x,tolerance(rank_tolerance));used=min(k,s.rank)
+    approx=reconstruct(s,m,n,used);residual=normc(x.-approx);full=normc(x)
+    (matrix=approx,rank=s.rank,componentsUsed=used,singularValues=s.singularValues,
+      residualNorm=residual,relativeResidual=full==0 ? 0. : residual/full,tailEnergy=ksum(v*v for v in s.singularValues[used+1:end]))
+end
+function principal_components(samples,k,rank_tolerance=1e-12)
+    x=array(samples);m,n=size(x);count(k,n);m>=2||throw(ArgumentError("PCA requires at least two samples"))
+    ref=x[1,:];delta=[ksum(x[i,j]-ref[j] for i in 1:m)/m for j in 1:n];mean=ref.+delta
+    centred=[(x[i,j]-ref[j])-delta[j] for i in 1:m,j in 1:n]
+    s=decompose(centred,tolerance(rank_tolerance));used=min(k,s.rank)
+    c=columns(centred);covariance=[dotc(u,v)/(m-1) for u in c,v in c]
+    variance=[finite(v*v/(m-1)) for v in s.singularValues];total=ksum(variance)
+    scores=[ksum(centred[i,j]*s.right[j,p] for j in 1:n) for i in 1:m,p in 1:used]
+    projected=[ksum(scores[i,p]*s.right[j,p] for p in 1:used) for i in 1:m,j in 1:n]
+    reconstructed=[finite(projected[i,j]+mean[j]) for i in 1:m,j in 1:n]
+    (mean=mean,covariance=covariance,explainedVariance=variance,explainedVarianceRatio=[total==0 ? 0. : v/total for v in variance],
+     components=s.right,rank=s.rank,componentsUsed=used,scores=scores,reconstructed=reconstructed,
+     residualNorm=normc(centred.-projected),zeroVariance=maxabs(centred)==0,orthogonalityError=s.orthogonalityError)
+end
+function least_squares_fit(a,b,rank_tolerance=1e-12)
+    x=array(a);m,n=size(x);y=vector(b,m);s=decompose(x,tolerance(rank_tolerance))
+    weights=[finite(dotc(s.left[:,k],y)/s.singularValues[k]) for k in 1:s.rank]
+    coefficients=[ksum(finite(weights[k]*s.right[i,k]) for k in 1:s.rank) for i in 1:n]
+    fitted=[dotc(x[i,:],coefficients) for i in 1:m];residual=finite.(y.-fitted)
+    (coefficients=coefficients,fitted=fitted,residual=residual,residualNorm=normc(residual),
+     normalResidual=[dotc(c,residual) for c in columns(x)],rank=s.rank,singularValues=s.singularValues)
+end
+function least_squares_step(a,b,beta,learning_rate)
+    x=array(a);m,n=size(x);y=vector(b,m);w=vector(beta,n);scale=maxabs(x)
+    0<scale<MIN_SCALE&&throw(ArgumentError("Nonzero matrix scale below 1e-100"))
+    learning_rate isa Real&&!(learning_rate isa Bool)&&isfinite(Float64(learning_rate))&&learning_rate>=0||throw(ArgumentError("Expected nonnegative finite learning rate"))
+    eta=Float64(learning_rate)
+    residual=finite.([dotc(x[i,:],w)-y[i] for i in 1:m]);gradient=[dotc(c,residual)/m for c in columns(x)]
+    next=finite.(w.-eta.*gradient);next_r=finite.([dotc(x[i,:],next)-y[i] for i in 1:m])
+    curvature=ksum(v*v for v in x)/m;safe=curvature==0 ? nothing : finite(1/curvature)
+    (gradient=gradient,next=next,loss=dotc(residual,residual)/(2*m),nextLoss=dotc(next_r,next_r)/(2*m),
+     safeMaxRate=safe,safeStep=safe===nothing||eta<=safe)
+end
+end

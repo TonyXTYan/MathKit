@@ -1,0 +1,229 @@
+//! Bounded small one-sided Jacobi SVD, PCA and retained-rank least squares.
+type Checked<T>=Result<T,&'static str>;
+pub type Matrix=Vec<Vec<f64>>;
+const LIMIT:f64=1e100;
+const MIN_SCALE:f64=1e-100;
+const ORTH:f64=1e-14;
+const MAX_SWEEPS:usize=64;
+fn finite(x:f64)->Checked<f64>{if x.is_finite(){Ok(x)}else{Err("Non-finite numerical arithmetic")}}
+fn vector(x:&[f64],n:usize)->Checked<()>{
+    if x.len()!=n||x.iter().any(|v|!v.is_finite()||v.abs()>LIMIT){Err("Expected bounded matching vector")}else{Ok(())}
+}
+fn matrix(a:&Matrix)->Checked<()>{
+    if !(1..=128).contains(&a.len())||!(1..=8).contains(&a[0].len())||a[0].len()>a.len(){return Err("Expected tall/square matrix, 1–128 rows and 1–8 columns")}
+    for r in a{vector(r,a[0].len())?;}Ok(())
+}
+fn tol(t:f64)->Checked<f64>{if (1e-12..=1e-2).contains(&t){Ok(t)}else{Err("Rank tolerance in [1e-12,1e-2]")}}
+fn count(k:usize,n:usize)->Checked<()>{if k<=n{Ok(())}else{Err("Invalid component count")}}
+fn sum(v:impl Iterator<Item=f64>)->Checked<f64>{
+    let(mut s,mut c)=(0.,0.);for v in v{let y=v-c;let t=s+y;c=(t-s)-y;s=t;}finite(s)
+}
+fn dot(a:&[f64],b:&[f64])->Checked<f64>{sum(a.iter().zip(b).map(|(u,v)|u*v))}
+fn norm(v:impl Iterator<Item=f64>)->f64{v.fold(0.0f64,|s,v|s.hypot(v))}
+fn columns(a:&Matrix)->Matrix{(0..a[0].len()).map(|j|a.iter().map(|r|r[j]).collect()).collect()}
+fn maxabs(a:&Matrix)->f64{a.iter().flatten().map(|x|x.abs()).fold(0.,f64::max)}
+fn rotate(a:&mut Matrix,i:usize,j:usize,c:f64,s:f64){
+    let (left,right)=a.split_at_mut(j);let x=&mut left[i];let y=&mut right[0];
+    for (u,v) in x.iter_mut().zip(y){let(a,b)=(*u,*v);*u=c*a-s*b;*v=s*a+c*b;}
+}
+fn orth(cols:&Matrix)->Checked<f64>{
+    let mut e=0.0f64;for (i,a) in cols.iter().enumerate(){for(j,b)in cols[..=i].iter().enumerate(){
+        e=e.max((dot(a,b)?-if i==j{1.}else{0.}).abs());
+    }}Ok(e)
+}
+#[derive(Debug,PartialEq)]
+pub struct Svd{pub singular_values:Vec<f64>,pub rank:usize,pub rank_threshold:f64,pub condition_estimate:Option<f64>,pub left:Matrix,pub right:Matrix,pub sweeps:usize,
+ pub residual_norm:f64,pub relative_residual:f64,pub orthogonality_error:f64}
+fn decompose(a:&Matrix,rt:f64)->Checked<Svd>{
+    let(m,n)=(a.len(),a[0].len());let scale=maxabs(a);
+    if scale>0.&&scale<MIN_SCALE{return Err("Nonzero matrix scale below 1e-100")}
+    let mut b=columns(&a.iter().map(|r|r.iter().map(|v|if scale==0.{0.}else{v/scale}).collect()).collect());
+    let mut v:Matrix=(0..n).map(|i|(0..n).map(|j|if i==j{1.}else{0.}).collect()).collect();
+    let frob=norm(b.iter().flatten().copied());let tiny=ORTH*frob;
+    let mut success=None;
+    for sweep in 0..MAX_SWEEPS{
+        let mut changed=false;
+        for i in 0..n{for j in i+1..n{
+            let alpha=dot(&b[i],&b[i])?;let beta=dot(&b[j],&b[j])?;let gamma=dot(&b[i],&b[j])?;
+            if alpha.sqrt()<=tiny||beta.sqrt()<=tiny||gamma.abs()<=ORTH*alpha.sqrt()*beta.sqrt(){continue}
+            let tau=(beta-alpha)/(2.*gamma);let t=(if tau<0.{-1.}else{1.})/(tau.abs()+1f64.hypot(tau));
+            let c=1./1f64.hypot(t);let s=c*t;
+            rotate(&mut b,i,j,c,s);rotate(&mut v,i,j,c,s);changed=true;
+        }}
+        if !changed{success=Some(sweep);break}
+    }
+    let sweeps=success.ok_or("Jacobi SVD sweep limit exceeded")?;
+    let mut ordered:Vec<_>=b.iter().enumerate().map(|(i,col)|(i,norm(col.iter().copied()))).collect();
+    ordered.sort_by(|a,b|b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let singular_values=ordered.iter().map(|&(_,s)|finite(s*scale)).collect::<Checked<Vec<_>>>()?;
+    let rank=ordered.iter().filter(|&&(_,s)|s>rt*ordered[0].1).count();
+    let mut left=Vec::new();let mut right=Vec::new();
+    for &(i,s) in &ordered{
+        let mut k=0;for j in 1..n{if v[i][j].abs()>v[i][k].abs(){k=j;}}
+        let sign=if v[i][k]<0.{-1.}else{1.};
+        right.push(v[i].iter().map(|u|sign*u).collect::<Vec<_>>());
+        if left.len()<rank{left.push(b[i].iter().map(|u|sign*u/s).collect::<Vec<_>>());}
+    }
+    let mut errors=Vec::new();
+    for i in 0..m{for j in 0..n{
+        errors.push((if scale==0.{0.}else{a[i][j]/scale})-sum(left.iter().enumerate().map(|(k,u)|u[i]*ordered[k].1*right[k][j]))?);
+    }}
+    let residual=norm(errors.into_iter());let orthogonality_error=orth(&left)?.max(orth(&right)?);
+    let rank_threshold=rt*singular_values[0];let condition_estimate=if rank==0{None}else{Some(singular_values[0]/singular_values[rank-1])};
+    Ok(Svd{singular_values,rank,rank_threshold,condition_estimate,left:(0..m).map(|i|left.iter().map(|c|c[i]).collect()).collect(),
+        right:columns(&right),sweeps,residual_norm:finite(residual*scale)?,relative_residual:if frob==0.{0.}else{residual/frob},
+        orthogonality_error})
+}
+pub fn small_svd(a:&Matrix,rank_tolerance:f64)->Checked<Svd>{matrix(a)?;decompose(a,tol(rank_tolerance)?)}
+fn reconstruct(s:&Svd,m:usize,n:usize,k:usize)->Checked<Matrix>{
+    (0..m).map(|i|(0..n).map(|j|sum((0..k).map(|p|s.left[i][p]*s.singular_values[p]*s.right[j][p]))).collect()).collect()
+}
+#[derive(Debug,PartialEq)]
+pub struct TruncatedSvd{pub matrix:Matrix,pub rank:usize,pub components_used:usize,pub singular_values:Vec<f64>,
+ pub residual_norm:f64,pub relative_residual:f64,pub tail_energy:f64}
+pub fn truncated_svd(a:&Matrix,k:usize,rank_tolerance:f64)->Checked<TruncatedSvd>{
+    matrix(a)?;let(m,n)=(a.len(),a[0].len());count(k,n)?;
+    let s=decompose(a,tol(rank_tolerance)?)?;let used=k.min(s.rank);let approx=reconstruct(&s,m,n,used)?;
+    let residual_norm=norm(a.iter().zip(&approx).flat_map(|(x,y)|x.iter().zip(y).map(|(u,v)|u-v)));
+    let full=norm(a.iter().flatten().copied());let tail_energy=sum(s.singular_values[used..].iter().map(|x|x*x))?;
+    Ok(TruncatedSvd{matrix:approx,rank:s.rank,components_used:used,singular_values:s.singular_values,
+        residual_norm,relative_residual:if full==0.{0.}else{residual_norm/full},tail_energy})
+}
+#[derive(Debug,PartialEq)]
+pub struct Pca{pub mean:Vec<f64>,pub covariance:Matrix,pub explained_variance:Vec<f64>,pub explained_variance_ratio:Vec<f64>,
+ pub components:Matrix,pub rank:usize,pub components_used:usize,pub scores:Matrix,pub reconstructed:Matrix,
+ pub residual_norm:f64,pub zero_variance:bool,pub orthogonality_error:f64}
+pub fn principal_components(samples:&Matrix,k:usize,rank_tolerance:f64)->Checked<Pca>{
+    matrix(samples)?;let(m,n)=(samples.len(),samples[0].len());count(k,n)?;
+    if m<2{return Err("PCA requires at least two samples")}
+    let reference=&samples[0];
+    let delta=(0..n).map(|j|Ok(sum(samples.iter().map(|r|r[j]-reference[j]))?/m as f64)).collect::<Checked<Vec<_>>>()?;
+    let mean=reference.iter().zip(&delta).map(|(a,b)|a+b).collect::<Vec<_>>();
+    let centred:Matrix=samples.iter().map(|r|r.iter().enumerate().map(|(j,v)|(v-reference[j])-delta[j]).collect()).collect();
+    let s=decompose(&centred,tol(rank_tolerance)?)?;let used=k.min(s.rank);
+    let c=columns(&centred);
+    let covariance=c.iter().map(|u|c.iter().map(|v|Ok(dot(u,v)?/(m-1) as f64)).collect()).collect::<Checked<Matrix>>()?;
+    let explained_variance=s.singular_values.iter().map(|v|finite(v*v/(m-1) as f64)).collect::<Checked<Vec<_>>>()?;
+    let total=sum(explained_variance.iter().copied())?;
+    let scores=centred.iter().map(|r|(0..used).map(|j|sum(r.iter().enumerate().map(|(i,v)|v*s.right[i][j]))).collect()).collect::<Checked<Matrix>>()?;
+    let projected=scores.iter().map(|r|(0..n).map(|j|sum(r.iter().enumerate().map(|(i,v)|v*s.right[j][i]))).collect()).collect::<Checked<Matrix>>()?;
+    let reconstructed=projected.iter().map(|r|r.iter().enumerate().map(|(j,v)|finite(v+mean[j])).collect()).collect::<Checked<Matrix>>()?;
+    let residual_norm=norm(centred.iter().zip(&projected).flat_map(|(x,y)|x.iter().zip(y).map(|(u,v)|u-v)));
+    let explained_variance_ratio=explained_variance.iter().map(|v|if total==0.{0.}else{v/total}).collect();
+    Ok(Pca{mean,covariance,explained_variance,explained_variance_ratio,components:s.right,rank:s.rank,components_used:used,
+        scores,reconstructed,residual_norm,zero_variance:maxabs(&centred)==0.,orthogonality_error:s.orthogonality_error})
+}
+#[derive(Debug,PartialEq)]
+pub struct LeastSquaresFit{pub coefficients:Vec<f64>,pub fitted:Vec<f64>,pub residual:Vec<f64>,pub residual_norm:f64,
+ pub normal_residual:Vec<f64>,pub rank:usize,pub singular_values:Vec<f64>}
+pub fn least_squares_fit(a:&Matrix,b:&[f64],rank_tolerance:f64)->Checked<LeastSquaresFit>{
+    matrix(a)?;let m=a.len();vector(b,m)?;let s=decompose(a,tol(rank_tolerance)?)?;
+    let weights=(0..s.rank).map(|k|finite(sum(s.left.iter().zip(b).map(|(r,y)|r[k]*y))?/s.singular_values[k])).collect::<Checked<Vec<_>>>()?;
+    let coefficients=s.right.iter().map(|r|sum(weights.iter().enumerate().map(|(k,w)|w*r[k]))).collect::<Checked<Vec<_>>>()?;
+    let fitted=a.iter().map(|r|dot(r,&coefficients)).collect::<Checked<Vec<_>>>()?;
+    let residual=b.iter().zip(&fitted).map(|(u,v)|finite(u-v)).collect::<Checked<Vec<_>>>()?;
+    let residual_norm=norm(residual.iter().copied());
+    let normal_residual=columns(a).iter().map(|c|dot(c,&residual)).collect::<Checked<Vec<_>>>()?;
+    Ok(LeastSquaresFit{coefficients,fitted,residual,residual_norm,normal_residual,rank:s.rank,singular_values:s.singular_values})
+}
+#[derive(Debug,PartialEq)]
+pub struct GradientStep{pub gradient:Vec<f64>,pub next:Vec<f64>,pub loss:f64,pub next_loss:f64,pub safe_max_rate:Option<f64>,pub safe_step:bool}
+pub fn least_squares_step(a:&Matrix,b:&[f64],beta:&[f64],learning_rate:f64)->Checked<GradientStep>{
+    matrix(a)?;let(m,n)=(a.len(),a[0].len());vector(b,m)?;vector(beta,n)?;
+    let scale=maxabs(a);if scale>0.&&scale<MIN_SCALE{return Err("Nonzero matrix scale below 1e-100")}
+    if !learning_rate.is_finite()||learning_rate<0.{return Err("Expected nonnegative finite learning rate")}
+    let residual=a.iter().zip(b).map(|(r,y)|finite(dot(r,beta)?-y)).collect::<Checked<Vec<_>>>()?;
+    let gradient=columns(a).iter().map(|c|Ok(dot(c,&residual)?/m as f64)).collect::<Checked<Vec<_>>>()?;
+    let next=beta.iter().zip(&gradient).map(|(w,g)|finite(w-learning_rate*g)).collect::<Checked<Vec<_>>>()?;
+    let next_residual=a.iter().zip(b).map(|(r,y)|finite(dot(r,&next)?-y)).collect::<Checked<Vec<_>>>()?;
+    let curvature=sum(a.iter().flatten().map(|v|v*v))?/m as f64;
+    let safe_max_rate=if curvature==0.{None}else{Some(finite(1./curvature)?)};
+    Ok(GradientStep{gradient,next,loss:dot(&residual,&residual)?/(2.*m as f64),next_loss:dot(&next_residual,&next_residual)?/(2.*m as f64),
+      safe_step:safe_max_rate.map(|r|learning_rate<=r).unwrap_or(true),safe_max_rate})
+}
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    fn near(a:f64,b:f64,scale:f64,tol:f64){assert!(a.is_finite()&&(a-b).abs()<=tol*b.abs().max(scale).max(1e-300),"{} != {} (scale {})",a,b,scale);}
+    fn mag(a:&[f64])->f64{a.iter().map(|x|x.abs()).fold(1e-300,f64::max)}
+    fn matched(a:&[f64],b:&[f64],scale:f64){assert_eq!(a.len(),b.len());for(&u,&v)in a.iter().zip(b){near(u,v,scale,5e-9);}}
+    fn col(a:&Matrix,j:usize)->Vec<f64>{a.iter().map(|r|r[j]).collect()}
+    fn orthogonality(a:&Matrix,n:usize){for i in 0..n{for j in 0..n{near(dot(&col(a,i),&col(a,j)).unwrap(),if i==j{1.}else{0.},1.,1e-10);}}}
+    struct Reader<'a>{a:&'a[f64],j:usize}
+    impl Reader<'_>{fn take(&mut self,n:usize)->Vec<f64>{let v=self.a[self.j..self.j+n].to_vec();self.j+=n;v}fn scalar(&mut self)->f64{self.take(1)[0]}}
+    fn run(k:&str,a:&[f64],e:&[f64]){
+        let(m,n)=(a[0] as usize,a[1] as usize);let start=if k=="truncate"||k=="pca"{4}else{3};
+        let x:Matrix=a[start..start+m*n].chunks_exact(n).map(|r|r.to_vec()).collect();let rest=&a[start+m*n..];
+        let scale=norm(x.iter().flatten().copied());let mut e=Reader{a:e,j:0};
+        match k{
+            "svd"=>{
+                let r=small_svd(&x,a[2]).unwrap();assert_eq!(r.rank,e.scalar() as usize);let want=e.take(n);let spec=mag(&want);
+                matched(&r.singular_values,&want,spec);near(r.rank_threshold,a[2]*r.singular_values[0],spec,5e-9);
+                if r.rank==0{assert!(r.condition_estimate.is_none());}else{near(r.condition_estimate.unwrap(),r.singular_values[0]/r.singular_values[r.rank-1],1.,5e-9);}
+                orthogonality(&r.left,r.rank);orthogonality(&r.right,n);
+                assert!(r.sweeps<64);near(r.orthogonality_error,0.,1.,1e-10);
+                for p in 0..r.rank{for i in 0..m{near(dot(&x[i],&col(&r.right,p)).unwrap(),r.left[i][p]*r.singular_values[p],spec,1e-10);}}
+                let approx=reconstruct(&r,m,n,r.rank).unwrap();let res=norm(x.iter().zip(&approx).flat_map(|(u,v)|u.iter().zip(v).map(|(a,b)|a-b)));
+                near(r.residual_norm,res,spec,1e-10);near(res,norm(want[r.rank..].iter().copied()),spec,1e-10);
+            },
+            "truncate"=>{
+                let r=truncated_svd(&x,a[2] as usize,a[3]).unwrap();assert_eq!(r.rank,e.scalar() as usize);assert_eq!(r.components_used,e.scalar() as usize);
+                matched(&r.singular_values,&e.take(n),scale);near(r.residual_norm,e.scalar(),scale,5e-9);near(r.tail_energy,e.scalar(),scale*scale,5e-9);
+                near(norm(x.iter().zip(&r.matrix).flat_map(|(u,v)|u.iter().zip(v).map(|(a,b)|a-b))),r.residual_norm,scale,5e-9);
+            },
+            "pca"=>{
+                let r=principal_components(&x,a[2] as usize,a[3]).unwrap();assert_eq!(r.rank,e.scalar() as usize);assert_eq!(r.components_used,e.scalar() as usize);
+                let mean=e.take(n);let cov=e.take(n*n);let variance=e.take(n);let ratio=e.take(n);let res=e.scalar();
+                matched(&r.mean,&mean,mag(&mean));matched(&r.covariance.iter().flatten().copied().collect::<Vec<_>>(),&cov,mag(&cov));
+                matched(&r.explained_variance,&variance,mag(&variance));matched(&r.explained_variance_ratio,&ratio,1.);
+                near(r.residual_norm,res,(m as f64*variance.iter().copied().fold(0.,f64::max)).sqrt(),5e-9);
+                assert_eq!(r.zero_variance,e.scalar()!=0.);orthogonality(&r.components,n);near(r.orthogonality_error,0.,1.,1e-10);
+                for j in 0..n{for i in 0..n{near(dot(&r.covariance[i],&col(&r.components,j)).unwrap(),r.explained_variance[j]*r.components[i][j],mag(&cov),1e-9);}}
+                near(r.explained_variance.iter().sum(),(0..n).map(|i|r.covariance[i][i]).sum(),mag(&variance),5e-9);
+            },
+            "fit"=>{
+                let r=least_squares_fit(&x,rest,a[2]).unwrap();assert_eq!(r.rank,e.scalar() as usize);let c=e.take(n);let f=e.take(m);let res=e.take(m);let rn=e.scalar();
+                matched(&r.coefficients,&c,mag(&c));matched(&r.fitted,&f,mag(rest));matched(&r.residual,&res,mag(rest));near(r.residual_norm,rn,norm(rest.iter().copied()),5e-9);
+                let s=small_svd(&x,a[2]).unwrap();for j in s.rank..n{near(dot(&r.coefficients,&col(&s.right,j)).unwrap(),0.,mag(&c),1e-10);}
+                near(norm(r.normal_residual.iter().copied()),0.,scale*norm(rest.iter().copied()),1e-9);
+            },
+            "step"=>{
+                let r=least_squares_step(&x,&rest[..m],&rest[m..],a[2]).unwrap();
+                matched(&r.gradient,&e.take(n),mag(&r.gradient).max(1.));matched(&r.next,&e.take(n),mag(&r.next).max(1.));
+                near(r.loss,e.scalar(),1.,5e-9);near(r.next_loss,e.scalar(),1.,5e-9);
+                let safe=e.scalar();if safe==-1.{assert!(r.safe_max_rate.is_none());}else{near(r.safe_max_rate.unwrap(),safe,safe,5e-9);}
+                assert_eq!(r.safe_step,e.scalar()!=0.);if r.safe_step{assert!(r.next_loss<=r.loss+1e-12);}
+            },
+            _=>panic!("Unknown fixture")
+        }
+    }
+    #[test]fn fixtures(){
+        for line in include_str!("../tests/linear-algebra/svd-fixtures.txt").lines(){
+            let f:Vec<_>=line.split('|').collect();let nums=|s:&str|s.split(',').map(|x|x.parse::<f64>().unwrap()).collect::<Vec<_>>();
+            run(f[0],&nums(f[1]),&nums(f[2]));
+        }
+    }
+    #[test]fn descent(){
+        let s=small_svd(&vec![vec![1.,0.],vec![0.,1e-10]],1e-12).unwrap();
+        assert_eq!(s.rank,2);near(s.singular_values[1],1e-10,1e-10,1e-12);
+        assert_eq!(small_svd(&vec![vec![1.,0.],vec![0.,1e-13]],1e-12).unwrap().rank,1);
+        let r=least_squares_fit(&vec![vec![1.,2.],vec![2.,4.],vec![3.,6.]],&[1.,2.,3.],1e-12).unwrap();
+        matched(&r.coefficients,&[0.2,0.4],1.);
+        let a=vec![vec![1.,1.],vec![1.,2.],vec![1.,3.]];let b=[3.,5.,7.];let mut w=vec![0.,0.];let mut prev=f64::INFINITY;
+        for _ in 0..1000{let r=least_squares_step(&a,&b,&w,0.15).unwrap();assert!(r.next_loss<=r.loss+1e-12&&r.loss<=prev+1e-12);prev=r.loss;w=r.next;}
+        matched(&w,&[1.,2.],1.);
+        let r=least_squares_step(&a,&b,&[0.,0.],1.).unwrap();assert!(r.next_loss>r.loss);
+    }
+    #[test]fn domain(){
+        for a in [vec![],vec![vec![1.,2.]],vec![vec![1.],vec![2.,3.]],vec![vec![f64::NAN]],vec![vec![1e101]],vec![vec![1e-101]]]{assert!(small_svd(&a,1e-12).is_err());}
+        assert!(small_svd(&vec![vec![1.]],1e-13).is_err());assert!(truncated_svd(&vec![vec![1.]],2,1e-12).is_err());
+        assert!(principal_components(&vec![vec![1.]],1,1e-12).is_err());assert!(least_squares_fit(&vec![vec![1.]],&[],1e-12).is_err());
+        assert!(least_squares_step(&vec![vec![1.]],&[1.],&[0.],-1.).is_err());
+        assert!(least_squares_step(&vec![vec![1e-101]],&[0.],&[0.],0.).is_err());
+        assert!(least_squares_step(&vec![vec![1e100]],&[1.],&[1e100],1.).is_err());
+        let p=principal_components(&vec![vec![1e16,0.],vec![1e16+2.,2.],vec![1e16+4.,4.]],1,1e-12).unwrap();
+        matched(&p.covariance.iter().flatten().copied().collect::<Vec<_>>(),&[4.,4.,4.,4.],4.);assert_eq!(p.rank,1);
+        let p=principal_components(&vec![vec![2.,3.],vec![2.,3.]],1,1e-12).unwrap();assert!(p.zero_variance);assert_eq!(p.rank,0);
+    }
+}
