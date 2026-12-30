@@ -37,6 +37,7 @@ things and says nothing about what comes next.
 | [`periodicDiffusion`, `diffusionGain`, `eulerDiffusion`](../js/numerical-analysis/diffusion.js) | Numerical analysis | [Explicit step limits](diffusion.md) for heat conduction and diffusion |
 | [Symplectic Euler, Verlet, Ruth and Yoshida steps](../js/numerical-analysis/symplectic.js) | Numerical analysis | [Separable Hamiltonian dynamics](symplectic.md), particle motion and oscillators |
 | [`solveLinear`](../js/linear-algebra/dense.js) | Linear algebra | [Dense systems](implicit.md), coupled equations and equilibrium calculations |
+| [Information metrics, Huffman coding and binomial tails](../js/analysis/information-tail.js) | Probability and statistics | [Finite coding and large-deviation references](info-huffman-binomial-tail.md) |
 | [Gradients, Jacobians, Hessians, Newton and implicit steps](../js/numerical-analysis/implicit.js) | Numerical analysis | [Differentiation, root finding and stiff systems](implicit.md) |
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
