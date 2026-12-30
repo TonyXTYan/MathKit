@@ -1,0 +1,28 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","FinitePolynomial.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=integer/@StringSplit[s,","];
+csv[a_]:=StringRiffle[ToString[#,InputForm]&/@a,","];
+ps[a_]:=If[a==={},"-",StringRiffle[csv/@a,";"]];
+pss[a_]:=StringRiffle[ps/@a,"~"];
+pc[c_]:=StringRiffle[{csv[c["pair"]],ps[c["sPolynomial"]],pss[c["quotients"]],ps[c["remainder"]],ToString[c["steps"]]},":"];
+cs[c_]:=If[c==={},"!",StringRiffle[(pc[#]<>":"<>ToString[#["scaleFactor"]]<>":"<>ToString[#["addedIndex"]]&/@c),"/"]];
+pcs[c_]:=If[c==={},"!",StringRiffle[pc/@c,"/"]];
+rd[r_Association]:={ps[r["normalizedDividend"]],pss[r["normalizedDivisors"]],pss[r["quotients"]],ps[r["remainder"]],ToString[r["steps"]]};
+rb[r_Association]:={pss[r["normalizedGenerators"]],csv[r["initialScales"]],pss[r["basis"]],cs[r["construction"]],pcs[r["pairs"]],ps[r["normalizedTarget"]],pss[r["targetQuotients"]],ps[r["targetRemainder"]],ToString[r["targetSteps"]],ToString[Boole[r["member"]]]};
+rq[r_Association]:=Join[csv/@(r/@{"modulus","left","right","sum","product","leftConjugate","rightConjugate","leftFrobenius","rightFrobenius","traces","norms"}),(If[#===Null,"null",csv[#]]&/@(r/@{"leftInverse","rightInverse"}))];
+inp[s_]:=If[s=="-",{},ints/@StringSplit[s,";"]];
+inps[s_]:=inp/@StringSplit[s,"~"];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","finite-polynomial.txt"}],"Lines"];
+checks=Table[Module[{f=StringSplit[line,"|"],p,r},p=integer[f[[2]]];Switch[f[[1]],
+ "D",r=PolynomialDivision[p,inp[f[[3]]],inps[f[[4]]]];VerificationTest[If[r===$Failed,$Failed,rd[r]],Drop[f,4]],
+ "B",r=BuchbergerCertificate[p,inps[f[[3]]],inp[f[[4]]]];VerificationTest[If[r===$Failed,$Failed,rb[r]],Drop[f,4]],
+ "Q",r=QuadraticExtension[p,ints[f[[3]]],ints[f[[4]]],ints[f[[5]]]];VerificationTest[If[r===$Failed,$Failed,rq[r]],Drop[f,5]]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],120],VerificationTest[PolynomialDivision[4,{},{{{0,0,1}}}],$Failed],
+ VerificationTest[PolynomialDivision[3,{},{{}}],$Failed],VerificationTest[PolynomialDivision[3,{{6,1,1}},{{{0,0,1}}}],$Failed],
+ VerificationTest[BuchbergerCertificate[3,{{}},{}],$Failed],
+ VerificationTest[BuchbergerCertificate[5,{{{3,1,1},{1,1,4},{4,1,2},{1,4,1},{4,0,2},{3,2,1}},{{1,4,2},{2,2,1},{1,0,2},{1,5,4},{2,4,3},{0,3,2}},{{6,0,4},{4,2,2},{1,5,2},{0,5,1},{0,2,1},{0,4,2}}},{}],$Failed],
+ VerificationTest[BuchbergerCertificate[7,{{{2,1,3},{0,1,2},{0,0,2},{2,2,2}},{{2,2,5},{0,1,1},{2,1,5},{4,0,4}},{{0,0,2},{4,0,5},{0,1,5},{0,3,1}}},{}],$Failed],VerificationTest[QuadraticExtension[2,{0,1},{0,0},{0,1}],$Failed],
+ VerificationTest[QuadraticExtension[2,{1,1},{0,1},{0,1}]["product"],{1,1}]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
