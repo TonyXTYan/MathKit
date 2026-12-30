@@ -41,6 +41,18 @@ report=TestReport[Join[tests,{
    relative[FilterResponse[.2,ny]["high"]["y"],expected]&&relative[FilterResponse[.2,-ny]["high"]["y"],-expected]&&
    relative[FilterResponse[.2,ny]["low"]["y"],-expected]&&relative[FilterResponse[.2,-ny]["low"]["y"],expected]&&
    relative[LockIn[{0,1},N[1/4+2^-54],0,.5]["mixedX"][[2]],-4 N[Pi] 2^-54]],True],
+ VerificationTest[Module[{f=N[1/12],step=N[2^-56],sample},
+   sample[freq_,j_]:=LockIn[Append[ConstantArray[0.,j],big],freq,0.,.5];
+   And@@Table[
+     relative[sample[sign f,3]["mixedX"][[4]],2 big Sin[2 N[Pi] step]]&&
+     relative[sample[sign f,6]["mixedY"][[7]],-sign 2 big Sin[2 N[Pi] 2 step]]&&
+     relative[sample[sign f,9]["mixedX"][[10]],-2 big Sin[2 N[Pi] 3 step]]&&
+     relative[sample[sign f,12]["mixedY"][[13]],sign 2 big Sin[2 N[Pi] 4 step]]&&
+     relative[sample[sign (f+step),3]["mixedX"][[4]],-2 big Sin[2 N[Pi] 2 step]]&&
+     sameStored[sample[sign .25,3]["mixedX"][[4]],0.]&&
+     sameStored[sample[sign .25,4]["mixedY"][[5]],0.]&&
+     relative[sample[sign .125,1]["mixedX"][[2]],N[Sqrt[2]] big],
+     {sign,{-1,1}}]],True],
  VerificationTest[relative[s3["x"],1/3]&&relative[s3["amplitude"],1/3]&&relative[s3["power"],1/9],True],
  VerificationTest[relative[s8["x"],1/8]&&relative[s8["amplitude"],1/3]&&relative[s8["power"],1/24],True],
  VerificationTest[relative[small["meanSquare"],10.^-300]&&relative[small["bins"][[2]]["power"],10.^-300]&&relative[small["bins"][[2]]["amplitude"],10.^-150],True],

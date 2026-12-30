@@ -55,16 +55,17 @@ fn compensated_sum(values:&[f64])->f64{
     for &v in values{let t=s+v;c+=if f64::abs(s)>=v.abs(){(s-t)+v}else{(v-t)+s};s=t;}
     s+c
 }
-fn turn_pair(turns:f64)->(f64,f64){
+fn turn_pair(turns:f64,residual:f64)->(f64,f64){
     let r=turns%1.;let q=(4.*r).round() as i32;let quadrant=q.rem_euclid(4);
-    let delta=r-q as f64/4.;
+    // Remove the rounded quarter before adding the product residual.
+    let delta=(r-q as f64/4.)+residual;
     if delta==0.{return [(1.,0.),(0.,1.),(-1.,0.),(0.,-1.)][quadrant as usize]}
     let(s,c)=(TAU*delta).sin_cos();
     match quadrant{0=>(c,s),1=>(-s,c),2=>(-c,-s),_=>(s,-c)}
 }
 fn sample_pair(f:f64,j:usize)->(f64,f64){
     let j=j as f64;let product=f*j;
-    turn_pair(product.fract()+f.mul_add(j,-product))
+    turn_pair(product.fract(),f.mul_add(j,-product))
 }
 fn reference_pair(phase:f64)->(f64,f64){
     if phase==0.{return (1.,0.)}
@@ -99,7 +100,7 @@ pub struct ComplexValue {pub x:f64,pub y:f64}
 pub struct FilterResponse {pub low:ComplexValue,pub high:ComplexValue,pub noise_gain:f64}
 pub fn filter_response(alpha:f64,frequency:f64)->Checked<FilterResponse>{
     let a=bound(alpha,1e-12,1.)?;let f=bound(frequency,-0.5,0.5)?;let p=1.-a;
-    let sh=(std::f64::consts::PI*f).sin();let u=(2.*p*sh)*sh;let v=p*turn_pair(f).1;let re=a+u;
+    let sh=(std::f64::consts::PI*f).sin();let u=(2.*p*sh)*sh;let v=p*turn_pair(f,0.).1;let re=a+u;
     let t=v/re;let norm=1.+t*t;let ar=a/re;let ur=(2.*p*sh/re)*sh;
     let x=ar/norm;let y=-ar*t/norm;
     Ok(FilterResponse{low:ComplexValue{x,y},high:ComplexValue{x:(ur+t*t)/norm,y:ar*t/norm},noise_gain:a/(2.-a)})
@@ -206,6 +207,20 @@ mod tests{
         relative(filter_response(0.2,ny).unwrap().high.y,ny_imag);relative(filter_response(0.2,-ny).unwrap().high.y,-ny_imag);
         relative(filter_response(0.2,ny).unwrap().low.y,-ny_imag);relative(filter_response(0.2,-ny).unwrap().low.y,ny_imag);
         relative(lock_in(&[0.,1.],0.25+2f64.powi(-54),0.,0.5).unwrap().mixed_x[1],-2.*TAU*2f64.powi(-54));
+        // The exact stored 1/12 is 1/12 - 2^-56/3; keep the
+        // nonzero offset even when f*j rounds to a cardinal.
+        let f=1./12.;let step=2f64.powi(-56);
+        let sample=|freq:f64,j:usize|{let mut v=vec![0.;j+1];v[j]=x;lock_in(&v,freq,0.,0.5).unwrap()};
+        for sign in [-1.,1.]{
+            relative(sample(sign*f,3).mixed_x[3],2.*x*(TAU*step).sin());
+            relative(sample(sign*f,6).mixed_y[6],-sign*2.*x*(TAU*2.*step).sin());
+            relative(sample(sign*f,9).mixed_x[9],-2.*x*(TAU*3.*step).sin());
+            relative(sample(sign*f,12).mixed_y[12],sign*2.*x*(TAU*4.*step).sin());
+            relative(sample(sign*(f+step),3).mixed_x[3],-2.*x*(TAU*2.*step).sin());
+            assert_eq!(sample(sign*0.25,3).mixed_x[3],0.);
+            assert_eq!(sample(sign*0.25,4).mixed_y[4],0.);
+            relative(sample(sign*0.125,1).mixed_x[1],2f64.sqrt()*x);
+        }
         for l in [3,8]{
             let s=real_spectrum(&[x,1.,-x],1.,Window::Rectangular,l).unwrap();let b=&s.bins[0];
             relative(b.x,1./l as f64);relative(b.amplitude,1./3.);relative(b.power,1./(3.*l as f64));

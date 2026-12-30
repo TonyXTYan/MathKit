@@ -82,6 +82,19 @@ end
     @test relative(filter_response(.2,ny).low.y,-ny_imag)
     @test relative(filter_response(.2,-ny).low.y,ny_imag)
     @test relative(lock_in([0,1],.25+2.0^-54,0,.5).mixedX[2],-4*pi*2.0^-54)
+    # Exact binary64 f=1/12 - 2^-56/3.
+    f=1/12;step=2.0^-56
+    sample(freq,j)=lock_in(vcat(zeros(j),x),freq,0.,.5)
+    for sign in (-1,1)
+        @test relative(sample(sign*f,3).mixedX[4],2*x*sin(2*pi*step))
+        @test relative(sample(sign*f,6).mixedY[7],-sign*2*x*sin(2*pi*2*step))
+        @test relative(sample(sign*f,9).mixedX[10],-2*x*sin(2*pi*3*step))
+        @test relative(sample(sign*f,12).mixedY[13],sign*2*x*sin(2*pi*4*step))
+        @test relative(sample(sign*(f+step),3).mixedX[4],-2*x*sin(2*pi*2*step))
+        @test sample(sign*.25,3).mixedX[4]==0
+        @test sample(sign*.25,4).mixedY[5]==0
+        @test relative(sample(sign*.125,1).mixedX[2],sqrt(2)*x)
+    end
     for l in (3,8)
         b=real_spectrum([x,1.,-x],1.,"rectangular",l).bins[1]
         @test relative(b.x,1/l)

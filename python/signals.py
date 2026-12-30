@@ -27,8 +27,10 @@ def _size(n):
     return n
 
 
-def _turn_pair(turns):
-    r=fmod(turns,1);q=round(4*r);quadrant=q%4;delta=r-q/4
+def _turn_pair(turns,residual=0.):
+    r=fmod(turns,1);q=round(4*r);quadrant=q%4
+    # Remove the rounded quarter before adding the product residual.
+    delta=(r-q/4)+residual
     if delta==0:return ((1.,0.),(0.,1.),(-1.,0.),(0.,-1.))[quadrant]
     angle=tau*delta;c,s=cos(angle),sin(angle)
     return ((c,s),(-s,c),(-c,-s),(s,-c))[quadrant]
@@ -41,7 +43,7 @@ def _sample_pair(f,j):
         return h,x-h
     a,b=split(f);c,d=split(j)
     error=b*d-(((product-a*c)-b*c)-a*d)
-    return _turn_pair(fmod(product,1)+error)
+    return _turn_pair(fmod(product,1),error)
 
 
 def _reference_pair(phase):

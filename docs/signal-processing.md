@@ -87,8 +87,12 @@ Float64Array; other ports use native numeric lists/vectors/slices.
   [−π,π]. Mixers use Xⱼ=2xⱼcos θⱼ, Yⱼ=−2xⱼsin θⱼ with θⱼ=2πfj+referencePhase.
   Returns raw mixedX/mixedY, zero-initial-state filtered quadratures per sample,
   and coherent rectangular averages. Sample phase is reduced modulo one
-  turn before adding the separate reference rotation; representable cardinal
-  phases use ideal sine/cosine values, and compensated sums preserve resolved
+  turn before adding the separate reference rotation. Remove the nearest
+  quarter from the rounded product before adding its retained product error;
+  adding the error to an entire turn can round a small nonzero residual to a
+  cardinal. In particular the stored binary64 value of 1/12 has
+  3f = 1/4 − 2⁻⁵⁶, not exactly 1/4. Exact cardinal phases use ideal
+  sine/cosine values, and compensated sums preserve resolved
   residuals in the averages. Each quadrature has x,y,amplitude=hypot(x,y)
   and phase=atan2(y,x), defined as zero at exactly zero vector (phase near zero
   amplitude is not meaningful). If input is A cos(θ+φ) and a complete number
@@ -131,8 +135,13 @@ tiny signed alias, bounds and finite ensemble variance. Corrective regressions
 use strict relative comparisons for the accepted large-scale one-sample
 high-pass response, 128-sample constant tail, small-α step-down, direct
 Nyquist, noncardinal and tiny-frequency scaled response, tiny normal spectrum energy, DC and
-cardinal mixer cancellation, and adjacent-machine-value alias boundaries.
-Exact rational adverse-scale checks supplement the 41 shared fixtures. All 1024 possible
+cardinal mixer cancellation, product-rounding residuals at the four quarter
+turns (both signs and adjacent sample frequencies), and adjacent-machine-value alias boundaries.
+Exact rational adverse-scale checks supplement the 41 shared fixtures. A
+separate 500-digit calculation using exact binary64 inputs checked 318
+near-cardinal frequency/index combinations (1,272 signed quadrature
+components across JS and Python): worst relative error for nonzero components
+1.82×10⁻¹⁶, no nonzero result at exact zero. All 1024 possible
 independent ±1 ten-sample noise histories at α=1/4 were enumerated, confirming
 finite variance exactly to numerical tolerance; no claim about seeded random
 or coloured-noise sampling distributions.
@@ -192,6 +201,6 @@ port and fixture runner are supplied but explicitly unrun.
 
 The final full local suites passed: Node 75, Python 38, Rust 38 executions
 (33 distinct, including five existing Fourier tests reused inside the new
-Rust module), Julia 507 assertions. All nine Lean modules compiled; 38 new
+Rust module), Julia 523 assertions. All nine Lean modules compiled; 38 new
 theorems across Signals and Fourier (52 axiom checks including the existing
 Fourier theorems) used only standard Lean axioms or none, no sorryAx.

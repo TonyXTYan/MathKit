@@ -30,8 +30,11 @@ function sum(a) {
 }
 // Separate the sample's reduced phase from the radian reference. Cardinal
 // turns and radian endpoints use their exact ideal sine/cosine.
-function turnPair(turns) {
-  const r=turns%1,q=Math.round(4*r),quadrant=((q%4)+4)%4,delta=r-q/4;
+function turnPair(turns, residual = 0) {
+  const r=turns%1,q=Math.round(4*r),quadrant=((q%4)+4)%4;
+  // Remove the rounded quarter first, then add the product residual.
+  // Adding the residual to the full turn can round back to a cardinal.
+  const delta=(r-q/4)+residual;
   if(delta===0)return [[1,0],[0,1],[-1,0],[0,-1]][quadrant];
   // Reduce around the nearest quarter turn before multiplying by π;
   // sin(π−epsilon) otherwise loses the tiny distance to Nyquist.
@@ -43,7 +46,7 @@ function samplePair(f,j) {
   const product=f*j, split=x=>{const t=134217729*x,h=t-(t-x);return [h,x-h];};
   const [a,b]=split(f),[c,d]=split(j);
   const error=b*d-(((product-a*c)-b*c)-a*d);
-  return turnPair((product%1)+error);
+  return turnPair(product%1,error);
 }
 function referencePair(phase) {
   if(phase===0)return [1,0];

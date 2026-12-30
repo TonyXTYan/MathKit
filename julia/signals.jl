@@ -48,15 +48,17 @@ function compensated_sum(values)
     end
     s+c
 end
-function turn_pair(turns)
-    r=rem(turns,1);q=round(Int,4*r);quadrant=mod(q,4);delta=r-q/4
+function turn_pair(turns,residual=0.)
+    r=rem(turns,1);q=round(Int,4*r);quadrant=mod(q,4)
+    # Remove the rounded quarter before adding the product residual.
+    delta=(r-q/4)+residual
     delta==0 && return ((1.,0.),(0.,1.),(-1.,0.),(0.,-1.))[quadrant+1]
     angle=2*pi*delta;c,s=cos(angle),sin(angle)
     ((c,s),(-s,c),(-c,-s),(s,-c))[quadrant+1]
 end
 function sample_pair(f,j)
     product=f*j
-    turn_pair(rem(product,1)+fma(f,Float64(j),-product))
+    turn_pair(rem(product,1),fma(f,Float64(j),-product))
 end
 function reference_pair(phase)
     phase==0 && return (1.,0.)

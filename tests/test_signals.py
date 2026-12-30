@@ -69,6 +69,19 @@ class SignalsTests(unittest.TestCase):
         relative(filter_response(.2,ny)["high"]["y"],ny_imag);relative(filter_response(.2,-ny)["high"]["y"],-ny_imag)
         relative(filter_response(.2,ny)["low"]["y"],-ny_imag);relative(filter_response(.2,-ny)["low"]["y"],ny_imag)
         relative(lock_in([0,1],.25+2**-54,0,.5)["mixedX"][1],-4*math.pi*2**-54)
+        # Use the exact stored frequency 1/12 - 2^-56/3 and compare
+        # the small components to the independent cardinal-offset formulas.
+        f=1/12;step=2**-56
+        def sample(freq,j):return lock_in([0]*j+[x],freq,0,.5)
+        for sign in (-1,1):
+            relative(sample(sign*f,3)["mixedX"][3],2*x*math.sin(2*math.pi*step))
+            relative(sample(sign*f,6)["mixedY"][6],-sign*2*x*math.sin(2*math.pi*2*step))
+            relative(sample(sign*f,9)["mixedX"][9],-2*x*math.sin(2*math.pi*3*step))
+            relative(sample(sign*f,12)["mixedY"][12],sign*2*x*math.sin(2*math.pi*4*step))
+            relative(sample(sign*(f+step),3)["mixedX"][3],-2*x*math.sin(2*math.pi*2*step))
+            self.assertEqual(sample(sign*.25,3)["mixedX"][3],0)
+            self.assertEqual(sample(sign*.25,4)["mixedY"][4],0)
+            relative(sample(sign*.125,1)["mixedX"][1],math.sqrt(2)*x)
         for l in (3,8):
             b=real_spectrum([x,1,-x],1,"rectangular",l)["bins"][0]
             relative(b["x"],1/l);relative(b["amplitude"],1/3);relative(b["power"],1/(3*l))

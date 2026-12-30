@@ -90,6 +90,20 @@ test('resolved small residuals and cardinal components survive large cancellatio
   relative(filterResponse(.2,ny).high.y,nyImag);relative(filterResponse(.2,-ny).high.y,-nyImag);
   relative(filterResponse(.2,ny).low.y,-nyImag);relative(filterResponse(.2,-ny).low.y,nyImag);
   relative(lockIn([0,1],.25+2**-54,0,.5).mixedX[1],-4*Math.PI*2**-54);
+  // Binary64 1/12 is 1/12 - 2^-56/3. The rounded products at j=3,
+  // 6, 9, 12 can conceal their nonzero distances to cardinal turns.
+  const f=1/12, step=2**-56;
+  const sample=(freq,j)=>lockIn([...Array(j).fill(0),x],freq,0,.5);
+  for(const sign of [-1,1]){
+    relative(sample(sign*f,3).mixedX[3],2*x*Math.sin(2*Math.PI*step));
+    relative(sample(sign*f,6).mixedY[6],-sign*2*x*Math.sin(2*Math.PI*2*step));
+    relative(sample(sign*f,9).mixedX[9],-2*x*Math.sin(2*Math.PI*3*step));
+    relative(sample(sign*f,12).mixedY[12],sign*2*x*Math.sin(2*Math.PI*4*step));
+    relative(sample(sign*(f+step),3).mixedX[3],-2*x*Math.sin(2*Math.PI*2*step));
+    assert.ok(sample(sign*.25,3).mixedX[3]===0);
+    assert.ok(sample(sign*.25,4).mixedY[4]===0);
+    relative(sample(sign*.125,1).mixedX[1],Math.SQRT2*x);
+  }
   for(const l of [3,8]){
     const b=realSpectrum([x,1,-x],1,'rectangular',l).bins[0];
     relative(b.x,1/l);relative(b.amplitude,1/3);relative(b.power,1/(3*l));

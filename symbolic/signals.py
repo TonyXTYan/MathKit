@@ -106,6 +106,24 @@ def adverse_scales():
         h=aa/(1-(1-aa)*mp.exp(-2j*mp.pi*ff))
         expected=aa*(1-aa)*2*mp.pi*mp.mpf(2**-54)/(2-aa)**2
         assert abs((-h.imag)/expected-1)<mp.mpf('1e-14')
+        # Direct 400-digit evaluation with exact stored binary64 f proves
+        # the nonzero residual in the near-cardinal sample regressions.
+        f=Q(*float(1/12).as_integer_ratio());delta=Q(1,2**56)
+        assert 3*f==Q(1,4)-delta
+        m=mp.mpf(float(1/12));d=mp.mpf(2)**-56
+        assert 3*m==mp.mpf(1)/4-d
+        for sign in (-1,1):
+            for j,part,expected in (
+                (3,"x",2*mp.mpf(1e100)*mp.sin(2*mp.pi*d)),
+                (6,"y",-sign*2*mp.mpf(1e100)*mp.sin(2*mp.pi*2*d)),
+                (9,"x",-2*mp.mpf(1e100)*mp.sin(2*mp.pi*3*d)),
+                (12,"y",sign*2*mp.mpf(1e100)*mp.sin(2*mp.pi*4*d))):
+                theta=2*mp.pi*sign*m*j
+                got=2*mp.mpf(1e100)*(mp.cos(theta) if part=="x" else -mp.sin(theta))
+                assert abs(got/expected-1)<mp.mpf("1e-100")
+            theta=2*mp.pi*sign*(m+d)*3
+            expected=-2*mp.mpf(1e100)*mp.sin(2*mp.pi*2*d)
+            assert abs(2*mp.mpf(1e100)*mp.cos(theta)/expected-1)<mp.mpf("1e-100")
     samples=[x,1,-x]
     assert sum(samples)/Q(3)==Q(1,3)
     for l in (3,8):
