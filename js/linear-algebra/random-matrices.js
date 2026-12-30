@@ -15,7 +15,7 @@ export function ensembleNormals(kind,n,m,seed) {
 }
 export function ensembleMatrix(kind,n,m,z) {
   const count=shape(kind,n,m);
-  if(!Array.isArray(z)||z.length!==count||z.some(x=>!Number.isFinite(x)||Math.abs(x)>1e6)||Object.keys(z).length!==count) throw new RangeError('bad normal variates');
+  if(!Array.isArray(z)||z.length!==count||Array.from(z).some(x=>!Number.isFinite(x)||Math.abs(x)>1e6||(x!==0&&Math.abs(x)<1e-100))) throw new RangeError('bad normal variates');
   const re=Array.from({length:n},()=>Array(n).fill(0)), im=re.map(r=>r.slice());
   let p=0;
   if(kind==='wishart') {
@@ -47,7 +47,7 @@ function jacobi(A) {
   throw new RangeError('Jacobi failed to converge');
 }
 export function spectralHistogram(values,edges) {
-  if(!Array.isArray(values)||values.length>16||values.some(x=>!Number.isFinite(x))||Object.keys(values).length!==values.length||!Array.isArray(edges)||edges.length<2||edges.length>129||Object.keys(edges).length!==edges.length||edges.some((x,i)=>!Number.isFinite(x)||(i>0&&x<=edges[i-1])))throw new RangeError('bad histogram');
+  if(!Array.isArray(values)||values.length>16||Array.from(values).some(x=>!Number.isFinite(x))||!Array.isArray(edges)||edges.length<2||edges.length>129||Array.from(edges).some((x,i)=>!Number.isFinite(x)||(i>0&&x<=edges[i-1])))throw new RangeError('bad histogram');
   const counts=Array(edges.length-1).fill(0);let below=0,above=0;
   for(const x of values){if(x<edges[0])below++;else if(x>edges.at(-1))above++;else{let i=0;while(i<counts.length-1&&x>=edges[i+1])i++;counts[i]++;}}
   return {counts,below,above};

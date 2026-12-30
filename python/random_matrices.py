@@ -20,7 +20,7 @@ def ensemble_normals(kind,n,m,seed):
 
 def ensemble_matrix(kind,n,m,z):
     count=_shape(kind,n,m)
-    if not isinstance(z,(list,tuple)) or len(z)!=count or any(type(x) not in (int,float) or abs(x)>1e6 or not math.isfinite(x) for x in z): raise ValueError('bad normal variates')
+    if not isinstance(z,(list,tuple)) or len(z)!=count or any(type(x) not in (int,float) or abs(x)>1e6 or (x!=0 and abs(x)<1e-100) or not math.isfinite(x) for x in z): raise ValueError('bad normal variates')
     re=[[0.]*n for _ in range(n)]; im=[[0.]*n for _ in range(n)]; p=0
     if kind=='wishart':
         for i in range(n):
