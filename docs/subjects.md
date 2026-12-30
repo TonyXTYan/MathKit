@@ -40,5 +40,6 @@ things and says nothing about what comes next.
 | [Gradients, Jacobians, Hessians, Newton and implicit steps](../js/numerical-analysis/implicit.js) | Numerical analysis | [Differentiation, root finding and stiff systems](implicit.md) |
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
+| [CP¹ geometry and line-bundle certificates](../js/analysis/cp1-line-bundle.js) | Geometry and topology | [Fubini–Study charts and monomial clutching degree](cp1-line-bundle-certificates.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.

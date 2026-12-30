@@ -1,0 +1,15 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","CP1LineBundle.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=integer/@StringSplit[s,","];
+localkeys={"metric","connection","curvature","capFlux","complementFlux"};
+ovkeys={"point","derivative","jacobianDet","metric","connection","pulledConnection","gaugeDifference","curvature"};
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","cp1-line-bundle.txt"}],"Lines"];
+checks=Table[Module[{a=StringSplit[line,"|"],r},Switch[a[[1]],
+ "C",r=CP1ChartCertificate@@ints[a[[2]]];VerificationTest[If[r===$Failed,False,Join[Flatten[r/@localkeys],{r["chernNumber"],r["gaussianCurvature"]}]===ints[a[[3]]]&&If[a[[4]]=="-",r["overlap"]===Null,Flatten[r["overlap"]/@ovkeys]===ints[a[[4]]]]],True],
+ "W",r=CP1ClutchingCertificate@@ints[a[[2]]];VerificationTest[If[r===$Failed,False,r["phases"]===ints[a[[3]]]&&r["increments"]===ints[a[[4]]]&&{r["denominator"],r["degree"]}===ints[a[[5]]]],True]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],248],VerificationTest[CP1ChartCertificate[9,0,1,0],$Failed],VerificationTest[CP1ChartCertificate[0,0,0,1],$Failed],
+ VerificationTest[CP1ChartCertificate[0,0,1,-4]["overlap"],Null],VerificationTest[CP1ChartCertificate[0,0,1,-4]["complementFlux"],{-4,1}],
+ VerificationTest[CP1ClutchingCertificate[2,4,1],$Failed],VerificationTest[CP1ClutchingCertificate[1,16,0],$Failed],
+ VerificationTest[CP1ClutchingCertificate[-4,9,-1]["degree"],4]
+}]];Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
