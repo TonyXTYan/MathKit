@@ -63,3 +63,28 @@ test('stable repeated poles, contraction indicator and first-order grid converge
   for(let i=0;i<200;i++)z=rk4Step((t,q)=>[-1.6*q[0]+Math.exp(t)],i*h,z,h);
   assert.ok(Math.abs(Math.E+.4*z[0]-volterraExponentialResponse(-2,1,.4,1))<1e-9);
 });
+
+test('resolved cancellation, original discrete response and signed tiny quadrature',()=>{
+  const rel=(x,y)=>close(x,y,Math.abs(y));
+  for(const [a,b,y,t,w] of [[20,4,-1/16,10,-1.471157917731375e16],
+    [20,4,-1/16+2**-57,10,5.014026532944131e69],
+    [20,4,-1/16-2**-56,10,-1.002805306588826e70],
+    [50,50,-10+2**-49,10,2.493280635911854e202],[1,1+2**-52,-1,1,3.0178990733754025e-16]])
+    rel(firstOrderResponse(a,b,y,t),w);
+  rel(volterraExponentialResponse(0,-1/3,-1/3,3),2.042141129373855e-17);
+  rel(volterraExponentialResponse(2**-52,-1/3,-1/3,3),-1.0210705646869279e-16);
+  for(const [n,w] of [[128,7.491690182865752e54],[512,5.246002563402891e-24],[4096,.006423346627642164]]){
+    const g=volterraExponentialGrid(20,20,-20,10,n);rel(g.values[n],w);assert.equal(g.contractive,n!==128);
+  }
+  const q=volterraExponentialGrid(0,0,-1/3,3,1);rel(q.homogeneousMultiplier,2**-54);rel(q.values[1],2**-54);
+  const g=volterraExponentialGrid(0,0,-.3,10,3);rel(g.homogeneousMultiplier,3.700743415417188e-17);rel(g.values[3],5.068353820619274e-50);
+  const ng=volterraExponentialGrid(-1,-1,-2,3,4);assert.ok(ng.homogeneousMultiplier<0&&ng.contractive);
+  rel(ng.values[4],.003111691772991496);
+  for(const [k,a,v,s,w,im] of [['cos',0,1,2,1e-16,-1.2e-17],['sin',0,1,1,1e-100,-5e-101],
+    ['cos',0,1,1,1e-100,-2.5e-301],['cos',1e-100,1,1,1e-100,5e-201],
+    ['sin',0,1e-12,1e-12,Number.MIN_VALUE,-2.4703282292062327e-300],
+    ['cos',0,1,1e-12,1,-.25]]) rel(laplaceOscillation(k,a,v,s,w)[1],im);
+  const adj=20+2**-48;rel(laplaceExponentialPolynomial(20,0,adj,1)[0],2**-48);
+  assert.throws(()=>laplaceExponentialPolynomial(20,0,adj,0),RangeError);
+  assert.throws(()=>causalGreen(1,10,-1e-100),RangeError);
+});

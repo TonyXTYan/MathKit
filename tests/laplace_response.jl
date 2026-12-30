@@ -53,3 +53,28 @@ end
     for i in 0:199;z=rk4_step((t,q)->[-1.6*q[1]+exp(t)],i*h,z,h);end
     @test abs(exp(1)+.4*z[1]-volterra_exponential_response(-2,1,.4,1))<1e-9
 end
+
+@testset "resolved cancellation and discrete response" begin
+    for (a,b,y,t,w) in [(20.,4.,-1/16,10.,-1.471157917731375e16),
+        (20.,4.,nextfloat(-1/16),10.,5.014026532944131e69),
+        (20.,4.,prevfloat(-1/16),10.,-1.002805306588826e70),
+        (50.,50.,nextfloat(-10.),10.,2.493280635911854e202),(1.,nextfloat(1.),-1.,1.,3.0178990733754025e-16)]
+        close(first_order_response(a,b,y,t),w)
+    end
+    close(volterra_exponential_response(0.,-1/3,-1/3,3.),2.042141129373855e-17)
+    close(volterra_exponential_response(2.0^-52,-1/3,-1/3,3.),-1.0210705646869279e-16)
+    for (n,w) in [(128,7.491690182865752e54),(512,5.246002563402891e-24),(4096,.006423346627642164)]
+        g=volterra_exponential_grid(20.,20.,-20.,10.,n);close(g.values[end],w);@test g.contractive==(n!=128)
+    end
+    q=volterra_exponential_grid(0.,0.,-1/3,3.,1);close(q.homogeneousMultiplier,2.0^-54);close(q.values[end],2.0^-54)
+    g=volterra_exponential_grid(0.,0.,-.3,10.,3);close(g.homogeneousMultiplier,3.700743415417188e-17);close(g.values[end],5.068353820619274e-50)
+    g=volterra_exponential_grid(-1.,-1.,-2.,3.,4);@test g.contractive&&g.homogeneousMultiplier<0;close(g.values[end],.003111691772991496)
+    for (k,a,v,s,w,im) in [("cos",0.,1.,2.,1e-16,-1.2e-17),("sin",0.,1.,1.,1e-100,-5e-101),
+        ("cos",0.,1.,1.,1e-100,-2.5e-301),("cos",1e-100,1.,1.,1e-100,5e-201),
+        ("sin",0.,1e-12,1e-12,nextfloat(0.),-2.4703282292062327e-300),("cos",0.,1.,1e-12,1.,-.25)]
+        close(laplace_oscillation(k,a,v,s,w)[2],im)
+    end
+    adj=nextfloat(20.);close(laplace_exponential_polynomial(20.,0,adj,1.)[1],2.0^-48)
+    @test_throws ArgumentError laplace_exponential_polynomial(20.,0,adj,0.)
+    @test_throws ArgumentError causal_green(1.,10.,-1e-100)
+end

@@ -413,4 +413,58 @@ theorem zero_cosine (d w : Rat) (h : normSq ⟨d,w⟩≠0) :
   have h2 : (⟨d,w+0⟩ : C)=⟨d,w⟩ := by congr 1 <;> grind
   rw [h1,h2,← c_mul_assoc,c_inv_correct _ h,c_one_mul]
 
+/- Exact corrective identities. Exponential values and the exprel correction
+   remain analytical inputs, not a machine/libm proof. -/
+theorem first_order_repeated_factor (a t ea y0 : Rat) :
+    y0*ea+convolutionRef a a t ea ea=(y0+t)*ea := by
+  rw [equal_rate_limit];grind
+
+theorem first_order_dominant_factor (a b t ea eb y0 : Rat) (h : a≠b) :
+    y0*ea+convolutionRef a b t ea eb = ((1+(a-b)*y0)*ea-eb)/(a-b) := by
+  simp [convolutionRef,h];grind
+
+theorem first_order_correction_factor (t ea y0 correction cv : Rat)
+    (h : cv=t*ea*(1+correction)) :
+    y0*ea+cv=ea*((y0+t)+t*correction) := by grind
+
+theorem volterra_correction_factor (t eb lam correction cv : Rat)
+    (h : cv=t*eb*(1+correction)) :
+    eb+lam*cv=eb*((1+lam*t)+lam*t*correction) := by grind
+
+-- Same discrete weighted-sum solution, not an analytical replacement.
+theorem grid_y_step (r h lam : Rat) (f : Nat → Rat) (n : Nat) :
+    gridY r h lam f (n+1)=r*(1+lam*h)*gridY r h lam f n+f (n+1)-r*f n := by
+  simp only [gridY,gridAux];grind
+
+def gridComplement (r h lam : Rat) (f : Nat → Rat) (n : Nat) :=
+  recurrence (r*(1+lam*h)) (fun j => f (j+1)-r*f j) (f 0) n
+
+theorem grid_complement_exact (r h lam : Rat) (f : Nat → Rat) (n : Nat) :
+    gridComplement r h lam f n=gridY r h lam f n := by
+  induction n with
+  | zero => simp [gridComplement,recurrence,gridY,gridAux];grind
+  | succ n ih =>
+    unfold gridComplement at ih ⊢
+    rw [recurrence,ih,grid_y_step]
+    grind
+
+theorem grid_exponential_force (r h lam delta : Rat) (f : Nat → Rat) (n : Nat)
+    (hf : f (n+1)=r*f n*(1+delta)) :
+    gridY r h lam f (n+1)=r*(1+lam*h)*gridY r h lam f n+r*f n*delta := by
+  rw [grid_y_step,hf];grind
+
+theorem cosine_component_numerators (d w v : Rat) :
+    cMul ⟨d,w⟩ ⟨d*d+v*v-w*w,-2*d*w⟩ =
+      ⟨d*(d*d+v*v+w*w),w*(v*v-d*d-w*w)⟩ := by
+  unfold cMul;congr 1 <;> grind
+
+theorem sine_component_numerators (d w v : Rat) :
+    cScale v ⟨d*d+v*v-w*w,-2*d*w⟩ =
+      ⟨v*(d*d+v*v-w*w),-2*v*d*w⟩ := by
+  unfold cScale;congr 1 <;> grind
+
+theorem oscillator_norm_factor (d w v : Rat) :
+    normSq (oscDen d w v)=normSq ⟨d,w-v⟩ * normSq ⟨d,w+v⟩ := by
+  unfold oscDen;rw [norm_mul]
+
 end MathKit.LaplaceResponse

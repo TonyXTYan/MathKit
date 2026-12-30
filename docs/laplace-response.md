@@ -33,25 +33,42 @@ With z=s−a:
 
 Complex output is [real,imaginary] (tuple in Python/Rust/Julia).
 The polynomial evaluator starts with reciprocal z and multiplies
-by it and j for j=1,...,k; no factorial overflow. The oscillator
-denominator is evaluated as the product of reciprocal
-(z−iν) and (z+iν) factors, multiplied by z or ν, avoiding
-subtractions of nearly equal partial fractions. Zero-frequency
+by it and j for j=1,...,k; no factorial overflow. For the oscillator, retain the factored squared-magnitude denominator
+D = (d²+(ω−ν)²)(d²+(ω+ν)²), where d=σ−a. Evaluate signed components
+directly:
+
+    Re cos = d(d²+ω²+ν²)/D
+    Im cos = ω(ν²−d²−ω²)/D
+    Re sin = ν(d²+ν²−ω²)/D
+    Im sin = −2ν d ω/D.
+
+The squared numerators use scaled TwoSum/product expansions of the
+stored input (including the low part of d) before division and unscaling;
+this preserves resolvable small signed quadratures that can disappear
+in an intermediate product of complex reciprocals. The scale is 2¹⁰⁰
+per input; multiply/divide order avoids premature underflow of a small
+numerator. JS/Python use Dekker products, Rust/Julia fused multiply-add
+residuals; Wolfram source uses exact stored-number rational algebra. Zero-frequency
 sine is exact zero, with no denominator evaluated. Every nonzero
 evaluated pole reciprocal requires separation ≥10^−12 in complex
 magnitude; below this declared numerical limit, throw/fail rather
-than silently overflow. This is a numerical guard, not a shift of
+than silently overflow. The native guard uses a machine hypot; the
+unrun Wolfram source checks squared stored-number separation and exact
+stored-number ROC/zero comparisons (boundary decisions may differ
+within rounding of a non-axis pole distance). This is a numerical guard, not a shift of
 the mathematical ROC. With the bounded rates, s and k, reciprocal
-magnitudes and intermediate products remain finite; factor
-cancellation can still make one output component tiny, so
-no universal component-wise relative error promise.
+magnitudes and intermediate products remain finite; scaled product correction is not a proof of all machine-rounding
+behavior, especially in the repeated polynomial recurrence or below
+representable output range; no universal component-wise relative
+error promise.
 
 ## Causal kernels and repeated rates
 
 `causalGreen(a,t,tau=0)` is the exact first-order retarded kernel
 G(t,τ)=H(t−τ)exp(a(t−τ)), with H(0)=1 as its right-limit value.
 Inputs t,τ in [-10,10]; a positive causal lag exceeding 10 is
-outside the reference domain. Before the source it is zero.
+outside the reference domain (the lag upper-bound comparison retains
+the low subtraction term). Before the source it is zero.
 The exponential kernel decays for a<0, is constant for a=0 and
 grows for a>0; at the source it is one. This is the Green kernel
 for y'−a y=f with initial-value, not a spatial boundary-value
@@ -82,9 +99,23 @@ high precision references rather than asserting a proved FP
 error bound.
 
 `firstOrderResponse(a,b,y0,t)` solves y'=a y+exp(b t) for t≥0
-and initial y(0)=y0 (|y0|≤10^6), using y0 exp(a t)+C(a,b,t).
-Possible physical zero crossings mean not all relative errors
-are meaningful; absolute tolerances scale with contributing terms.
+and initial y(0)=y0 (|y0|≤10^6). At repeated rates the exact factor is
+(y0+t) exp(a t); for |(b−a)t|≤1/2 use
+
+    exp(a t) [(y0+t)+t(exprel((b−a)t)−1)].
+
+Evaluate exprel−1 directly with 16 Taylor terms (last is z^16/17!),
+so nearly coincident rates do not erase the correction. For a>b and
+(a−b)t>1/2, instead use
+
+    [(1+(a−b)y0) exp(a t)−exp(b t)]/(a−b).
+
+The scaled coefficient 1+(a−b)y0 is formed from the exact-transform
+products of stored a,b,y0 separately, retaining low cancellation
+terms even when the dominant exponential is removed. The remaining
+branch uses the stable convolution. True solution zero crossings and
+uncertain floating exponentials still limit relative precision; no
+global conditioning/roundoff guarantee is asserted.
 
 ## Volterra second kind, analytic and discrete
 
@@ -101,7 +132,14 @@ exponential when its coefficient vanishes. In particular b=a
 gives y=exp((a+λ)t): examples include a=b=20, λ=−20 at t=10
 where direct binary64 subtraction of terms ~exp(200) can
 lose the entire answer 1; the stable branch evaluates 1.
-This does not eliminate all cancellation at genuine zeros.
+For |(a+λ−b)t|≤1/2, compute the repeated/near-repeated factor
+
+    exp(b t) [(1+λ t)+λ t(exprel((a+λ−b)t)−1)]
+
+with the retained low part of 1+λt and the compensated rate difference
+a+λ−b. For exact repeated rates it reduces to the exponential times the
+accurately evaluated linear multiplier. This does not eliminate all
+cancellation at genuine zeros.
 
 `volterraExponentialGrid(a,b,lambda,T,steps)` computes the explicit
 left-rectangle discrete Volterra problem on uniform t_i=i h, h=T/steps
@@ -114,8 +152,24 @@ the analytic formula:
     z_0=0,
     z_{i+1}=q z_i + (r h) f_i, q=r(1+λ h).
 
-The O(steps) one-pass recurrence returns times, values, auxiliary
-z, step size, homogeneous multiplier q and contractive flag |q|<1.
+The O(steps) evaluator also propagates the algebraically equivalent
+discrete recurrence
+
+    y_0=1, y_{i+1}=q y_i + r f_i expm1((b−a)h).
+
+This follows by eliminating z from the left-rectangle system, not by
+substituting the continuous solution. For b=a use the homogeneous
+recurrence; λ=0 returns f. Otherwise use the direct y_i=f_i+λ z_i
+when it retains at least a quarter of the sum of term magnitudes,
+and the complementary recurrence when direct evaluation cancels.
+This avoids subtracting terms of order exp(200) to recover a tiny
+contracting discrete response. Compute the multiplier's 1+λh as
+(steps+λT)/steps with the retained product residual for the stored
+inputs, then multiply by r. The returned h and exponential evaluations
+are still machine approximations. Returned times, values, auxiliary z,
+step, homogeneous multiplier q and contractive flag |q|<1 have the same
+mathematical interpretation; in finite precision, recomputing y from
+rounded z and f can lose the accurate returned value during cancellation.
 This machine-computed flag assesses perturbations of the discrete homogeneous
 recurrence, not accuracy of quadrature or physical stability of
 the forced solution. A large negative λ can make an explicit
@@ -149,8 +203,13 @@ uniquely solves the left-rectangle system; exact homogeneous
 perturbation q^n, conditional |q|≤ρ contraction bound, and bounded
 additive forcing defect propagation (when ρ<1 and every defect
 ≤D and initial error≤D/(1−ρ), the error stays ≤D/(1−ρ)).
-These conditions are stated hypotheses, not a proven
-platform-roundoff or general quadrature error estimate.
+The corrective exact identities additionally prove the repeated and
+dominant first-order factors, first-order and Volterra correction
+identities, signed oscillatory numerators and factored norm, and
+equivalence of the complementary recurrence plus the exponential
+forcing identity under the stated exponential addition law. These
+conditions are stated hypotheses, not a proven platform-roundoff or
+general quadrature error estimate.
 
 ## Validation
 
@@ -168,11 +227,30 @@ platform-roundoff or general quadrature error estimate.
   scale, grid against max(1,reference magnitude), tolerance
   5×10^−12 (plus smallest subnormal allowance).
   Both analytic and discrete response validated, not just
-  duplicated formulas. JS/Python/Julia compare existing RK4
+  duplicated formulas. Strict additional 500-digit references for the
+  removed dominant exponential, adjacent initial values, near-repeated
+  response/linear multipliers, the original exact discrete N=128/512/4096
+  contracting or unstable large-term case, near-zero q, negative q,
+  and signed amplified subnormal frequency exercise errors relative
+  to the resolved answer (not the huge cancelling input terms).
+  The discrete independent reference uses the finite geometric sum;
+  also validated directly by the original O(N²) left rectangle at N=128. JS/Python/Julia compare existing RK4
   integrator to the independent analytic Volterra solution.
 - `lean lean/LaplaceResponse.lean`
 - Optional `wolframscript -file tests/laplace_response.wl` —
   source/tests supplied, runtime missing and **unrun**.
+
+Corrected full local suites passed: Node 74, Python 37, Rust 32,
+Julia 1619 assertions, all nine Lean modules, 61 named theorem axiom
+checks (51 original plus ten corrective identities), no sorryAx.
+Independent additional 250 broad analytic/transform cases had
+ordinary relative/norm errors below 2.71×10⁻¹⁴; 160 mixed-grid endpoints
+in JS/Python checked against the high-precision discrete geometric sum
+had worst normalized value/auxiliary error below 7.50×10⁻¹³.
+For 920 signed oscillator cases (1,669 normal nonzero components),
+JS/Python maximum component-relative errors were 7.78×10⁻¹⁶ and
+5.56×10⁻¹⁶ respectively. One rounded-zero near subnormal tie differed
+by one smallest subnormal; no exact rounding claim.
 
 GPU/SIMD not appropriate for these bounded scalar analytic or
 sequential recurrence references. Large batched integral

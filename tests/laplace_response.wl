@@ -33,4 +33,24 @@ If[LaplaceExponentialPolynomial[0,0,0,1]=!=$Failed||LaplaceExponentialPolynomial
  VolterraExponentialGrid[0,0,1,0,4]=!=$Failed||CausalGreen[1,10,-10]=!=$Failed,errors++];
 If[LaplaceTransformInfo["poly",2,3]["poles"] =!= {<|"point"->{2,0},"order"->4|>}||
  LaplaceTransformInfo["sin",2,0]["roc"]=!="all-complex",errors++];
+
+(* Strict relative checks for previously hidden components/results; stored-machine inputs. *)
+Do[{a,b,y,t,w}=v;close[FirstOrderResponse[a,b,y,t],w,Abs[w]],{v,{
+ {20.,4.,-1./16,10.,-1.471157917731375*^16},{20.,4.,-1./16+2.^-57,10.,5.014026532944131*^69},
+ {20.,4.,-1./16-2.^-56,10.,-1.002805306588826*^70},{50.,50.,-10.+2.^-49,10.,2.493280635911854*^202},
+ {1.,1.+2.^-52,-1.,1.,3.0178990733754025*^-16}}}];
+close[VolterraExponentialResponse[0.,-1./3,-1./3,3.],2.042141129373855*^-17,2.042141129373855*^-17];
+close[VolterraExponentialResponse[2.^-52,-1./3,-1./3,3.],-1.0210705646869279*^-16,1.0210705646869279*^-16];
+Do[{n,w}=v;g=VolterraExponentialGrid[20.,20.,-20.,10.,n];close[Last[g["values"]],w,Abs[w]];
+ If[g["contractive"]=!=(n!=128),errors++],{v,{{128,7.491690182865752*^54},{512,5.246002563402891*^-24},{4096,.006423346627642164}}}];
+g=VolterraExponentialGrid[0.,0.,-1./3,3.,1];close[g["homogeneousMultiplier"],2.^-54,2.^-54];close[Last[g["values"]],2.^-54,2.^-54];
+g=VolterraExponentialGrid[0.,0.,-.3,10.,3];close[g["homogeneousMultiplier"],3.700743415417188*^-17,3.700743415417188*^-17];
+close[Last[g["values"]],5.068353820619274*^-50,5.068353820619274*^-50];
+g=VolterraExponentialGrid[-1.,-1.,-2.,3.,4];If[!TrueQ[g["contractive"]&&g["homogeneousMultiplier"]<0],errors++];close[Last[g["values"]],.003111691772991496,.003111691772991496];
+Do[{k,a,v,s,w,im}=row;close[LaplaceOscillation[k,a,v,s,w][[2]],im,Abs[im]],{row,{
+ {"cos",0.,1.,2.,10.^-16,-1.2*^-17},{"sin",0.,1.,1.,10.^-100,-5.*^-101},
+ {"cos",0.,1.,1.,10.^-100,-2.5*^-301},{"cos",10.^-100,1.,1.,10.^-100,5.*^-201},
+ {"sin",0.,10.^-12,10.^-12,N[2^-1074,MachinePrecision],-2.4703282292062327*^-300},{"cos",0.,1.,10.^-12,1.,-.25}}}];
+adj=20.+2.^-48;close[LaplaceExponentialPolynomial[20.,0,adj,1.][[1]],2.^-48,2.^-48];
+If[LaplaceExponentialPolynomial[20.,0,adj,0.]=!=$Failed||CausalGreen[1.,10.,-10.^-100]=!=$Failed,errors++];
 If[errors>0,Print[errors," failed"];Exit[1],Print["Laplace response fixtures passed"];Exit[0]];
