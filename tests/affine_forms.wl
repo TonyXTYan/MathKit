@@ -1,0 +1,18 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","AffineForms.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=integer/@StringSplit[s,","];
+row[x_]:=StringRiffle[(If[StringQ[#],#,ToString[#,InputForm]]&/@If[ListQ[x],x,{x}]),","];
+rows[d_Association]:=row/@Values[d];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","affine-forms.txt"}],"Lines"];
+checks=Table[Module[{f=StringSplit[line,"|"],n,fn,args,r},n=If[f[[1]]=="G",5,4];
+ fn=Switch[f[[1]],"G",AffineChartGeometry,"T",AffineChartTransition,"F",AffineExteriorForms];
+ args=ints/@f[[2;;n+1]];r=Apply[fn,args];VerificationTest[If[r===$Failed,$Failed,rows[r]],Drop[f,n+1]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],150],
+ VerificationTest[AffineChartGeometry[{1,2,2,4},{0,0},{0,0},{0,0},{0,0}],$Failed],
+ VerificationTest[AffineChartGeometry[{1,0,0,True},{0,0},{0,0},{0,0},{0,0}],$Failed],
+ VerificationTest[AffineChartTransition[{1,0,0,1},{0,0},{1,2,2,4},{0,0}],$Failed],
+ VerificationTest[AffineExteriorForms[{1,0,0,1},{0,0},{0,0,0,0,1,0},{0}],$Failed],
+ VerificationTest[Take[rows[AffineExteriorForms[{0,1,1,0},{0,0},{0,0,0,0,1,0},{0,0,0,0,1,0}]],-2],{"-1","-1"}]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
