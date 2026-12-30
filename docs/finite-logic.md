@@ -57,7 +57,7 @@ checkFiniteCertificate(statement, result.certificate); // true
 ```
 
 Only the source-based analyse entry point is the supported renderer; do not render manually constructed/unvalidated AST data. The result includes a tagged AST, canonical English (round-trips), notation
-with scopes visible, executable **generated** Lean Bool expression,
+with scopes visible (the entire quantified operand is parenthesised inside a binary connective), executable **generated** Lean Bool expression,
 full recursive exact certificate, and evidence label. AST tags are
 `int,var,eq,lt,le,not,and,or,implies,all,any`. Terms contain value or variable;
 binary nodes contain two children; quantifiers contain variable, domain
@@ -68,7 +68,7 @@ instead of stopping at the first decisive witness, so a visual learner
 can inspect the entire finite model. The checker recomputes a bounded
 certificate and compares its exact structure (including membership,
 operands, truth values and complete ordered coverage); candidates are data,
-not code. A false universal has at least one false case; a true existential
+not code. In JavaScript the supported certificate values are plain JSON-like objects and ordinary arrays, not class instances. A false universal has at least one false case; a true existential
 has at least one true case. Nested proof evidence must preserve the
 entire quantifier context; a failed existential with multiple cases
 cannot be refuted by just one false case.

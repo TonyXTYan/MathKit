@@ -40,7 +40,7 @@ AnalyseFiniteStatement[source_] := Module[
      {op,a,term[scope]}]];
   cost[a_]:=Switch[First[a],"all"|"any",1+Length[a[[3]]] cost[a[[4]]],"not",1+cost[a[[2]]],
     "and"|"or"|"implies",1+cost[a[[2]]]+cost[a[[3]]],_,1];
-  render[a_,mode_]:=Module[{op=First[a],v,d,b,x,y,rt,r,ds},
+  render[a_,mode_]:=Module[{op=First[a],v,d,b,x,y,rt,r,ds,scoped},
    rt[t_]:=If[t[[1]]==="int",If[mode==="lean","("<>ToString[t[[2]]]<>" : Int)",ToString[t[[2]]]],
       If[mode==="lean","v_"<>t[[2]],t[[2]]]];
    Which[MemberQ[{"all","any"},op],
@@ -51,7 +51,8 @@ AnalyseFiniteStatement[source_] := Module[
     op==="not",Switch[mode,"english","not (","lean","(!",_,"¬("]<>render[a[[2]],mode]<>")",
     MemberQ[ops,op],x=render[a[[2]],mode];y=render[a[[3]],mode];
      If[mode==="lean",If[op==="implies","((!"<>x<>") || "<>y<>")","("<>x<>If[op==="and"," && "," || "]<>y<>")"],
-     "("<>x<>" "<>If[mode==="english",op,sym[op]]<>" "<>y<>")"],
+     scoped[child_,txt_]:=If[mode==="notation"&&MemberQ[{"all","any"},First[child]],"("<>txt<>")",txt];
+     "("<>scoped[a[[2]],x]<>" "<>If[mode==="english",op,sym[op]]<>" "<>scoped[a[[3]],y]<>")"],
     True,r=rt[a[[2]]]<>" "<>If[mode==="english",en[op],sym[op]]<>" "<>rt[a[[3]]];
       If[mode==="lean","(decide ("<>r<>"))",r]]];
   eval[a_,env_]:=Module[{op=First[a],v,d,b,cs,x,y,val},

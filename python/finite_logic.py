@@ -79,7 +79,8 @@ def _render(ast,mode):
     if op in OPS:
         x,y=_render(a,mode),_render(b,mode)
         if mode=='lean':return '((!'+x+') || '+y+')' if op=='implies' else '('+x+(' && ' if op=='and' else ' || ')+y+')'
-        return '('+x+' '+(op if mode=='english' else SYMBOL[op])+' '+y+')'
+        def scoped(child,text):return '('+text+')' if mode=='notation' and child[0] in ('all','any') else text
+        return '('+scoped(a,x)+' '+(op if mode=='english' else SYMBOL[op])+' '+scoped(b,y)+')'
     return '(decide ('+term(a)+' '+SYMBOL[op]+' '+term(b)+'))' if mode=='lean' else term(a)+' '+(EN[op] if mode=='english' else SYMBOL[op])+' '+term(b)
 
 def _evaluate(ast,env):

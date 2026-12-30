@@ -95,7 +95,8 @@ fn render(a:&Formula,m:Mode)->String{
                 (Mode::English,Op::And)=>"and",(Mode::English,Op::Or)=>"or",(Mode::English,Op::Implies)=>"implies",
                 (Mode::Notation,Op::And)=>"∧",(Mode::Notation,Op::Or)=>"∨",(Mode::Notation,Op::Implies)=>"→",
                 (Mode::Lean,Op::And)=>"&&",(Mode::Lean,_)=>"||"};
-            format!("({x} {s} {y})")
+            let scoped=|p:&Formula,t:String|if matches!(m,Mode::Notation)&&matches!(p,Formula::Quantifier(..)){format!("({t})")}else{t};
+            format!("({} {s} {})",scoped(a,x),scoped(b,y))
         },
         Formula::Quantifier(all,v,d,b)=>{
             let vals=d.iter().map(i32::to_string).collect::<Vec<_>>().join(", ");

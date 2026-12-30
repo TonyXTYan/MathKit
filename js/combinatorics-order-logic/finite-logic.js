@@ -52,7 +52,8 @@ function render(ast,mode) {
   if(operators.has(op)){
     const x=render(a,mode),y=render(b,mode);
     if(mode==='lean')return op==='implies'?'((!'+x+') || '+y+')':'('+x+(op==='and'?' && ':' || ')+y+')';
-    return '('+x+' '+(mode==='english'?op:symbol[op])+' '+y+')';
+    const scoped=(child,text)=>mode==='notation'&&['all','any'].includes(child[0])?'('+text+')':text;
+    return '('+scoped(a,x)+' '+(mode==='english'?op:symbol[op])+' '+scoped(b,y)+')';
   }
   return mode==='lean'?'(decide ('+term(a)+' '+symbol[op]+' '+term(b)+'))':term(a)+' '+(mode==='english'?comparisons[op].join(' '):symbol[op])+' '+term(b);
 }
@@ -78,6 +79,8 @@ export function analyseFiniteStatement(source){
 function same(a,b) {
   if(a===b)return true;
   if(a===null||b===null||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  const proto=Object.getPrototypeOf(b);
+  if(Array.isArray(a)?proto!==Array.prototype:proto!==Object.prototype&&proto!==null)return false;
   if(Array.isArray(a)&&a.length!==b.length)return false;
   const ka=Object.keys(a),kb=Object.keys(b);
   return ka.length===kb.length&&ka.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));

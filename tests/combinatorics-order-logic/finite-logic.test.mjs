@@ -20,6 +20,8 @@ test('quantifier certificates include actual exhaustive cases, reject forged evi
   const sparse=structuredClone(c);sparse.cases.length=3;
   for(const bad of [
     sparse,
+    Object.assign(new (class Forged {})(),c),
+    {...c,cases:Object.assign(new (class ForeignArray extends Array {})(),c.cases)},
     {...c,truth:true},
     {...c,cases:[...c.cases.slice(0,1),{...c.cases[1],value:3}]},
     {...c,cases:c.cases.slice(0,1)},

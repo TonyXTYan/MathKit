@@ -87,7 +87,8 @@ function render(ast,mode)
         if mode=="lean"
             return op=="implies" ? "((!"*x*") || "*y*")" : "("*x*(op=="and" ? " && " : " || ")*y*")"
         end
-        return "("*x*" "*(mode=="english" ? op : SYM[op])*" "*y*")"
+        scoped(a,t)=mode=="notation" && a[1] in ("all","any") ? "("*t*")" : t
+        return "("*scoped(ast[2],x)*" "*(mode=="english" ? op : SYM[op])*" "*scoped(ast[3],y)*")"
     end
     r=term(ast[2])*" "*(mode=="english" ? EN[op] : SYM[op])*" "*term(ast[3])
     mode=="lean" ? "(decide ("*r*"))" : r
