@@ -1,0 +1,15 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","ScaleConformal.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=integer/@StringSplit[s,","];
+rows[s_,n_]:=Partition[ints[s],n];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","scale-conformal.txt"}],"Lines"];
+checks=Table[Module[{a=StringSplit[line,"|"],r,p},Switch[a[[1]],
+ "R",r=IsingDecimationCertificate@@ints[a[[2]]];VerificationTest[If[r===$Failed,False,r["rows"]===rows[a[[3]],10]&&r["fixedPoints"]===rows[a[[4]],4]],True],
+ "C",r=ProjectiveCrossRatioCertificate[ints[a[[2]]],rows[a[[3]],2]];VerificationTest[If[r===$Failed,False,r["transformed"]===rows[a[[4]],2]&&Join[{r["determinant"]},r["wedgeProducts"],r["transformedWedges"],r["ratio"],r["transformedRatio"]]===ints[a[[5]]]],True],
+ "T",p=rows[a[[3]],2];r=TwoPointWeightCertificate[ints[a[[2]]],p[[1]],p[[2]]];VerificationTest[If[r===$Failed,False,r["transformed"]===rows[a[[4]],2]&&Join[{r["determinant"]},r["correlator"],r["transformedCorrelator"],Flatten[r["derivatives"]],r["weighted"]]===ints[a[[5]]]],True]]],{line,lines}];
+report=TestReport[Join[checks,{
+ VerificationTest[Length[lines],264],VerificationTest[IsingDecimationCertificate[1,0,0],$Failed],VerificationTest[IsingDecimationCertificate[1,1,4],$Failed],
+ VerificationTest[ProjectiveCrossRatioCertificate[{1,2,2,4},{{1,0},{0,1},{1,1},{2,1}}],$Failed],
+ VerificationTest[ProjectiveCrossRatioCertificate[{0,1,1,0},{{1,0},{0,1},{1,1},{2,1}}]["transformed"][[2]],{1,0}],
+ VerificationTest[TwoPointWeightCertificate[{0,1,1,0},{0,1},{1,1}],$Failed],VerificationTest[TwoPointWeightCertificate[{1,0,0,1},{1,1},{2,2}],$Failed]
+}]];Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
