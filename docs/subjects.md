@@ -37,6 +37,8 @@ things and says nothing about what comes next.
 | [`periodicDiffusion`, `diffusionGain`, `eulerDiffusion`](../js/numerical-analysis/diffusion.js) | Numerical analysis | [Explicit step limits](diffusion.md) for heat conduction and diffusion |
 | [Symplectic Euler, Verlet, Ruth and Yoshida steps](../js/numerical-analysis/symplectic.js) | Numerical analysis | [Separable Hamiltonian dynamics](symplectic.md), particle motion and oscillators |
 | [`solveLinear`](../js/linear-algebra/dense.js) | Linear algebra | [Dense systems](implicit.md), coupled equations and equilibrium calculations |
+| [Polynomial values, derivatives and definite integrals](../js/analysis/polynomial.js) | Analysis | [Polynomial calculus](polynomial-calculus.md), exact reference functions and local approximation |
+| [Newton interpolation and fixed-grid quadrature](../js/numerical-analysis/calculus.js) | Numerical analysis | [Interpolation and quadrature](polynomial-calculus.md), sampled data and integration |
 | [Gradients, Jacobians, Hessians, Newton and implicit steps](../js/numerical-analysis/implicit.js) | Numerical analysis | [Differentiation, root finding and stiff systems](implicit.md) |
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |

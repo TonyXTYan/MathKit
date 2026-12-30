@@ -5,7 +5,7 @@ uses. It solves differential equations step by step and measures the error, and 
 nearby paths drift apart and where motion repeats. It also has elliptic integrals, Fourier curves
 and rotations.
 
-> **Status:** Early. The JavaScript, Python and Rust versions are tested; the Julia and Wolfram ones have not been run yet. The shared repository, documentation and build architecture of PhysicsKits and PhysLib Extensions is still being reorganized, so other structure waits until the shared conventions settle.
+> **Status:** Early. The JavaScript, Python, Rust and Julia suites have been run; the Wolfram Language version remains unrun. The shared repository, documentation and build architecture of PhysicsKits and PhysLib Extensions is still being reorganized, so other structure waits until the shared conventions settle.
 
 ## First lab
 
@@ -34,6 +34,7 @@ Use [dense solves, derivatives and implicit steps](docs/implicit.md) for coupled
 [Compare integrators](docs/benchmark.md) or [analyse sampled dynamics](docs/diagnostics.md)
 with tangent growth, bifurcation sweeps, Poincaré sections and recurrence statistics.
 Explore [Lissajous curves and Fourier epicycles](docs/oscillations.md) or evaluate [complete elliptic integrals](docs/elliptic.md).
+[Polynomial calculus, interpolation and quadrature](docs/polynomial-calculus.md) supplies exact-reference test functions and scalar approximation algorithms.
 The guides include JavaScript, Python, Rust, Julia and Wolfram Language examples or entry points,
 with symbolic checks in SymPy and algorithm proofs in Lean.
 
