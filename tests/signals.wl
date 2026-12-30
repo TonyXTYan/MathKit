@@ -88,4 +88,4 @@ report=TestReport[Join[tests,{
  VerificationTest[AliasFrequency[-4,8],4.],
  VerificationTest[LockIn[{1},.2,4,.2],$Failed],
  VerificationTest[FilterResponse[10^-13,0],$Failed]}]];
-Print[report];If[report["TestsFailedCount"]>0,Exit[1],Exit[0]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
