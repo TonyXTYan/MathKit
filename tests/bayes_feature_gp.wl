@@ -1,0 +1,22 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","BayesFeatureGP.wl"}]];
+(* Fixture parser accepts signed decimal integer tokens; no text execution. *)
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+seq[s_]:=integer/@StringSplit[s,","];
+mat[s_]:=seq/@StringSplit[s,";"];
+flat[x_List]:=StringRiffle[flat/@x,","];
+flat[Null]:="-";
+flat[x_]:=ToString[x,InputForm];
+fixture[n_]:=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures",n}],"Lines"];
+A=fixture["finite-bayes.tsv"];B=fixture["beta-binomial.tsv"];S=fixture["spd-conditioning.tsv"];G=fixture["feature-gp.tsv"];
+checks1=Table[parts=StringSplit[line,"\t"];VerificationTest[flat/@Values[finiteBayesExact[seq[parts[[1]]],seq[parts[[2]]]]],Drop[parts,2]],{line,A}];
+checks2=Table[parts=StringSplit[line,"\t"];VerificationTest[flat/@Values[betaBinomialExact@@seq[parts[[1]]]],Rest[parts]],{line,B}];
+checks3=Table[parts=StringSplit[line,"\t"];VerificationTest[flat/@Values[exactSpdConditioningSolve[mat[parts[[1]]],seq[parts[[2]]]]],Drop[parts,2]],{line,S}];
+checks4=Table[parts=StringSplit[line,"\t"];VerificationTest[flat/@Values[exactFeatureGaussian[mat[parts[[1]]],mat[parts[[2]]],seq[parts[[3]]],integer[parts[[4]]]]],Drop[parts,4]],{line,G}];
+large={{4001,7,11,13,17,19},{7,4013,23,29,31,37},{11,23,4021,41,43,47},{13,29,41,4027,53,59},{17,31,43,53,4049,61},{19,37,47,59,61,4051}};
+report=TestReport[Join[checks1,checks2,checks3,checks4,{VerificationTest[Length[A],66],VerificationTest[Length[B],72],VerificationTest[Length[S],59],VerificationTest[Length[G],60],
+  VerificationTest[finiteBayesExact[{1,0},{0,10000}],<|"evidence"->{0,1},"prior"->{{1,1},{0,1}},"posterior"->Null|>],
+  VerificationTest[betaBinomialExact[1,1,1,1,2]["predictive"],{{1,6},{1,3},{1,2}}],
+  VerificationTest[exactSpdConditioningSolve[{{1,1},{1,1}},{1,1}],$Failed],
+  VerificationTest[exactSpdConditioningSolve[large,ConstantArray[1,6]],$Failed],
+  VerificationTest[exactFeatureGaussian[{{1}},{{1}},{1},0],$Failed]}]];
+Print[report];If[!TrueQ[report["ReportSucceeded"]],Exit[1],Exit[0]];
