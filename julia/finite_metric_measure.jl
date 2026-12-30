@@ -1,6 +1,8 @@
 module FiniteMetricMeasure
 export finite_metric_check,finite_metric_ball,finite_metric_contraction,finite_metric_cauchy_tail,finite_atomic_measure,finite_atomic_integral,finite_atomic_deviation,finite_observed_tail_below,finite_atomic_product_integral
 const CAP=1_000_000
+# Validate before conversion; narrow/unsigned caller types must not
+# participate in index products or signed witness construction.
 function integer(x,lo,hi)
     x isa Integer && !(x isa Bool) && lo<=x<=hi || throw(ArgumentError("Integer outside finite reference domain"))
     Int(x)
@@ -23,22 +25,24 @@ function failure(n,d)
     end
     [0,-1,-1,-1]
 end
-finite_metric_check(n,dist)=failure(n,metric(n,dist))
+function finite_metric_check(n,dist)
+    n=integer(n,1,64);failure(n,metric(n,dist))
+end
 function checked_metric(n,dist)
     d=metric(n,dist)
     failure(n,d)[1]==0||throw(ArgumentError("Distance matrix violates metric axioms"))
     d
 end
 function ratio(num,den,positive=false)
-    integer(num,positive ? 1 : 0,CAP);integer(den,1,CAP)
+    integer(num,positive ? 1 : 0,CAP),integer(den,1,CAP)
 end
 function finite_metric_ball(n,dist,center,num,den,closed)
-    d=checked_metric(n,dist);integer(center,0,n-1);ratio(num,den)
+    n=integer(n,1,64);d=checked_metric(n,dist);center=integer(center,0,n-1);num,den=ratio(num,den)
     closed isa Bool||throw(ArgumentError("Expected open/closed selection"))
     [j for j in 0:n-1 if closed ? den*d[center*n+j+1]<=num : den*d[center*n+j+1]<num]
 end
 function finite_metric_contraction(n,dist,mapping,start,num,den)
-    d=checked_metric(n,dist);f=vec(mapping,n,0,n-1);integer(start,0,n-1);ratio(num,den)
+    n=integer(n,1,64);d=checked_metric(n,dist);f=vec(mapping,n,0,n-1);start=integer(start,0,n-1);num,den=ratio(num,den)
     num<den||throw(ArgumentError("Expected strict contraction"))
     for i in 0:n-1,j in 0:n-1
         den*d[f[i+1]*n+f[j+1]+1]>num*d[i*n+j+1]&&return (valid=false,witness=[i,j],fixed=nothing,orbit=Int[],distances=Int[])
@@ -52,7 +56,7 @@ function finite_metric_contraction(n,dist,mapping,start,num,den)
     error("Internal contraction certificate failure")
 end
 function finite_metric_cauchy_tail(n,dist,sequence,num,den)
-    d=checked_metric(n,dist);ratio(num,den,true)
+    n=integer(n,1,64);d=checked_metric(n,dist);num,den=ratio(num,den,true)
     sequence isa AbstractVector||throw(ArgumentError("Invalid sequence"))
     m=integer(length(sequence),1,128);p=vec(sequence,m,0,n-1);diameters=zeros(Int,m);first=m
     for i in m:-1:1
@@ -85,7 +89,7 @@ function finite_atomic_integral(w,values,subset)
     (mass=mass,integral=integral,l1=l1,levels=[(value=k,mass=sum(a[j+1] for j in s2),indices=sort(s2)) for (k,s2) in sort(collect(levels),by=first)])
 end
 function finite_atomic_deviation(w,reference,sample,num,den)
-    a=weights(w);r=vec(reference,length(a),-CAP,CAP);v=vec(sample,length(a),-CAP,CAP);ratio(num,den,true)
+    a=weights(w);r=vec(reference,length(a),-CAP,CAP);v=vec(sample,length(a),-CAP,CAP);num,den=ratio(num,den,true)
     badMass=l1=essentialMax=pointwiseMax=0;bad=Int[]
     for j in eachindex(a)
         diff=abs(v[j]-r[j])
@@ -98,7 +102,7 @@ function finite_atomic_deviation(w,reference,sample,num,den)
 end
 function finite_observed_tail_below(values,threshold)
     values isa AbstractVector||throw(ArgumentError("Invalid observed sequence"))
-    m=integer(length(values),1,128);v=vec(values,m,0,10^15);integer(threshold,1,10^15+1);first=m
+    m=integer(length(values),1,128);v=vec(values,m,0,10^15);threshold=integer(threshold,1,10^15+1);first=m
     for i in m:-1:1
         v[i]>=threshold&&break;first=i-1
     end

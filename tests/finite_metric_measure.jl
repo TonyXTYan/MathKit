@@ -49,3 +49,42 @@ using .FiniteMetricMeasure
     @test finite_atomic_deviation([0],[0],[1],1,1)==(badMass=0,l1=0,essentialMax=0,pointwiseMax=1,bad=[0])
     @test finite_observed_tail_below([2,1,2],2)==3
 end
+
+@testset "Validated integer representations" begin
+    for T in (UInt,UInt8,Int8,Int16,BigInt)
+        for (d,witness) in (([1,1,1,0],[1,0,0,-1]),([0,0,1,0],[2,0,1,-1]),
+                             ([0,1,2,0],[3,0,1,-1]),([0,1,1,0],[0,-1,-1,-1]))
+            got=finite_metric_check(T(2),T.(d))
+            @test got==witness && eltype(got)==Int
+        end
+        d3=T.([0,1,4,1,0,1,4,1,0])
+        @test finite_metric_check(T(3),d3)==[4,0,1,2]
+        for n in (32,64)
+            dist=T.([abs(i-j) for i in 0:n-1 for j in 0:n-1])
+            @test finite_metric_check(T(n),dist)==[0,-1,-1,-1]
+            ball=finite_metric_ball(T(n),dist,T(n-1),T(0),T(1),true)
+            @test ball==[n-1] && eltype(ball)==Int
+            r=finite_metric_contraction(T(n),dist,fill(T(0),n),T(n-1),T(0),T(1))
+            @test r==(valid=true,witness=Int[],fixed=0,orbit=[n-1,0],distances=[n-1,0]) && eltype(r.orbit)==Int
+            @test finite_metric_contraction(T(n),dist,T.(0:n-1),T(0),T(1),T(2)).witness==[0,1]
+            @test finite_metric_cauchy_tail(T(n),dist,T.([n-1,0,0]),T(1),T(1))==(first=1,diameters=[n-1,0,0])
+        end
+        @test finite_atomic_deviation(T.([0,2]),T.([0,0]),T.([1,1]),T(1),T(1))==
+          (badMass=2,l1=2,essentialMax=1,pointwiseMax=1,bad=[0,1])
+        @test finite_observed_tail_below(T.([2,1,0]),T(2))==1
+    end
+    # Check original bounded domain before converting typemax/huge/negative values.
+    d=[0,1,1,0]
+    for bad in (typemax(UInt),big(2)^128,-big(2)^128,Int8(-1),UInt8(65),true)
+        @test_throws ArgumentError finite_metric_check(bad,d)
+    end
+    for bad in (typemax(UInt),big(2)^128,-big(2)^128,Int8(-1),UInt8(2),true)
+        @test_throws ArgumentError finite_metric_ball(2,d,bad,0,1,true)
+        @test_throws ArgumentError finite_metric_contraction(2,d,[0,0],bad,0,1)
+    end
+    for bad in (typemax(UInt),big(2)^128,-big(2)^128,Int8(-1),true)
+        @test_throws ArgumentError finite_metric_ball(2,d,0,bad,1,true)
+        @test_throws ArgumentError finite_metric_contraction(2,d,[0,0],0,0,bad)
+        @test_throws ArgumentError finite_observed_tail_below([1],bad)
+    end
+end
