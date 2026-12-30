@@ -54,7 +54,10 @@ reject nonfinite intermediates instead of returning NaN or Infinity.
   place, descending i for every order k: cᵢ ← (cᵢ−cᵢ₋₁)/(xᵢ−xᵢ₋ₖ).
   `evaluateNewton(nodes,c,t)` uses nested evaluation with factors (t−xᵢ).
   Use 1–512 finite distinct nodes in their supplied order. Duplicate nodes,
-  inconsistent lengths and overflowing differences are rejected. The
+  inconsistent lengths and overflowing differences are rejected. Wolfram's
+  duplicate-node check compares stored machine values rather than approximate
+  `Equal`, so adjacent representable nodes remain distinct while duplicates
+  are rejected. Exact rational nodes retain exact comparisons. The
   coefficient table takes n(n−1)/2 updates and uses linear storage.
   Interpolation is not regression: near-coincident nodes or large degrees
   can yield a very ill-conditioned result (the Runge phenomenon remains).

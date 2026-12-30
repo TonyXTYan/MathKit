@@ -30,6 +30,23 @@ check[PolynomialJet[{},1] === $Failed && PolynomialJet[{Infinity},1] === $Failed
   NewtonCoefficients[{0,0},{1,2}] === $Failed && EvaluateNewton[{0,1},{1},0] === $Failed &&
   CompositeSimpson[Identity,0,1,1] === $Failed && CompositeSimpson[Identity,0,1,1000001] === $Failed &&
   CompositeTrapezoid[Function[t,Infinity],0,1,1] === $Failed,"invalid inputs"];
+(* Adjacent binary64 nodes are distinct, even if approximate Equal treats them alike. *)
+left=1.; right=N[1+2^-52]; delta=N[2^-52];
+check[MachineNumberQ[left] && MachineNumberQ[right] && SetPrecision[right,Infinity]===1+2^-52,
+  "adjacent machine node fixture"];
+Do[
+  {xx,yy}=pair; adjacentCoefficients=NewtonCoefficients[xx,yy];
+  check[ListQ[adjacentCoefficients] && SetPrecision[Last[adjacentCoefficients],Infinity]===1 &&
+    SetPrecision[EvaluateNewton[xx,adjacentCoefficients,left],Infinity]===0 &&
+    SetPrecision[EvaluateNewton[xx,adjacentCoefficients,right],Infinity]===2^-52,
+    "adjacent machine Newton nodes"],
+  {pair,{{{left,right},{0.,delta}},{{right,left},{delta,0.}}}}];
+check[NewtonCoefficients[{left,left},{0,1}]===$Failed &&
+  EvaluateNewton[{left,left},{0,1},left]===$Failed &&
+  NewtonCoefficients[{1,1.},{0,1}]===$Failed &&
+  NewtonCoefficients[{1,1+2^-80},{0,2^-80}]==={0,1} &&
+  EvaluateNewton[{1,1+2^-80},{0,1},1+2^-80]===2^-80,
+  "exact duplicate and exact rational nodes"];
 a=10.^16; b=a+6; exactTiny=2^-1074;
 tiny=Quiet[N[exactTiny], General::munfl];
 check[MachineNumberQ[tiny] && SetPrecision[tiny,Infinity]==exactTiny,"machine subnormal fixture"];

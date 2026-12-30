@@ -14,7 +14,7 @@ realQ[x_] := NumberQ[N[x]] && TrueQ[Im[N[x]] == 0];
 finite[x_] := If[realQ[x], x, Throw[$Failed, calcFailure]];
 vector[a_] := If[ListQ[a] && Length[a] > 0, finite /@ a, Throw[$Failed, calcFailure]];
 nodes[a_] := Module[{x = vector[a]},
-  If[Length[x] > 512 || Length[DeleteDuplicates[x, TrueQ[#1 == #2] &]] != Length[x],
+  If[Length[x] > 512 || Length[DeleteDuplicates[x, sameNumber]] != Length[x],
     Throw[$Failed, calcFailure]]; x];
 
 PolynomialValue[a_, x_] := Catch[Module[{p = 0, c = vector[a], t = finite[x]},
