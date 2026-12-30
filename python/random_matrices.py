@@ -98,15 +98,15 @@ def _spectral_matrix(A,limit=32):
 def real_eigen2(A):
     A,scale=_spectral_matrix(A,2)
     if len(A)!=2:raise ValueError('expected 2x2')
-    (a,b),(c,d)=A;x,y,z,w=(v/scale for v in (a,b,c,d));h=(x-w)/2;m=(x+w)/2
+    (a,b),(c,d)=A;x,y,z,w=(v/scale for v in (a,b,c,d));center=a/2+d/2;h=(a/2-d/2)/scale;m=center/scale
     exact=all(v.is_integer() and abs(v)<=2**24 for v in (a,b,c,d))
     delta=((a-d)**2+4*b*c)/4/scale/scale if exact else h*h+y*z
     def unresolved():return dict(kind='unresolved',values=None,discriminantScaled=delta)
     if b==0 or c==0:
         roots=[[u,0.] for u in sorted((a,d))];kind='real' if a!=d else 'scalar' if b==c==0 else 'defective'
     elif not exact and abs(delta)<=64*_EPS*(h*h+abs(y*z)):return unresolved()
-    elif delta==0:roots=[[m*scale,0.]]*2;kind='defective'
-    elif delta<0:roots=[[m*scale,-math.sqrt(-delta)*scale],[m*scale,math.sqrt(-delta)*scale]];kind='complex'
+    elif delta==0:roots=[[center,0.]]*2;kind='defective'
+    elif delta<0:roots=[[center,-math.sqrt(-delta)*scale],[center,math.sqrt(-delta)*scale]];kind='complex'
     else:
         r=math.sqrt(delta);large=m+(-r if m<0 else r);det=(a*d-b*c)/scale/scale if exact else x*w-y*z
         if not exact and abs(det)<=64*_EPS*(abs(x*w)+abs(y*z)):return unresolved()
@@ -139,8 +139,12 @@ def _boundary(v,scale):
 def spectral_projector(A,lo,hi):
     e=symmetric_eigen(A);n=len(A);q=e['vectors'];l=_boundary(lo,e['scale']);h=_boundary(hi,e['scale']);ls=[v/e['scale'] for v in e['values']];margin=64*n*_EPS
     if not l<h or any(min(abs(v-l),abs(v-h))<=margin for v in ls):raise ValueError('unresolved spectral interval')
-    ids=[i for i,v in enumerate(ls) if l<v<h];P=[[_dot([r[k] for k in ids],[s[k] for k in ids]) for s in q] for r in q]
-    return dict(projector=P,rank=len(ids),indices=ids,marginScaled=margin)
+    ids=[i for i,v in enumerate(ls) if l<v<h];other=[i for i,v in enumerate(ls) if not l<v<h]
+    gap=min(abs(ls[i]-ls[j]) for i in ids for j in other) if ids and other else None
+    sensitivity=0. if gap is None else (math.hypot(*e['residualsScaled'])+8*n*_EPS)/gap
+    if not math.isfinite(sensitivity) or sensitivity>1e-6:raise ValueError('unresolved spectral subspace')
+    P=[[float(i==j) if len(ids)==n else _dot([r[k] for k in ids],[s[k] for k in ids]) for j,s in enumerate(q)] for i,r in enumerate(q)]
+    return dict(projector=P,rank=len(ids),indices=ids,marginScaled=margin,gapScaled=gap,sensitivity=sensitivity)
 
 def symmetric_resolvent(A,shift):
     A,_=_spectral_matrix(A);e=symmetric_eigen(A);n=len(A);q=e['vectors'];scale=e['scale'];z=_boundary(shift,scale);d=[v/scale-z for v in e['values']];distance=min(map(abs,d))

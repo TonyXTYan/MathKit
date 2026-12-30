@@ -80,14 +80,14 @@ const norm=a=>Math.hypot(...a);
 export function realEigen2(A) {
   const scale=spectralMatrix(A,2);if(A.length!==2)throw new RangeError('expected 2x2');
   const [a,b,c,d]=A.flat(), [x,y,z,w]=[a,b,c,d].map(v=>v/scale);
-  const h=(x-w)/2,m=(x+w)/2, exact=[a,b,c,d].every(v=>Number.isInteger(v)&&Math.abs(v)<=2**24);
+  const center=a/2+d/2,h=(a/2-d/2)/scale,m=center/scale, exact=[a,b,c,d].every(v=>Number.isInteger(v)&&Math.abs(v)<=2**24);
   const delta=exact?((a-d)**2+4*b*c)/4/scale/scale:h*h+y*z;
   const unresolved=()=>({kind:'unresolved',values:null,discriminantScaled:delta});
   let roots,kind;
   if(b===0||c===0){roots=[a,d].sort((u,v)=>u-v).map(u=>[u,0]);kind=a!==d?'real':b===0&&c===0?'scalar':'defective';}
   else if(!exact&&Math.abs(delta)<=64*EPS*(h*h+Math.abs(y*z)))return unresolved();
-  else if(delta===0){roots=[[m*scale,0],[m*scale,0]];kind='defective';}
-  else if(delta<0){roots=[[m*scale,-Math.sqrt(-delta)*scale],[m*scale,Math.sqrt(-delta)*scale]];kind='complex';}
+  else if(delta===0){roots=[[center,0],[center,0]];kind='defective';}
+  else if(delta<0){roots=[[center,-Math.sqrt(-delta)*scale],[center,Math.sqrt(-delta)*scale]];kind='complex';}
   else {
     const r=Math.sqrt(delta),large=m+(m<0?-r:r);
     const det=exact?(a*d-b*c)/scale/scale:x*w-y*z;
@@ -115,8 +115,12 @@ function spectralBoundary(v,scale) {
 export function spectralProjector(A,lo,hi) {
   const e=symmetricEigen(A),n=A.length,l=spectralBoundary(lo,e.scale),h=spectralBoundary(hi,e.scale),ls=e.values.map(v=>v/e.scale),margin=64*n*EPS;
   if(!(l<h)||ls.some(v=>Math.min(Math.abs(v-l),Math.abs(v-h))<=margin))throw new RangeError('unresolved spectral interval');
-  const ids=ls.flatMap((v,i)=>v>l&&v<h?[i]:[]),P=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>dot(ids.map(k=>e.vectors[i][k]),ids.map(k=>e.vectors[j][k]))));
-  return {projector:P,rank:ids.length,indices:ids,marginScaled:margin};
+  const ids=ls.flatMap((v,i)=>v>l&&v<h?[i]:[]),other=ls.flatMap((v,i)=>v>l&&v<h?[]:[i]);
+  const gapScaled=ids.length&&other.length?Math.min(...ids.flatMap(i=>other.map(j=>Math.abs(ls[i]-ls[j])))):null;
+  const sensitivity=gapScaled===null?0:(norm(e.residualsScaled)+8*n*EPS)/gapScaled;
+  if(!Number.isFinite(sensitivity)||sensitivity>1e-6)throw new RangeError('unresolved spectral subspace');
+  const P=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>ids.length===n?+(i===j):dot(ids.map(k=>e.vectors[i][k]),ids.map(k=>e.vectors[j][k]))));
+  return {projector:P,rank:ids.length,indices:ids,marginScaled:margin,gapScaled,sensitivity};
 }
 export function symmetricResolvent(A,shift) {
   const e=symmetricEigen(A),n=A.length,z=spectralBoundary(shift,e.scale),d=e.values.map(v=>v/e.scale-z),margin=64*n*EPS,distanceScaled=Math.min(...d.map(Math.abs));

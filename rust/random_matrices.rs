@@ -87,13 +87,13 @@ fn spectral_scale(a:&Matrix,limit:usize)->Result<f64,&'static str>{
 pub fn real_eigen2(a:&Matrix)->Result<Eigen2,&'static str>{
     let scale=spectral_scale(a,2)?;if a.len()!=2{return Err("expected 2x2")}
     let (a,b,c,d)=(a[0][0],a[0][1],a[1][0],a[1][1]);let (x,y,z,w)=(a/scale,b/scale,c/scale,d/scale);
-    let h=(x-w)/2.;let m=(x+w)/2.;let exact=[a,b,c,d].iter().all(|v|v.fract()==0.&&v.abs()<=16777216.);
+    let center=a/2.+d/2.;let h=(a/2.-d/2.)/scale;let m=center/scale;let exact=[a,b,c,d].iter().all(|v|v.fract()==0.&&v.abs()<=16777216.);
     let delta=if exact{((a-d)*(a-d)+4.*b*c)/4./scale/scale}else{h*h+y*z};
     let unresolved=||Eigen2{kind:"unresolved",values:None,discriminant_scaled:delta};
     let (roots,kind)=if b==0.||c==0.{([[a.min(d),0.],[a.max(d),0.]],if a!=d{"real"}else if b==0.&&c==0.{"scalar"}else{"defective"})}
     else if !exact&&delta.abs()<=64.*EPS*(h*h+(y*z).abs()){return Ok(unresolved())}
-    else if delta==0.{([[m*scale,0.];2],"defective")}
-    else if delta<0.{([[m*scale,-(-delta).sqrt()*scale],[m*scale,(-delta).sqrt()*scale]],"complex")}
+    else if delta==0.{([[center,0.];2],"defective")}
+    else if delta<0.{([[center,-(-delta).sqrt()*scale],[center,(-delta).sqrt()*scale]],"complex")}
     else{let r=delta.sqrt();let large=m+if m<0.{-r}else{r};let det=if exact{(a*d-b*c)/scale/scale}else{x*w-y*z};
         if !exact&&det.abs()<=64.*EPS*((x*w).abs()+(y*z).abs()){return Ok(unresolved())}
         let u=large*scale;let v=det/large*scale;if u==v{return Ok(unresolved())}([[u.min(v),0.],[u.max(v),0.]],"real")};
@@ -112,12 +112,16 @@ pub fn symmetric_eigen(a:&Matrix)->Result<EigenPairs,&'static str>{
     Ok(EigenPairs{values:ls.iter().map(|v|v*scale).collect(),vectors:q,scale,sweeps,residuals_scaled:residuals,orthogonality_residual:orth})
 }
 fn boundary(v:f64,scale:f64)->Result<f64,&'static str>{let z=v/scale;if !v.is_finite()||v.abs()>1e100||(v!=0.&&v.abs()<1e-200)||!z.is_finite()||(v!=0.&&z.abs()<1e-100){return Err("bad spectral boundary")}Ok(z)}
-#[derive(Debug)]pub struct SpectralProjector{pub projector:Matrix,pub rank:usize,pub indices:Vec<usize>,pub margin_scaled:f64}
+#[derive(Debug)]pub struct SpectralProjector{pub projector:Matrix,pub rank:usize,pub indices:Vec<usize>,pub margin_scaled:f64,pub gap_scaled:Option<f64>,pub sensitivity:f64}
 pub fn spectral_projector(a:&Matrix,lo:f64,hi:f64)->Result<SpectralProjector,&'static str>{
     let e=symmetric_eigen(a)?;let n=a.len();let l=boundary(lo,e.scale)?;let h=boundary(hi,e.scale)?;let ls:Vec<_>=e.values.iter().map(|v|v/e.scale).collect();let margin=64.*n as f64*EPS;
     if l>=h||ls.iter().any(|v|(v-l).abs().min((v-h).abs())<=margin){return Err("unresolved spectral interval")}
-    let ids:Vec<_>=(0..n).filter(|&i|l<ls[i]&&ls[i]<h).collect();let q=e.vectors;let p=q.iter().map(|r|q.iter().map(|s|sp_dot(&ids.iter().map(|&k|r[k]).collect::<Vec<_>>(),&ids.iter().map(|&k|s[k]).collect::<Vec<_>>())).collect()).collect();
-    Ok(SpectralProjector{projector:p,rank:ids.len(),indices:ids,margin_scaled:margin})
+    let ids:Vec<_>=(0..n).filter(|&i|l<ls[i]&&ls[i]<h).collect();let other:Vec<_>=(0..n).filter(|&i|!(l<ls[i]&&ls[i]<h)).collect();
+    let gap=if ids.is_empty()||other.is_empty(){None}else{Some(ids.iter().flat_map(|&i|other.iter().map(|&j|(ls[i]-ls[j]).abs()).collect::<Vec<_>>()).fold(f64::INFINITY,f64::min))};
+    let sensitivity=gap.map_or(0.,|g|(sp_norm(e.residuals_scaled.iter().copied())+8.*n as f64*EPS)/g);
+    if !sensitivity.is_finite()||sensitivity>1e-6{return Err("unresolved spectral subspace")}
+    let q=e.vectors;let p=q.iter().enumerate().map(|(i,r)|q.iter().enumerate().map(|(j,s)|if ids.len()==n{if i==j{1.}else{0.}}else{sp_dot(&ids.iter().map(|&k|r[k]).collect::<Vec<_>>(),&ids.iter().map(|&k|s[k]).collect::<Vec<_>>())}).collect()).collect();
+    Ok(SpectralProjector{projector:p,rank:ids.len(),indices:ids,margin_scaled:margin,gap_scaled:gap,sensitivity})
 }
 #[derive(Debug)]pub struct SymmetricResolvent{pub matrix:Matrix,pub distance_scaled:f64,pub residual:f64}
 pub fn symmetric_resolvent(a:&Matrix,shift:f64)->Result<SymmetricResolvent,&'static str>{
@@ -130,4 +134,32 @@ pub fn symmetric_resolvent(a:&Matrix,shift:f64)->Result<SymmetricResolvent,&'sta
     let residual=sp_norm(b.iter().enumerate().flat_map(|(i,row)|c.iter().enumerate().map(move |(j,col)|sp_dot(row,col)-if i==j{1.}else{0.})));
     if !residual.is_finite()||residual>1e-8{return Err("unresolved resolvent residual")}
     Ok(SymmetricResolvent{matrix:r,distance_scaled:distance,residual})
+}
+
+#[cfg(test)]mod spectral_depth_tests{
+use super::*;
+fn arr(s:&str)->Vec<f64>{if s.is_empty(){vec![]}else{s.split(',').map(|x|x.parse().unwrap()).collect()}}
+fn mat(a:Vec<f64>,n:usize)->Matrix{a.chunks(n).map(|r|r.to_vec()).collect()}
+fn flat(a:&Matrix)->Vec<f64>{a.iter().flatten().copied().collect()}
+fn close(a:&[f64],b:&[f64],s:f64){assert_eq!(a.len(),b.len());for (&u,&v) in a.iter().zip(b){assert!((u-v).abs()<=5e-12*s+f64::from_bits(1),"{} vs {} scale {}",u,v,s);}}
+#[test]fn fixtures(){for f in std::fs::read_dir("tests/fixtures").unwrap(){let p=f.unwrap().path();if !p.file_name().unwrap().to_string_lossy().starts_with("symmetric-spectral-depth-"){continue}for l in std::fs::read_to_string(p).unwrap().lines(){
+ let x=l.split('|').collect::<Vec<_>>();
+ if x[0]=="E"{let a=mat(arr(x[1]),2);let sc=maxabs(&a);let g=real_eigen2(&a).unwrap();assert_eq!(g.kind,x[2]);if let Some(v)=g.values{close(&v.iter().flatten().copied().collect::<Vec<_>>(),&arr(x[3]),if sc==0.{1.}else{sc});}else{assert_eq!(x[2],"unresolved")}continue}
+ let n=x[1].parse().unwrap();let a=mat(arr(x[2]),n);let sc=maxabs(&a);let s=if sc==0.{1.}else{sc};
+ match x[0]{"S"=>{let g=symmetric_eigen(&a).unwrap();close(&g.values,&arr(x[3]),s);assert!(sp_norm(g.residuals_scaled.iter().copied())<5e-13);assert!(g.orthogonality_residual<5e-13)},
+ "P"=>{let v=arr(x[3]);let g=spectral_projector(&a,v[0],v[1]).unwrap();assert_eq!(g.rank,x[4].parse::<usize>().unwrap());close(&flat(&g.projector),&arr(x[5]),1.)},
+ "R"=>{let g=symmetric_resolvent(&a,x[3].parse().unwrap()).unwrap();let v=arr(x[4]);let sc=v.iter().map(|v|v.abs()).fold(0.,f64::max);close(&flat(&g.matrix),&v,if sc==0.{1.}else{sc});assert!(g.residual<1e-10)},_=>panic!("unknown fixture")}
+}}}
+#[test]fn guards_and_cap(){
+ let a:Matrix=(0..32).map(|i|(0..32).map(|j|if i==j{2.}else if (i^1)==j{1.}else{0.}).collect()).collect();
+ let e=symmetric_eigen(&a).unwrap();close(&e.values,&[vec![1.;16],vec![3.;16]].concat(),1.);assert_eq!(spectral_projector(&a,0.,2.).unwrap().rank,16);assert!(symmetric_resolvent(&a,0.).unwrap().residual<1e-10);
+ for a in [vec![],vec![vec![1.,2.]],vec![vec![f64::INFINITY]],vec![vec![1e101]],vec![vec![1e-201]],vec![vec![1.,0.],vec![0.,1e-101]],vec![vec![1.,2.],vec![3.,1.]],vec![vec![0.;33];33]].iter(){assert!(symmetric_eigen(a).is_err())}
+ assert!(spectral_projector(&vec![vec![1.]],1.,2.).is_err());assert!(spectral_projector(&vec![vec![1.]],2.,0.).is_err());assert!(symmetric_resolvent(&vec![vec![1.]],1.).is_err());assert!(symmetric_resolvent(&vec![vec![1.]],f64::INFINITY).is_err());
+ let t=1i64<<53;assert_eq!(real_eigen2(&vec![vec![t as f64,1.],vec![0.,(t+1) as f64]]).unwrap().kind,"defective");
+ let a=5e99f64;let d=-f64::from_bits(a.to_bits()-1);let g=real_eigen2(&vec![vec![a,9e99],vec![-1e100,d]]).unwrap();assert_eq!(g.kind,"complex");assert_eq!(g.values.unwrap()[0][0],a/2.+d/2.);
+ assert_eq!(real_eigen2(&vec![vec![1e100,1e100],vec![-1e100,-1e100]]).unwrap().kind,"unresolved");assert_eq!(real_eigen2(&vec![vec![1e100,1e100],vec![1e100,1e100]]).unwrap().kind,"unresolved");
+ let a=vec![vec![1.,2e-15],vec![2e-15,1.+1e-13]];let mid=(a[0][0]+a[1][1])/2.;assert_eq!(spectral_projector(&a,0.5,mid).unwrap_err(),"unresolved spectral subspace");
+ let c=spectral_projector(&vec![vec![1.,2e-15,0.],vec![2e-15,1.+1e-13,0.],vec![0.,0.,3.]],0.5,1.5).unwrap();assert_eq!(c.rank,2);close(&flat(&c.projector),&[1.,0.,0.,0.,1.,0.,0.,0.,0.],1.);assert!(c.sensitivity<1e-6);
+ assert_eq!(spectral_projector(&a,0.5,1.5).unwrap().projector,vec![vec![1.,0.],vec![0.,1.]]);assert_eq!(spectral_projector(&a,-1.,0.).unwrap().projector,vec![vec![0.;2];2]);
+}
 }

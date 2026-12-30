@@ -29,13 +29,13 @@ generated normal variates for serious sampling; seed helper makes no claim
 of independent draws or asymptotic tests. Normal values are binary64,
 bounded by |z|≤10⁶ and zero or |z|≥10⁻⁷⁰ to avoid a silently underflowing
 Gram/Frobenius calculation. n=1…16, m=1…32; for GOE/GUE m=n.
-No arbitrary matrix eigensolver public contract; #73 remains separate.
+For the public bounded symmetric eigenpair and finite spectral APIs, see [spectral depth](symmetric-spectral-depth.md); the original ensemble API remains unchanged.
 
 The cyclic Jacobi solver (JS/Python/Rust/Julia) scales by maximum absolute
 matrix entry; zero matrix returns zeros. At most 80 sweeps, rotating each
 upper entry exceeding 2×10⁻¹⁵ in scaled coordinates. Stable tangent
 2b/(d+sign(d) hypot(d,2b)), sign(0)=+1, d=Aⱼⱼ−Aᵢᵢ.
-Return sorted diagonal only when largest off-diagonal magnitude ≤2×10⁻¹⁵;
+Return sorted diagonal only when largest off-diagonal magnitude ≤2×10⁻¹⁵; the public eigenpair option accumulates the same rotations into Q, not a second eigensolver.
 otherwise fail explicitly. Exact orthogonal rotations preserve trace and
 Frobenius norm; this stopping condition is not a proven binary64 error bound.
 At most 32 rows after GUE realification B=[[Re H,−Im H],[Im H,Re H]];

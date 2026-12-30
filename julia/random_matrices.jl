@@ -110,7 +110,7 @@ function spectral_matrix(a,limit=32)
 end
 function real_eigen2(A)
     A,scale=spectral_matrix(A,2);size(A,1)==2 || throw(ArgumentError("expected 2x2"))
-    a,b,c,d=A[1,1],A[1,2],A[2,1],A[2,2];x,y,z,w=(a,b,c,d)./scale;h=(x-w)/2;m=(x+w)/2
+    a,b,c,d=A[1,1],A[1,2],A[2,1],A[2,2];x,y,z,w=(a,b,c,d)./scale;center=a/2+d/2;h=(a/2-d/2)/scale;m=center/scale
     exact=all(v->isinteger(v) && abs(v)<=2^24,(a,b,c,d))
     delta=exact ? ((a-d)^2+4*b*c)/4/scale/scale : h*h+y*z
     unresolved()=(;kind="unresolved",values=nothing,discriminantScaled=delta)
@@ -119,9 +119,9 @@ function real_eigen2(A)
     elseif !exact && abs(delta)<=64*EPS*(h*h+abs(y*z))
         return unresolved()
     elseif delta==0
-        roots=[[m*scale,0.],[m*scale,0.]];kind="defective"
+        roots=[[center,0.],[center,0.]];kind="defective"
     elseif delta<0
-        roots=[[m*scale,-sqrt(-delta)*scale],[m*scale,sqrt(-delta)*scale]];kind="complex"
+        roots=[[center,-sqrt(-delta)*scale],[center,sqrt(-delta)*scale]];kind="complex"
     else
         r=sqrt(delta);large=m+(m<0 ? -r : r);det=exact ? (a*d-b*c)/scale/scale : x*w-y*z
         !exact && abs(det)<=64*EPS*(abs(x*w)+abs(y*z)) && return unresolved()
@@ -156,8 +156,12 @@ end
 function spectral_projector(A,lo,hi)
     e=symmetric_eigen(A);n=size(A,1);l=sp_boundary(lo,e.scale);h=sp_boundary(hi,e.scale);ls=e.values./e.scale;margin=64*n*EPS
     l<h && all(v->min(abs(v-l),abs(v-h))>margin,ls) || throw(ArgumentError("unresolved spectral interval"))
-    ids=findall(v->l<v<h,ls);q=e.vectors;P=[sp_dot(q[i,ids],q[j,ids]) for i in 1:n,j in 1:n]
-    (;projector=P,rank=length(ids),indices=ids.-1,marginScaled=margin)
+    ids=findall(v->l<v<h,ls);other=findall(v->!(l<v<h),ls);q=e.vectors
+    gap=isempty(ids)||isempty(other) ? nothing : minimum(abs(ls[i]-ls[j]) for i in ids for j in other)
+    sensitivity=gap===nothing ? 0. : (sp_norm(e.residualsScaled)+8*n*EPS)/gap
+    isfinite(sensitivity) && sensitivity<=1e-6 || throw(ArgumentError("unresolved spectral subspace"))
+    P=[length(ids)==n ? Float64(i==j) : sp_dot(q[i,ids],q[j,ids]) for i in 1:n,j in 1:n]
+    (;projector=P,rank=length(ids),indices=ids.-1,marginScaled=margin,gapScaled=gap,sensitivity)
 end
 function symmetric_resolvent(A,shift)
     A,_=spectral_matrix(A);e=symmetric_eigen(A);n=size(A,1);z=sp_boundary(shift,e.scale);d=e.values./e.scale.-z;distance=minimum(abs,d)

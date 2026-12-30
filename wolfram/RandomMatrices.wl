@@ -36,16 +36,16 @@ spMatrix[a_,limit_:32] := Module[{A,n,scale},If[!ListQ[a]||!TrueQ[1<=Length[a]<=
  If[AnyTrue[Flatten[A],rmStored[#]!=0&&TrueQ[Abs[rmStored[#/scale]]<rmStored[1.*^-100]]&],Return[$Failed]];{A,scale}];
 spDot[a_,b_] := Module[{s=0.,c=0.,p,t},Do[p=a[[i]] b[[i]];t=s+p;c+=If[Abs[s]>=Abs[p],(s-t)+p,(p-t)+s];s=t,{i,Length[a]}];s+c];
 spNorm[v_] := Module[{m=Max[0.,Abs[Flatten[v]]]},If[rmStored[m]==0,0.,m Sqrt[Total[(Flatten[v]/m)^2]]]];
-RealEigen2[a_] := Module[{p=spMatrix[a,2],A,scale,aa,b,c,d,x,y,z,w,h,m,exact,delta,roots,kind,r,large,det,u,v,unresolved},
- If[p===$Failed||Length[a]!=2,Return[$Failed]];{A,scale}=p;{aa,b,c,d}=Flatten[A];{x,y,z,w}=Flatten[A]/scale;h=(x-w)/2;m=(x+w)/2;
+RealEigen2[a_] := Module[{p=spMatrix[a,2],A,scale,aa,b,c,d,x,y,z,w,h,m,center,exact,delta,roots,kind,r,large,det,u,v,unresolved},
+ If[p===$Failed||Length[a]!=2,Return[$Failed]];{A,scale}=p;{aa,b,c,d}=Flatten[A];{x,y,z,w}=Flatten[A]/scale;center=aa/2+d/2;h=(aa/2-d/2)/scale;m=center/scale;
  exact=AllTrue[Flatten[A],IntegerQ[rmStored[#]]&&Abs[rmStored[#]]<=2^24&];
  delta=If[exact,((aa-d)^2+4 b c)/4/scale/scale,h h+y z];
  unresolved[]:=<|"kind"->"unresolved","values"->Null,"discriminantScaled"->delta|>;
  Which[
  rmStored[b]==0||rmStored[c]==0,roots=({#,0.}& /@ SortBy[{aa,d},rmStored]);kind=If[rmStored[aa]!=rmStored[d],"real",If[rmStored[b]==0&&rmStored[c]==0,"scalar","defective"]],
  !exact&&TrueQ[Abs[rmStored[delta]]<=rmStored[64 $MachineEpsilon (h h+Abs[y z])]],Return[unresolved[]],
- rmStored[delta]==0,roots={{m scale,0.},{m scale,0.}};kind="defective",
- rmStored[delta]<0,roots={{m scale,-Sqrt[-delta] scale},{m scale,Sqrt[-delta] scale}};kind="complex",
+ rmStored[delta]==0,roots={{center,0.},{center,0.}};kind="defective",
+ rmStored[delta]<0,roots={{center,-Sqrt[-delta] scale},{center,Sqrt[-delta] scale}};kind="complex",
  True,r=Sqrt[delta];large=m+If[rmStored[m]<0,-r,r];det=If[exact,(aa d-b c)/scale/scale,x w-y z];
  If[!exact&&TrueQ[Abs[rmStored[det]]<=rmStored[64 $MachineEpsilon (Abs[x w]+Abs[y z])]],Return[unresolved[]]];
  u=large scale;v=det/large scale;If[rmStored[u]==rmStored[v],Return[unresolved[]]];roots=({#,0.}& /@ SortBy[{u,v},rmStored]);kind="real"];
@@ -61,12 +61,16 @@ SymmetricEigen[a_] := Module[{p=spMatrix[a],A,scale,n,S,ls,rows,ids,Q,residuals,
  <|"values"->ls scale,"vectors"->Q,"scale"->scale,"sweeps"->Null,"residualsScaled"->residuals,"orthogonalityResidual"->orth|>];
 spBoundary[v_,scale_] := Module[{z},If[!spValid[v],Return[$Failed]];z=N[v,MachinePrecision]/scale;
  If[!rmFinite[z]||(rmStored[v]!=0&&TrueQ[Abs[rmStored[z]]<rmStored[1.*^-100]]),$Failed,z]];
-SpectralProjector[a_,lo_,hi_] := Module[{e=SymmetricEigen[a],n,l,h,ls,margin,ids,Q,P},
+SpectralProjector[a_,lo_,hi_] := Module[{e=SymmetricEigen[a],n,l,h,ls,margin,ids,other,gap,sensitivity,Q,P},
  If[e===$Failed,Return[$Failed]];n=Length[a];l=spBoundary[lo,e["scale"]];h=spBoundary[hi,e["scale"]];If[l===$Failed||h===$Failed,Return[$Failed]];
  ls=e["values"]/e["scale"];margin=64 n $MachineEpsilon;
  If[!TrueQ[rmStored[l]<rmStored[h]]||AnyTrue[ls,TrueQ[Min[Abs[rmStored[#-l]],Abs[rmStored[#-h]]]<=rmStored[margin]]&],Return[$Failed]];
  ids=Select[Range[n],TrueQ[rmStored[l]<rmStored[ls[[#]]]<rmStored[h]]&];Q=e["vectors"];
- P=Table[spDot[Q[[i,ids]],Q[[j,ids]]],{i,n},{j,n}];<|"projector"->P,"rank"->Length[ids],"indices"->(ids-1),"marginScaled"->margin|>];
+ other=Complement[Range[n],ids];gap=If[ids==={}||other==={},Null,Min[Flatten[Table[Abs[ls[[i]]-ls[[j]]],{i,ids},{j,other}]]]];
+ sensitivity=If[gap===Null,0.,(spNorm[e["residualsScaled"]]+8 n $MachineEpsilon)/gap];
+ If[!rmFinite[sensitivity]||!TrueQ[rmStored[sensitivity]<=rmStored[1.*^-6]],Return[$Failed]];
+ P=If[Length[ids]==n,N[IdentityMatrix[n]],Table[spDot[Q[[i,ids]],Q[[j,ids]]],{i,n},{j,n}]];
+ <|"projector"->P,"rank"->Length[ids],"indices"->(ids-1),"marginScaled"->margin,"gapScaled"->gap,"sensitivity"->sensitivity|>];
 SymmetricResolvent[a_,shift_] := Module[{e=SymmetricEigen[a],A,n,z,d,dist,Q,R,B,C,residual},
  If[e===$Failed,Return[$Failed]];A=N[a,MachinePrecision];n=Length[A];z=spBoundary[shift,e["scale"]];If[z===$Failed,Return[$Failed]];
  d=e["values"]/e["scale"]-z;dist=Min[Abs[d]];If[TrueQ[rmStored[dist]<=rmStored[64 n $MachineEpsilon]],Return[$Failed]];
