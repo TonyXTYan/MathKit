@@ -1,3 +1,26 @@
-# Hamiltonian map certificates
+# Planar Hamiltonian map certificates
 
-ChatGPT Dot partial backend claim for #58 and #79, authorized latest owner override 31 Dec 00:36 AEDT for Phase 1/2. Exact bounded canonical planar maps and harmonic integrator diagnostics; draft only, no Pages.
+Partial backend of #58 and #79. This adds exact planar polynomial and discrete-map evidence, complementing existing [symplectic integrators](symplectic.md) and [sampled dynamics diagnostics](diagnostics.md), not replacing them. No UI or general geometry/chaos claims.
+
+## Poisson bracket
+
+`planarPoissonBracket(f,g)` evaluates {F,G}=F_q G_p−F_p G_q. Sparse triples are [q exponent,p exponent,coefficient], integer coefficients ±16, nonnegative exponents of total degree ≤4, at most 15 input triples per polynomial. Duplicate terms combine; output descends q exponent then p exponent, discards zero coefficients and has total degree ≤6. For each monomial pair the multiplication factor is c d(i v−j u), with output powers i+u−1,j+v−1. Terms with zero factor do not produce negative powers. Demonstrate bilinearity, antisymmetry, {q,p}=1, and the Jacobi identity on polynomial monomials. No symbolic simplifier for general functions.
+
+## Canonical nonlinear shear and finite-time stretch
+
+`canonicalShearOrbit(q,p,k,n)` uses integers q,p ∈ [−4,4], k ∈ [−2,2], n ∈ [0,8]. A kick p'=p+kq² and drift q'=q+p' compose the exact nonlinear map arising from V(q)=−kq³/3 and T(p)=p²/2 for unit split-flow durations. The map is on the plane (no torus wrapping). Reverse it with q=q'−p', p=p'−k(q'−p')². Its Jacobian is [[1+2kq,1],[2kq,1]], determinant one, hence in this two-dimensional canonical plane it preserves dq∧dp. The orbit carries the product J of step Jacobians via the chain rule, checked inverse and exact det J=1 on each step. The row layout is [q,p,J00,J01,J10,J11,tr(JᵀJ),det J]. State and tangent entries must stay within ±1,000,000; exceeding the cap rejects the entire result.
+
+For n>0 the returned floating diagnostic is log(σ_max(J))/n, with σ_max=√((t+√((t−2)(t+2)))/2), t=tr(JᵀJ)≥2. (The other singular value is the reciprocal, in exact arithmetic.) n=0 returns null/None/nothing. This is the finite-time maximal logarithmic stretch per map iteration, not an asymptotic Lyapunov exponent or evidence of chaos by itself: even k=0 pure shear yields positive finite-time stretch. No general fractal basin, ergodicity, fixed-point classification or symplecticity in higher dimensions is claimed.
+
+## Exact harmonic reference and existing integrator parity
+
+`harmonicStepCertificate(q,p,n)` uses q,p ∈ [−4,4] and n ∈ [0,4] to keep all scaled integers exactly representable. H=(q²+p²)/2, fixed h=1/2. Velocity Verlet's kick-drift-kick matrix is [[28,16],[-15,28]]/32, determinant one. Forward Euler is [[2,1],[-1,2]]/2, determinant 5/4. The former preserves the modified quadratic energy (15q²+16p²), not the physical H exactly; the latter grows physical energy by (5/4)^n. The shadow invariant implies 15(q²+p²)≤15q²+16p²≤16(q²+p²) at every step. Each table row stores [q numerator,p numerator,common denominator,physical energy numerator,physical energy denominator,shadow numerator]. Divide the shadow numerator by the square of the common denominator. The exact recurrence checks its invariant before returning. The existing JS/Python/Julia generic velocity Verlet implementation is cross-checked against these exact dyadic positions and momenta; independent SymPy derives the half-kick/drift matrix product. This diagnostic is not a new general integrator or proof of energy behavior for other Hamiltonians or step sizes.
+
+Arithmetic: polynomial coefficients satisfy a conservative 15²×16²×16 bound; state/tangent multiplication stays below 5×10¹², exact trace and determinant below 4×10¹². For Verlet, shadow numerator ≤(15+16)·4²·32⁸ < 2⁵³, bounding squared physical coordinates; all denominator and Euler values likewise stay under 2⁵³. All accepted Julia integers are range-checked before conversion, including narrow/unsigned types; noninteger and Boolean inputs reject. No GPU or SIMD acceleration is claimed: tiny bounded scalar certificates do not benefit. Long integrations and numerical error/order comparisons use the existing general integrator and diagnostic APIs.
+
+## Evidence
+
+- JS/Python/Rust(default and 2021)/Julia implementations run the same 210 deterministic fixtures including cancellation, antisymmetry, zero steps, escaping trajectories and negative/zero/positive kicks, cap rejections, physical and shadow energy for corner states. JS/Python/Julia also compare to existing velocity Verlet.
+- Independent SymPy differentiates actual polynomials and the nonlinear map, multiplies its symbolic Jacobian along exact trajectories, derives harmonic integrator matrices, uses eigenvalues of the exact Gram matrix for stretch. Independently validated 80 bracket cases, 612 accepted shear cases, 138 rejected capped trajectories and 405 harmonic cases against the Python backend; shared fixture subset across all ports.
+- Wolfram Language source and matching deterministic test runner with ReportSucceeded fail-exit supplied, runtime unavailable (not executed).
+- Lean formalizes actual monomial bracket coefficient/order and Jacobi factor identity, shear inverse and polynomial derivative increment, tangent matrix multiplication and exact orbit determinant, Gram trace bound, Verlet/Euler recurrence and energy characteristics including induction. Theorems are exact integer algebra; not full runtime equivalence, finite-precision log-stretch accuracy or general chaos convergence theorem.
