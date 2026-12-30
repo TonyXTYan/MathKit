@@ -29,17 +29,19 @@ export function ensembleMatrix(kind,n,m,z) {
   }
   return {re,im};
 }
-function jacobi(A) {
+function jacobi(A, vectors=false) {
   const n=A.length,scale=Math.max(...A.flat().map(Math.abs));
-  if(scale===0)return Array(n).fill(0);
+  const q=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>+(i===j)));
+  if(scale===0)return vectors?{values:Array(n).fill(0),vectors:q,sweeps:0}:Array(n).fill(0);
   const a=A.map(r=>r.map(x=>x/scale));
   for(let sweep=0;sweep<=80;sweep++){
     let off=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)off=Math.max(off,Math.abs(a[i][j]));
-    if(off<=2e-15)return a.map((r,i)=>r[i]*scale).sort((x,y)=>x-y);
+    if(off<=2e-15){const order=Array.from({length:n},(_,i)=>i).sort((i,j)=>a[i][i]-a[j][j]);const values=order.map(i=>a[i][i]*scale);return vectors?{values,vectors:q.map(r=>order.map(i=>r[i])),sweeps:sweep}:values;}
     if(sweep===80)break;
     for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
       const b=a[i][j];if(Math.abs(b)<=2e-15)continue;
       const d=a[j][j]-a[i][i],t=2*b/(d+(d<0?-1:1)*Math.hypot(d,2*b)),c=1/Math.sqrt(1+t*t),s=t*c;
+      if(vectors)for(let k=0;k<n;k++){const u=q[k][i],v=q[k][j];q[k][i]=c*u-s*v;q[k][j]=s*u+c*v;}
       a[i][i]-=t*b;a[j][j]+=t*b;a[i][j]=a[j][i]=0;
       for(let k=0;k<n;k++)if(k!==i&&k!==j){const u=a[k][i],v=a[k][j];a[k][i]=a[i][k]=c*u-s*v;a[k][j]=a[j][k]=s*u+c*v;}
     }
@@ -63,4 +65,71 @@ export function ensembleSpectrum(kind,n,m,z,edges) {
   let moment1=0,moment2=0;
   for(let i=0;i<n;i++){moment1+=re[i][i]/n;for(let j=0;j<n;j++)moment2+=(re[i][j]**2+im[i][j]**2)/n;}
   return {values,spacings:values.slice(1).map((x,i)=>x-values[i]),moment1,moment2,...spectralHistogram(values,edges)};
+}
+
+// Public spectral depth. The ensemble API and this API share the one cyclic kernel.
+const EPS=Number.EPSILON;
+function spectralMatrix(a,limit=32) {
+  if(!Array.isArray(a)||a.length<1||a.length>limit||Array.from(a).some(r=>!Array.isArray(r)||r.length!==a.length||Array.from(r).some(x=>!Number.isFinite(x)||Math.abs(x)>1e100||(x!==0&&Math.abs(x)<1e-200))))throw new RangeError('bad spectral matrix');
+  const scale=Math.max(...a.flat().map(Math.abs))||1;
+  if(a.flat().some(x=>x!==0&&Math.abs(x/scale)<1e-100))throw new RangeError('unresolved scale');
+  return scale;
+}
+const dot=(a,b)=>{let sum=0,c=0;for(let i=0;i<a.length;i++){const p=a[i]*b[i],t=sum+p;c+=Math.abs(sum)>=Math.abs(p)?(sum-t)+p:(p-t)+sum;sum=t;}return sum+c;};
+const norm=a=>Math.hypot(...a);
+export function realEigen2(A) {
+  const scale=spectralMatrix(A,2);if(A.length!==2)throw new RangeError('expected 2x2');
+  const [a,b,c,d]=A.flat(), [x,y,z,w]=[a,b,c,d].map(v=>v/scale);
+  const center=a/2+d/2,h=(a/2-d/2)/scale,m=center/scale, exact=[a,b,c,d].every(v=>Number.isInteger(v)&&Math.abs(v)<=2**24);
+  const delta=exact?((a-d)**2+4*b*c)/4/scale/scale:h*h+y*z;
+  const unresolved=()=>({kind:'unresolved',values:null,discriminantScaled:delta});
+  let roots,kind;
+  if(b===0||c===0){roots=[a,d].sort((u,v)=>u-v).map(u=>[u,0]);kind=a!==d?'real':b===0&&c===0?'scalar':'defective';}
+  else if(!exact&&Math.abs(delta)<=64*EPS*(h*h+Math.abs(y*z)))return unresolved();
+  else if(delta===0){roots=[[center,0],[center,0]];kind='defective';}
+  else if(delta<0){roots=[[center,-Math.sqrt(-delta)*scale],[center,Math.sqrt(-delta)*scale]];kind='complex';}
+  else {
+    const r=Math.sqrt(delta),large=m+(m<0?-r:r);
+    const det=exact?(a*d-b*c)/scale/scale:x*w-y*z;
+    if(!exact&&Math.abs(det)<=64*EPS*(Math.abs(x*w)+Math.abs(y*z)))return unresolved();
+    const small=det/large;
+    roots=[large*scale,small*scale].sort((u,v)=>u-v).map(u=>[u,0]);kind='real';
+    if(roots[0][0]===roots[1][0])return unresolved();
+  }
+  if(roots.flat().some(v=>!Number.isFinite(v)))return unresolved();
+  return {kind,values:roots,discriminantScaled:delta};
+}
+export function symmetricEigen(A) {
+  const scale=spectralMatrix(A),n=A.length;
+  if(A.some((r,i)=>r.some((v,j)=>v!==A[j][i])))throw new RangeError('expected exact stored symmetry');
+  const S=A.map(r=>r.map(v=>v/scale)),e=jacobi(S,true),Q=e.vectors,ls=e.values;
+  const cols=Array.from({length:n},(_,j)=>Q.map(r=>r[j]));
+  const residuals=cols.map((v,j)=>norm(S.map((r,i)=>dot(r,v)-ls[j]*v[i])));
+  const orthogonalityResidual=norm(cols.flatMap((u,i)=>cols.map((v,j)=>dot(u,v)-+(i===j))));
+  if(norm(residuals)>64*n*EPS||orthogonalityResidual>64*n*EPS)throw new RangeError('unresolved eigenpairs');
+  return {values:ls.map(v=>v*scale),vectors:Q,scale,sweeps:e.sweeps,residualsScaled:residuals,orthogonalityResidual};
+}
+function spectralBoundary(v,scale) {
+  if(!Number.isFinite(v)||Math.abs(v)>1e100||(v!==0&&Math.abs(v)<1e-200)||!Number.isFinite(v/scale)||(v!==0&&Math.abs(v/scale)<1e-100))throw new RangeError('bad spectral boundary');return v/scale;
+}
+export function spectralProjector(A,lo,hi) {
+  const e=symmetricEigen(A),n=A.length,l=spectralBoundary(lo,e.scale),h=spectralBoundary(hi,e.scale),ls=e.values.map(v=>v/e.scale),margin=64*n*EPS;
+  if(!(l<h)||ls.some(v=>Math.min(Math.abs(v-l),Math.abs(v-h))<=margin))throw new RangeError('unresolved spectral interval');
+  const ids=ls.flatMap((v,i)=>v>l&&v<h?[i]:[]),other=ls.flatMap((v,i)=>v>l&&v<h?[]:[i]);
+  const gapScaled=ids.length&&other.length?Math.min(...ids.flatMap(i=>other.map(j=>Math.abs(ls[i]-ls[j])))):null;
+  const sensitivity=gapScaled===null?0:(norm(e.residualsScaled)+8*n*EPS)/gapScaled;
+  if(!Number.isFinite(sensitivity)||sensitivity>1e-6)throw new RangeError('unresolved spectral subspace');
+  const P=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>ids.length===n?+(i===j):dot(ids.map(k=>e.vectors[i][k]),ids.map(k=>e.vectors[j][k]))));
+  return {projector:P,rank:ids.length,indices:ids,marginScaled:margin,gapScaled,sensitivity};
+}
+export function symmetricResolvent(A,shift) {
+  const e=symmetricEigen(A),n=A.length,z=spectralBoundary(shift,e.scale),d=e.values.map(v=>v/e.scale-z),margin=64*n*EPS,distanceScaled=Math.min(...d.map(Math.abs));
+  if(distanceScaled<=margin)throw new RangeError('unresolved spectral shift');
+  const R=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>dot(e.vectors[i].map((v,k)=>v/d[k]),e.vectors[j])/e.scale));
+  if(R.flat().some(v=>!Number.isFinite(v)))throw new RangeError('unresolved resolvent');
+  // Residual in the original equation, evaluated with scaled coefficients to avoid overflow.
+  const B=A.map((r,i)=>r.map((v,j)=>v/e.scale-(i===j?z:0))),C=R.map(r=>r.map(v=>v*e.scale));
+  const residual=norm(B.flatMap((r,i)=>Array.from({length:n},(_,j)=>dot(r,C.map(q=>q[j]))-+(i===j))));
+  if(!Number.isFinite(residual)||residual>1e-8)throw new RangeError('unresolved resolvent residual');
+  return {matrix:R,distanceScaled,residual};
 }

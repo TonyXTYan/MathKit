@@ -41,5 +41,6 @@ things and says nothing about what comes next.
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 | [Finite random matrices and spectra](random-matrices.md) | Linear algebra, probability | GOE/GUE/Wishart ensembles, finite spectral statistics |
+| [Finite symmetric eigenpairs and spectral references](symmetric-spectral-depth.md) | Linear algebra, operator theory | Bounded eigenpairs, spectral projector, real resolvent |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
