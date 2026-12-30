@@ -37,3 +37,28 @@ pub fn radon_disk(radius:i64,offset:i64,scale:i64)->Result<Disk,&'static str>{
     let s=offset.abs();let product=if s>=radius{0}else{(radius-s)*(radius+s)};
     Ok(Disk{chord_squared:[4*product,scale*scale],chord:2.*(product as f64).sqrt()/scale as f64})
 }
+#[cfg(test)]mod tests{
+    use super::*;
+    fn arr(s:&str)->Vec<i64>{s.split(',').map(|x|x.parse().unwrap()).collect()}
+    fn rows(a:&[i64],n:usize)->Vec<Vec<i64>>{a.chunks_exact(n).map(|x|x.to_vec()).collect()}
+    #[test]fn fixtures(){
+        let mut cases=0;
+        for f in std::fs::read_dir("tests/fixtures").unwrap(){
+            let f=f.unwrap().path();if !f.file_name().unwrap().to_string_lossy().starts_with("finite-radon-"){continue}
+            for line in std::fs::read_to_string(f).unwrap().lines(){
+                cases+=1;let q=line.split('|').collect::<Vec<_>>();let p=q[1].parse::<usize>().unwrap();
+                match q[0]{"fa"=>{let d=arr(q[2]).iter().map(|x|*x as usize).collect::<Vec<_>>();assert_eq!(radon_forward(p,&arr(q[3]),&d).unwrap(),rows(&arr(q[5]),p));assert_eq!(radon_adjoint(p,&rows(&arr(q[4]),p),&d).unwrap(),arr(q[6]));},
+                    "slice"=>{let f=arr(q[5]);assert_eq!(radon_slice(p,&arr(q[2]),q[3].parse().unwrap(),q[4].parse().unwrap()).unwrap(),Slice{frequency:[f[0] as usize,f[1] as usize],projection_buckets:arr(q[6]),image_buckets:arr(q[6])});},
+                    "rec"=>assert_eq!(radon_reconstruct(p,&rows(&arr(q[3]),p),q[2].parse().unwrap()).unwrap(),Reconstruction{numerators:arr(q[4]),denominator:q[5].parse().unwrap(),backprojection:arr(q[6]),normal_residual:arr(q[7])}),
+                    _=>{let g=radon_disk(p as i64,q[2].parse().unwrap(),q[3].parse().unwrap()).unwrap();let a=arr(q[4]);assert_eq!(g.chord_squared,[a[0],a[1]]);let c=q[5].parse::<f64>().unwrap();assert!((g.chord-c).abs()<=2e-14*c.max(1e-300));}}
+            }
+        }
+        assert_eq!(cases,156);
+    }
+    #[test]fn guards(){
+        assert!(radon_forward(usize::MAX,&[],&[0]).is_err());assert!(radon_forward(2,&[0,0,0,0],&[0,0]).is_err());assert!(radon_forward(2,&[0,0,0,i64::MIN],&[0]).is_err());
+        assert!(radon_adjoint(2,&[vec![0,1000001]],&[0]).is_err());assert!(radon_reconstruct(2,&[vec![0,0]],0).is_err());assert!(radon_slice(2,&[0,0,0,0],0,2).is_err());assert!(radon_disk(0,0,1).is_err());
+        assert_eq!(radon_disk(9,-9,1).unwrap(),Disk{chord_squared:[0,1],chord:0.});
+        for p in [2usize,3,5,7].iter().copied(){let mut x=vec![0;p*p];let mut y=x.clone();x[0]=1;y[1]=1;assert_eq!(radon_forward(p,&x,&[0]),radon_forward(p,&y,&[0]));let mut row=vec![-1;p];row[0]=1;let g=radon_reconstruct(p,&vec![row;p+1],0).unwrap();assert_eq!(g.numerators[0]*p as i64,(2*p as i64-1)*g.denominator);}
+    }
+}
