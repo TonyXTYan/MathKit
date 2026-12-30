@@ -39,7 +39,20 @@ variance for the supplied binary64 values is about 7.41, but normalising
 in binary64 would round the tiny probability upward by one third. Refuse
 that case rather than return the wrong variance. All main numerical
 implementations use binary64; Wolfram Language uses numeric evaluation.
-Formal identities concern exact rationals, not rounded probabilities.
+For discrete ordering of machine inputs in the Wolfram port, comparisons
+use the stored machine values recovered with `SetPrecision[x, Infinity]`,
+not approximate comparisons. Wolfram's
+[Greater documentation](https://reference.wolfram.com/language/ref/Greater.html)
+explains its tolerance near machine equality; support ordering, CDF thresholds,
+quantile endpoints, half-open sampling edges and sample extrema therefore
+need strict stored-value comparisons. The arithmetic continues with the
+original numerical values; exact integers and rationals used in comparisons
+are not rounded by this comparison helper. This prevents adjacent
+representable support points (e.g. 10¹⁶ and 10¹⁶+2) from being treated as
+one threshold. It also preserves the distinction between a quantile just
+below one and the endpoint at one. The stored-value change is not a
+higher-precision arithmetic guarantee. Formal identities concern exact
+rationals, not rounded probabilities.
 
 `finiteCDF` returns a nondecreasing cumulative array with terminal
 edge exactly one. Zero-mass bins keep the previous edge, while positive
@@ -72,7 +85,9 @@ deviations or sums, and nonconstant data whose resulting variance is
 subnormal or zero are refused; a genuine constant sample has variance
 zero. These are conservative range and centring safeguards, not a
 general relative error bound for all floating-point inputs. Distributions
-with extreme cancellation may still require higher precision. The uncertainty interpretation
+with extreme cancellation may still require higher precision, including
+reconstructing a near-zero sample mean by adding the local mean to the
+origin. The uncertainty interpretation
 assumes independent samples of finite variance; it is **not** an
 assertion of independence of the deterministic reference PRNG, or a
 proof of the LLN or CLT. The sample mean is an estimate rather than an
@@ -198,7 +213,13 @@ and can regenerate them with `--write-fixtures`. Numerical implementations
 compare numeric fixture entries to a 10⁻¹² absolute/relative tolerance,
 with exact integer outcomes and final seeds; exact rational adverse-scale checks and supplementary regressions cover large offsets, sample order, under-resolved probabilities and variance; other checks cover invalid
 data, finite mass, stationary residuals, deterministic cycles, infinite
-hitting times, rare transitions, and sample uncertainty.
+hitting times, rare transitions, and sample uncertainty. The Wolfram suite
+also includes adjacent-machine-value support, CDF and quantile
+regressions, and a deterministic RNG draw exactly at 1/2 tested against
+an equal edge and a slightly larger edge (including Markov paths). These
+regression inputs have been cross-checked against the executed JavaScript
+and Python ports. The Wolfram runtime itself is unavailable, so the
+Wolfram checks remain supplied and unrun.
 
 [Lean](../lean/Probability.lean) compiles 36 exact algorithm and
 characteristic theorems: normalisation and mass/nonnegativity,

@@ -55,4 +55,40 @@ Do[check[FinitePMF[{0,1},{2,tiny}]===$Failed&&FiniteMoments[{0,1.*^162},{2,tiny}
   "under-resolved normalized probability"],{tiny,{2^-1074,3*2^-1074}}];
 check[BinomialPMF[1,2^-1074]===$Failed&&FiniteMoments[{0,1.*^-162},{1,1}]===$Failed&&
   FiniteSampleStatistics[{0,1.*^-162}]===$Failed,"under-resolved variance"];
+(* Adjacent machine support points are distinct in the finite CDF,
+   irrespective of Wolfram's approximate comparison tolerance. *)
+sameStored[a_,b_]:=TrueQ[SetPrecision[a,Infinity]==SetPrecision[b,Infinity]];
+a=10.^16; b=a+2.;
+check[SetPrecision[b,Infinity]-SetPrecision[a,Infinity]==2,"adjacent support fixture"];
+check[FiniteCDFAt[{a,b},{1,1},a-2.]==0.&&
+  near[FiniteCDFAt[{a,b},{1,1},a],.5]&&near[FiniteCDFAt[{a,b},{1,3},a],.25]&&
+  FiniteCDFAt[{a,b},{1,1},b]==1.,"adjacent support CDF"];
+check[FinitePMF[{b,a},{1,1}]===$Failed&&FinitePMF[{a,a},{1,1}]===$Failed,"strict stored support order"];
+aboveHalf=N[1/2+2^-53];
+check[SetPrecision[aboveHalf,Infinity]>1/2&&
+  sameStored[FiniteQuantile[{a,b},{1,1},1/2],a]&&
+  sameStored[FiniteQuantile[{a,b},{1,1},aboveHalf],b],"adjacent quantile edge"];
+nearOneWeights={1,2^-51}; nearOneEdge=First[FiniteCDF[{a,b},nearOneWeights]];
+check[SetPrecision[nearOneEdge,Infinity]<1&&
+  sameStored[FiniteQuantile[{a,b},nearOneWeights,nearOneEdge],a]&&
+  sameStored[FiniteQuantile[{a,b},nearOneWeights,1],b],"near-one quantile is not endpoint"];
+(* Arrange an exact LCG draw at 1/2 and two CDFs: one exactly at the
+   draw (half-open interval selects b), the other a few ulps above it. *)
+boundarySeed=Mod[(2^31-1013904223) PowerMod[1664525,-1,2^32],2^32];
+boundaryWeights={1+2^-50,1}; boundaryEdge=First[FiniteCDF[{a,b},boundaryWeights]];
+check[NextSeed[boundarySeed]==2^31&&SetPrecision[boundaryEdge,Infinity]>1/2,
+  "LCG boundary fixture"];
+got=SeededSamples[{a,b},{1,1},boundarySeed,1];
+check[sameStored[got[[1,1]],b]&&got[[2]]==2^31,"half-open CDF equality"];
+got=SeededSamples[{a,b},boundaryWeights,boundarySeed,1];
+check[sameStored[got[[1,1]],a]&&got[[2]]==2^31,"half-open CDF adjacent edge"];
+got=MarkovPath[{{1/2,1/2},{0,1}},0,boundarySeed,1];
+check[got=={{0,1},2^31},"Markov exact boundary"];
+got=MarkovPath[{{boundaryEdge,1-boundaryEdge},{0,1}},0,boundarySeed,1];
+check[got=={{0,0},2^31},"Markov adjacent boundary"];
+Do[got=FiniteSampleStatistics[v];
+  check[near[got[[3]],2]&&near[got[[4]],1],"stored extrema for adjacent samples"],
+  {v,{{a,b},{b,a}}}];
+check[FiniteQuantile[{a,b},{1,1},N[1+2^-52]]===$Failed&&
+  BinomialPMF[1,N[1+2^-52]]===$Failed,"stored probability bounds"];
 Print[Length[lines]," shared probability fixtures and additional checks passed"];

@@ -23,71 +23,85 @@ realQ[x_]:=NumberQ[N[x]]&&TrueQ[Im[N[x]]==0];
 finite[x_]:=(require[realQ[x]];N[x]);
 vector[a_,limit_:4096]:=(require[ListQ[a]&&1<=Length[a]<=limit];finite /@ a);
 count[n_,maxn_:1000000]:=(require[IntegerQ[n]&&0<=n<=maxn];n);
+(* Wolfram numerical comparisons may regard distinct adjacent machine values
+   as equal. Use their stored representations for discrete ordering, retaining
+   the original numbers for the numerical arithmetic. Exact inputs are unchanged. *)
+asStored[x_]:=If[MachineNumberQ[x],SetPrecision[x,Infinity],x];
+storedLess[a_,b_]:=TrueQ[asStored[a]<asStored[b]];
+storedGreater[a_,b_]:=TrueQ[asStored[a]>asStored[b]];
+storedAtLeast[a_,b_]:=TrueQ[asStored[a]>=asStored[b]];
+storedEqual[a_,b_]:=TrueQ[asStored[a]==asStored[b]];
+storedPositive[x_]:=storedGreater[x,0];
+storedMin[a_,b_]:=If[storedLess[b,a],b,a];
+storedMax[a_,b_]:=If[storedGreater[b,a],b,a];
+storedExtrema[a_]:=Fold[{storedMin[#1[[1]],#2],storedMax[#1[[2]],#2]}&,
+  {First[a],First[a]},Rest[a]];
 checkedSum[a_]:=Module[{s=0.,c=0.,y,t},
   Do[y=finite[x-c];t=finite[s+y];c=finite[(t-s)-y];s=t,{x,a}];s];
 normalize[w_]:=Module[{a=vector[w],scale,z,p,stored,total},
-  scale=Max[a];require[scale>0&&Min[a]>=0];
+  scale=Last[storedExtrema[a]];require[storedPositive[scale]&&AllTrue[w,storedAtLeast[#,0]&]];
   stored=asStored /@ a;total=Total[stored];
   (* Check precise stored magnitudes before machine division can flush or round tiny mass. *)
   require[!(Or@@MapThread[(TrueQ[asStored[#1]>0]&&TrueQ[#2<asStored[$MinMachineNumber] total])&,{w,stored}])];
   z=a/scale;p=z/checkedSum[z];
   require[!(Or@@MapThread[(asStored[#1]<asStored[$MinMachineNumber]&&asStored[#2]>0)&,{p,a}])];p];
 cumulative[p_]:=Module[{s=0.,c=0.,prev=0.,last,y,t},
-  last=Last[Select[Range[Length[p]],p[[#]]>0&]];
-  Table[If[i>=last,prev=1.,If[p[[i]]!=0,y=p[[i]]-c;t=s+y;c=(t-s)-y;s=t;prev=Max[prev,Min[1.,s]]]];prev,{i,Length[p]}]];
+  last=Last[Select[Range[Length[p]],storedPositive[p[[#]]]&]];
+  Table[If[i>=last,prev=1.,If[storedPositive[p[[i]]],
+    y=p[[i]]-c;t=s+y;c=(t-s)-y;s=t;prev=storedMax[prev,storedMin[1.,s]]]];prev,{i,Length[p]}]];
 pmf[s_,w_]:=Module[{x=vector[s],p=normalize[w]},
-  require[Length[x]==Length[p]&&(And@@(#>0& /@ Differences[x]))];{x,p}];
+  require[Length[x]==Length[p]&&(And@@MapThread[storedLess,{Most[x],Rest[x]}])];{x,p}];
 FinitePMF[s_,w_]:=Catch[Last[pmf[s,w]],probabilityFailure];
 FiniteCDF[s_,w_]:=Catch[cumulative[Last[pmf[s,w]]],probabilityFailure];
 FiniteCDFAt[s_,w_,x_]:=Catch[Module[{xs,p,t=finite[x],indices},{xs,p}=pmf[s,w];
-  indices=Select[Range[Length[xs]],xs[[#]]>t&];
+  indices=Select[Range[Length[xs]],storedGreater[xs[[#]],t]&];
   If[Length[indices]==0,1.,If[First[indices]==1,0.,cumulative[p][[First[indices]-1]]]]],probabilityFailure];
-FiniteQuantile[s_,w_,u_]:=Catch[Module[{xs,p,t=finite[u],edges},{xs,p}=pmf[s,w];require[0<=t<=1];
-  If[t==0, xs[[First[Select[Range[Length[p]],p[[#]]>0&]]]],
-    If[t==1,xs[[Last[Select[Range[Length[p]],p[[#]]>0&]]]],
-      edges=cumulative[p];xs[[First[Select[Range[Length[p]],edges[[#]]>=t&]]]]]]],probabilityFailure];
-(* Compare stored machine values for support spread, rather than approximate equality. *)
-asStored[x_]:=If[MachineNumberQ[x],SetPrecision[x,Infinity],x];
+FiniteQuantile[s_,w_,u_]:=Catch[Module[{xs,p,t=finite[u],edges},{xs,p}=pmf[s,w];
+  require[TrueQ[0<=asStored[t]<=1]&&TrueQ[0<=asStored[u]<=1]];
+  If[storedEqual[t,0],xs[[First[Select[Range[Length[p]],storedPositive[p[[#]]]&]]]],
+    If[storedEqual[t,1],xs[[Last[Select[Range[Length[p]],storedPositive[p[[#]]]&]]]],
+      edges=cumulative[p];xs[[First[Select[Range[Length[p]],storedAtLeast[edges[[#]],t]&]]]]]]],probabilityFailure];
 midpoint[lo_,hi_]:=If[TrueQ[Abs[asStored[hi]-asStored[lo]]<=asStored[$MaxMachineNumber]],
   finite[lo+(hi-lo)/2],finite[lo/2+hi/2]];
-checkedVariance[v_,spread_]:=(require[!spread||v>=$MinMachineNumber];v);
+checkedVariance[v_,spread_]:=(require[!spread||storedAtLeast[v,$MinMachineNumber]];v);
 FiniteMoments[s_,w_]:=Catch[Module[{xs,p,support,lo,hi,origin,d,m,v},{xs,p}=pmf[s,w];
-  support=Pick[xs,Map[#>0&,p],True];lo=First[support];hi=Last[support];origin=midpoint[lo,hi];
-  d=MapThread[If[#2==0,0.,finite[#1-origin]]&,{xs,p}];m=checkedSum[d p];
-  v=checkedVariance[checkedSum[MapThread[If[#2==0,0.,finite[(Sqrt[#2] finite[#1-m])^2]]&,{d,p}]],
-    asStored[lo]!=asStored[hi]];{checkedSum[xs p],v}],probabilityFailure];
+  support=Pick[xs,storedPositive /@ p,True];lo=First[support];hi=Last[support];origin=midpoint[lo,hi];
+  d=MapThread[If[storedEqual[#2,0],0.,finite[#1-origin]]&,{xs,p}];m=checkedSum[d p];
+  v=checkedVariance[checkedSum[MapThread[If[storedEqual[#2,0],0.,finite[(Sqrt[#2] finite[#1-m])^2]]&,{d,p}]],
+    !storedEqual[lo,hi]];{checkedSum[xs p],v}],probabilityFailure];
 FiniteSampleStatistics[values_]:=Catch[Module[{a=vector[values,maxDraws],lo,hi,origin,d,m,mean,n,v,scale},
-  n=Length[a];lo=Min[a];hi=Max[a];origin=midpoint[lo,hi];
+  n=Length[a];{lo,hi}=storedExtrema[a];origin=midpoint[lo,hi];
   d=finite /@ (a-origin);m=checkedSum[d/n];mean=finite[origin+m];
   If[n==1,Return[{n,mean,Null,Null}]];scale=1/Sqrt[n-1.];
-  v=checkedVariance[checkedSum[finite[(scale finite[#-m])^2]& /@ d],asStored[lo]!=asStored[hi]];
+  v=checkedVariance[checkedSum[finite[(scale finite[#-m])^2]& /@ d],!storedEqual[lo,hi]];
   {n,mean,v,Sqrt[v]/Sqrt[n]}],probabilityFailure];
 nextSeed[s_]:=Mod[1664525 count[s,rngMod-1]+1013904223,rngMod];
 NextSeed[s_]:=Catch[nextSeed[s],probabilityFailure];
 sampleIndex[edges_,u_]:=Module[{lo=1,hi=Length[edges]+1,m},
-  While[lo<hi,m=Quotient[lo+hi,2];If[edges[[m]]>u,hi=m,lo=m+1]];lo];
+  While[lo<hi,m=Quotient[lo+hi,2];If[storedGreater[edges[[m]],u],hi=m,lo=m+1]];lo];
 SeededSamples[s_,w_,seed_,n_]:=Catch[Module[{xs,p,edges,z=count[seed,rngMod-1],nn=count[n],values},
-  {xs,p}=pmf[s,w];edges=cumulative[p];values=Table[z=nextSeed[z];xs[[sampleIndex[edges,N[z/rngMod]]]],{nn}];{values,z}],probabilityFailure];
+  {xs,p}=pmf[s,w];edges=asStored /@ cumulative[p];
+  values=Table[z=nextSeed[z];xs[[sampleIndex[edges,z/rngMod]]],{nn}];{values,z}],probabilityFailure];
 BinomialPMF[n_,p_]:=Catch[Module[{nn=count[n,512],q=finite[p],support,w,mode},
-  require[0<=q<=1];
+  require[TrueQ[0<=asStored[q]<=1]&&TrueQ[0<=asStored[p]<=1]];
   If[nn>0,require[!(asStored[q]==0&&TrueQ[asStored[p]>0])&&
     !(asStored[q]==1&&TrueQ[asStored[p]<1])]];
   support=Range[0,nn];w=ConstantArray[0.,nn+1];
-  If[q==0||q==1,w[[If[q==0,1,nn+1]]]=1.;Return[{support,w}]];
+  If[storedEqual[q,0]||storedEqual[q,1],w[[If[storedEqual[q,0],1,nn+1]]]=1.;Return[{support,w}]];
   mode=Min[nn,Floor[(nn+1)q]];w[[mode+1]]=1.;
   Do[w[[i]]=finite[w[[i+1]](i/(nn-i+1))((1-q)/q)],{i,mode,1,-1}];
   Do[w[[i+2]]=finite[w[[i+1]]((nn-i)/(i+1))(q/(1-q))],{i,mode,nn-1}];
-  require[!AnyTrue[w,#==0&]];{support,normalize[w]}],probabilityFailure];
+  require[AllTrue[w,storedPositive]];{support,normalize[w]}],probabilityFailure];
 probability[a_,n_]:=Module[{x=vector[a,maxStates]},
-  require[Length[x]==n&&Min[x]>=0&&Max[x]<=1&&Abs[checkedSum[x]-1]<=tol];normalize[x]];
+  require[Length[x]==n&&AllTrue[x,TrueQ[0<=asStored[#]<=1]&]&&Abs[checkedSum[x]-1]<=tol];normalize[x]];
 matrix[P_]:=(require[ListQ[P]&&1<=Length[P]<=maxStates];probability[#,Length[P]]& /@ P);
 step[P_,p_]:=normalize[Table[checkedSum[p P[[All,j]]],{j,Length[p]}]];
 MarkovStep[P_,p_]:=Catch[Module[{m=matrix[P]},step[m,probability[p,Length[m]]]],probabilityFailure];
 MarkovPropagate[P_,p_,n_]:=Catch[Module[{m=matrix[P],v,nn=count[n,10000]},
   v=probability[p,Length[m]];require[nn Length[m]^2<=20000000];Do[v=step[m,v],{nn}];v],probabilityFailure];
 MarkovPath[P_,start_,seed_,n_]:=Catch[Module[{m=matrix[P],s,z=count[seed,rngMod-1],nn=count[n],edges,states},
-  s=count[start,Length[m]-1]+1;edges=cumulative /@ m;
-  states=Prepend[Table[z=nextSeed[z];s=sampleIndex[edges[[s]],N[z/rngMod]];s-1,{nn}],start];{states,z}],probabilityFailure];
+  s=count[start,Length[m]-1]+1;edges=(asStored /@ cumulative[#])& /@ m;
+  states=Prepend[Table[z=nextSeed[z];s=sampleIndex[edges[[s]],z/rngMod];s-1,{nn}],start];{states,z}],probabilityFailure];
 distances[P_,start_,reverse_:False]:=Module[{d=ConstantArray[-1,Length[P]],queue={start},i=1,u},
   d[[start]]=0;
   While[i<=Length[queue],u=queue[[i]];i++;
