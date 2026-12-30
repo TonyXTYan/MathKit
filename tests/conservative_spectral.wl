@@ -1,0 +1,27 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","ConservativeSpectral.wl"}]];
+integer[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+nums[s_]:=integer/@StringSplit[s,","];
+pairs[s_]:=Partition[nums[s],2];
+number[s_]:=If[StringMatchQ[s,RegularExpression["[+-]?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?"]],N[ToExpression[StringReplace[s,{"e"->"*^","E"->"*^"}]]],$Failed];
+csv[a_]:=StringRiffle[a,","];
+ic[a_]:=csv[ToString[#,InputForm]&/@Flatten[a]];
+burg[r_]:={r["maxSpeed"],r["courant"],csv[r["fluxes"]],csv[r["next"]],r["massBefore"],r["massAfter"],r["entropyBefore"],r["entropyAfter"],r["totalVariationBefore"],r["totalVariationAfter"]};
+alias[r_]:={ToString[r["band"]],ToString[r["grid"]],ic[r["full"]],ic[r["retained"]],ic[r["aliased"]],ic[r["difference"]],ToString[r["collisionCount"]],ToString[Boole[r["safePadding"]]],ToString[Boole[r["aliasFree"]]]};
+close[x_,y_]:=NumberQ[x]&&NumberQ[y]&&TrueQ[Abs[x-y]<=If[Abs[y]>=2^-1022,3 10^-12 Abs[y],2 10^-320]];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","conservative-spectral.txt"}],"Lines"];
+tests=Table[Module[{f=StringSplit[line,"|"],r,idx,ref,s,n},Switch[f[[1]],
+ "B",r=BurgersRusanovStep[nums[f[[2]]],integer[f[[3]]],integer[f[[4]]],integer[f[[5]]]];VerificationTest[If[r===$Failed,$Failed,burg[r]],Drop[f,5]],
+ "A",r=SpectralProductAlias[pairs[f[[2]]],pairs[f[[3]]],integer[f[[4]]]];VerificationTest[If[r===$Failed,$Failed,alias[r]],Drop[f,4]],
+ "L",n=integer[f[[4]]];r=BoundaryLayerProfile[integer[f[[2]]],integer[f[[3]]],n];idx=nums[f[[9]]];ref=number/@StringSplit[f[[10]],","];s=r["samples"];
+ VerificationTest[TrueQ[{r["epsilon"],r["layerStart"],r["cellsPerLayer"],ToString[r["fullCells"]]}===f[[5;;8]]&&
+ Length[s]==n+1&&First[s]==0&&Last[s]==1&&And@@MapThread[close,{s[[idx+1]],ref}]&&AllTrue[s,0<=#<=1&]&&OrderedQ[s]],True]
+ ]],{line,lines}];
+report=TestReport[Join[tests,{
+ VerificationTest[Length[lines],118],
+ VerificationTest[BurgersRusanovStep[{-8,8},1,2,8],$Failed],
+ VerificationTest[BurgersRusanovStep[{0,True},1,0,1],$Failed],
+ VerificationTest[SpectralProductAlias[{{17,0}},{{1,0}},1],$Failed],
+ VerificationTest[SpectralProductAlias[{{0,0},{0,0},{1,0}},{{0,0},{0,0},{1,0}},3]["aliased"],{{1,0},{0,0},{0,0}}],
+ VerificationTest[BoundaryLayerProfile[0,1,2],$Failed]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];

@@ -40,5 +40,6 @@ things and says nothing about what comes next.
 | [Gradients, Jacobians, Hessians, Newton and implicit steps](../js/numerical-analysis/implicit.js) | Numerical analysis | [Differentiation, root finding and stiff systems](implicit.md) |
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
+| [Conservative Burgers, modal product aliasing and boundary layers](../js/numerical-analysis/conservative-spectral.js) | Numerical analysis | [Exact finite-volume and Fourier-mode references and analytic layer diagnostics](conservative-spectral-layers.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
