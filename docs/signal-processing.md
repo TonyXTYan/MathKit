@@ -136,7 +136,7 @@ use strict relative comparisons for the accepted large-scale one-sample
 high-pass response, 128-sample constant tail, small-α step-down, direct
 Nyquist, noncardinal and tiny-frequency scaled response, tiny normal spectrum energy, DC and
 cardinal mixer cancellation, product-rounding residuals at the four quarter
-turns (both signs and adjacent sample frequencies), and adjacent-machine-value alias boundaries.
+turns (both signs and adjacent sample frequencies), and adjacent-machine-value alias boundaries. The inherited Wolfram `FourierPoint`/`Lissajous` phase reduction now recovers exact stored times with `SetPrecision[t,Infinity]` before signed fractional reduction, rather than quantising onto a fixed 2⁻¹¹⁰ grid. Exact inputs retain exact trig results; numeric conversion is deferred to trig evaluation. Source fixtures include ±2⁻¹²⁰ with a nonzero projected component at amplitude 10¹⁰⁰, negative frequencies, whole-turn equivalence, the existing large-frequency case and exact rational inputs. Wolfram source fixture execution still requires an available runtime.
 Exact rational adverse-scale checks supplement the 41 shared fixtures. A
 separate 500-digit calculation using exact binary64 inputs checked 318
 near-cardinal frequency/index combinations (1,272 signed quadrature

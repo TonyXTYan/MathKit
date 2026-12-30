@@ -62,6 +62,23 @@ report=TestReport[Join[tests,{
  VerificationTest[sameStored[AliasFrequency[N[1/2+2^-53],1],N[-1/2+2^-53]],True],
  VerificationTest[sameStored[AliasFrequency[N[-1/2+2^-54],1],N[-1/2+2^-54]],True],
  VerificationTest[sameStored[AliasFrequency[N[-1/2-2^-53],1],N[1/2-2^-53]],True],
+ (* Tiny stored fractional turns must survive the inherited Fourier phase reduction. *)
+ VerificationTest[Module[{t=N[2^-120],z,ref,amplitude=1.*^100},
+   sameStored[t,2^-120]&&
+   And@@Flatten[Table[
+     z=MathKit`Fourier`FourierPoint[{{k,amplitude,0.}},sign t];
+     ref=N[SetPrecision[amplitude,Infinity] Sin[2 Pi k sign 2^-120],80];
+     relative[z[[2]],ref]&&
+     relative[MathKit`Fourier`Lissajous[sign t,k,k][[1]],N[Sin[2 Pi k sign 2^-120],80]],
+     {sign,{-1,1}},{k,{-1,1}}]]],True],
+ VerificationTest[Module[{k=2^53-1,z},
+   z=MathKit`Fourier`FourierPoint[{{k,1.,0.}},.75];
+   near[z,{0.,1.}]&&
+   And@@Table[near[MathKit`Fourier`FourierPoint[{{1,1.,0.}},sign 1.125],
+      MathKit`Fourier`FourierPoint[{{1,1.,0.}},sign .125]],{sign,{-1,1}}]&&
+   MathKit`Fourier`FourierPoint[{{1,1,0}},1/4]==={0,1}&&
+   MathKit`Fourier`Lissajous[1/4,1,-1]==={1,-1}&&
+   MathKit`Fourier`FourierPoint[{{1,1,0}},-2^-120]==={Cos[-2 Pi 2^-120],Sin[-2 Pi 2^-120]}],True],
  VerificationTest[FilterResponse[N[1+2^-52],0],$Failed],
  VerificationTest[WindowWeights[0],$Failed],
  VerificationTest[RealSpectrum[{1,2},8,"hann",1],$Failed],
