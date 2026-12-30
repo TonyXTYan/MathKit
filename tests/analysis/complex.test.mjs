@@ -43,6 +43,11 @@ test('principal branch and scaled subnormal arithmetic',()=>{
   assert.ok(complexLog(pt(-1,-1e-6)).y<0);
   near(complexSqrt(pt(-4,-0)).y,2);
   assert.equal(complexDivide(pt(1e100,1e-300),pt(1,0)).y,1e-300);
+  const tiny=Number.MIN_VALUE;
+  assert.throws(()=>complexDivide(pt(tiny,tiny),pt(1,1)),/Unresolved subnormal/);
+  assert.throws(()=>complexDivide(pt(1e100,0),pt(10,tiny)),/Unresolved subnormal/);
+  assert.equal(complexDivide(pt(tiny,0),pt(1,0)).x,tiny);
+  assert.deepEqual(complexDivide(pt(tiny,tiny),pt(tiny,tiny)),pt(1,0));
   const small=Number.MIN_VALUE, s=complexSqrt(pt(small,small)),r=Math.sqrt(small);
   near(s.x/r,Math.sqrt((Math.SQRT2+1)/2));near(s.y/r,Math.sqrt((Math.SQRT2-1)/2));
   near(complexLog(pt(small,small)).x,Math.log(small)+Math.log(Math.SQRT2));

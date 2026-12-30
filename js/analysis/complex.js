@@ -13,17 +13,27 @@ const add=(a,b)=>c(a.x+b.x,a.y+b.y);
 const sub=(a,b)=>c(a.x-b.x,a.y-b.y);
 const mul=(a,b)=>c(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x);
 const scaled=(a,s)=>c(a.x*s,a.y*s);
+// Pure-axis division needs no mixed products. Reject unresolved nonzero
+// subnormal intermediates in the mixed path rather than losing components.
+const MIN_NORMAL=2**-1022;
+function resolved(x,r){if(x!==0&&Math.abs(r)<MIN_NORMAL)throw new RangeError('Unresolved subnormal complex division');return r;}
+function divProduct(x,y){const r=x*y;return x!==0&&y!==0?resolved(x,r):r;}
 function div(a,b){
   const s=Math.max(Math.abs(b.x),Math.abs(b.y));
   if(s===0)throw new RangeError('Complex division by zero');
-  const u=b.x/s,v=b.y/s,n=u*u+v*v,ar=a.x/s,ai=a.y/s;
-  if(Number.isFinite(ar)&&Number.isFinite(ai))return c(ar*(u/n)+ai*(v/n),ai*(u/n)-ar*(v/n));
+  if(b.y===0)return c(a.x/b.x,a.y/b.x);
+  if(b.x===0)return c(a.y/b.y,-a.x/b.y);
+  const u=resolved(b.x,b.x/s),v=resolved(b.y,b.y/s),n=u*u+v*v,ar=a.x/s,ai=a.y/s;
+  if(Number.isFinite(ar)&&Number.isFinite(ai)){
+    resolved(a.x,ar);resolved(a.y,ai);
+    return c(divProduct(ar,u/n)+divProduct(ai,v/n),divProduct(ai,u/n)-divProduct(ar,v/n));
+  }
   const t=Math.max(Math.abs(a.x),Math.abs(a.y));
   if(t===0)return zero();
-  const x=a.x/t,y=a.y/t,ratio=t/s;
-  const re=(x*u+y*v)/n,im=(y*u-x*v)/n;
+  const x=resolved(a.x,a.x/t),y=resolved(a.y,a.y/t),ratio=t/s;
+  const re=(divProduct(x,u)+divProduct(y,v))/n,im=(divProduct(y,u)-divProduct(x,v))/n;
   // Avoid squaring the original denominator or overflowing numerator/divisor ratio.
-  return c(Number.isFinite(ratio)?re*ratio:(re*t)/s,Number.isFinite(ratio)?im*ratio:(im*t)/s);
+  return c(Number.isFinite(ratio)?re*ratio:divProduct(re,t)/s,Number.isFinite(ratio)?im*ratio:divProduct(im,t)/s);
 }
 export const complexAdd=(a,b)=>add(point(a),point(b));
 export const complexMultiply=(a,b)=>mul(point(a),point(b));
@@ -119,10 +129,27 @@ export function contourHitsCut(vertices){
     return false;
   });
 }
+// Error-free FastTwoSum expansion on finite binary64 inputs (abs(x)>=abs(y)).
+function insertPartial(parts,x){
+  const out=[];
+  for(let y of parts){if(Math.abs(x)<Math.abs(y))[x,y]=[y,x];
+    const hi=finite(x+y),lo=y-(hi-x);if(lo!==0)out.push(lo);x=hi;
+  }
+  if(x!==0)out.push(x);return out;
+}
 function sumAccumulator(){
-  let x=0,y=0,cx=0,cy=0;
-  return {add(z){let q=z.x-cx,t=x+q;cx=(t-x)-q;x=t;q=z.y-cy;t=y+q;cy=(t-y)-q;y=t;},
-    value(){return c(x,y);}};
+  let x=[],y=[];
+  return {add(z){x=insertPartial(x,z.x);y=insertPartial(y,z.y);},
+    parts(){return Array.from({length:Math.max(x.length,y.length)},(_,i)=>c(x[i]??0,y[i]??0));},
+    value(){return c(x.reduce((a,b)=>a+b,0),y.reduce((a,b)=>a+b,0));}};
+}
+function coalesce(ts,info){
+  const groups=new Map();
+  ts.forEach((t,i)=>{const key=[t.pole.x,t.pole.y,t.order].join(',');
+    if(!groups.has(key))groups.set(key,{...t,...info[i],acc:sumAccumulator()});
+    groups.get(key).acc.add(t.residue);});
+  return [...groups.values()].flatMap(({pole,order,winding,distance,acc})=>
+    acc.parts().map(residue=>({pole,order,winding,distance,residue})));
 }
 function laurentValue(z,terms){
   const sum=sumAccumulator();
@@ -153,12 +180,14 @@ export function laurentContourIntegral(vertices,terms,subdivisions=64){
     return {pole:integerPoint(t.pole),residue:point(t.residue),order:t.order};
   });
   const info=ts.map(t=>windingInfo(v,t.pole));
-  const residueSum=sumAccumulator();ts.forEach((t,i)=>{if(t.order===1)residueSum.add(scaled(t.residue,info[i].winding));});
+  const grouped=coalesce(ts,info),residueSum=sumAccumulator();
+  // Repeated exact addition avoids rounding coefficient*winding before accumulation.
+  for(const t of grouped)if(t.order===1)for(let j=0;j<Math.abs(t.winding);j++)residueSum.add(scaled(t.residue,Math.sign(t.winding)));
   const r=residueSum.value(),prediction=c(-2*Math.PI*r.y,2*Math.PI*r.x);
-  const coarse=integrate(v,ts,subdivisions),integral=integrate(v,ts,2*subdivisions);
+  const coarse=integrate(v,grouped,subdivisions),integral=integrate(v,grouped,2*subdivisions);
   // Mathematical midpoint truncation bound (computed in Float64, not a
   // directed-rounded enclosure of accumulated floating error).
-  const derivativeBound=ts.reduce((s,t,i)=>s+Math.hypot(t.residue.x,t.residue.y)*t.order*(t.order+1)/info[i].distance**(t.order+2),0);
+  const derivativeBound=grouped.reduce((s,t)=>s+Math.hypot(t.residue.x,t.residue.y)*t.order*(t.order+1)/t.distance**(t.order+2),0);
   const lengthCube=v.reduce((s,a,i)=>{const b=v[(i+1)%v.length];return s+Math.hypot(b.x-a.x,b.y-a.y)**3;},0);
   const truncationBound=finite(lengthCube*derivativeBound/(24*(2*subdivisions)**2));
   return {integral,prediction,windings:info.map(x=>x.winding),minDistance:Math.min(...info.map(x=>x.distance)),

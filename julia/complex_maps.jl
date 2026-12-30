@@ -18,13 +18,24 @@ add(a,b)=checked(a[1]+b[1],a[2]+b[2])
 sub(a,b)=checked(a[1]-b[1],a[2]-b[2])
 mul(a,b)=checked(a[1]*b[1]-a[2]*b[2],a[1]*b[2]+a[2]*b[1])
 scale(a,s)=checked(a[1]*s,a[2]*s)
+function resolved(x,r)
+    x!=0&&abs(r)<floatmin(Float64)&&throw(ArgumentError("Unresolved subnormal complex division"))
+    r
+end
+div_product(x,y)=x!=0&&y!=0 ? resolved(x,x*y) : x*y
 function divide(a,b)
     s=max(abs(b[1]),abs(b[2]));s!=0||throw(ArgumentError("Complex division by zero"))
-    u,v=b[1]/s,b[2]/s;n=u*u+v*v;ar,ai=a[1]/s,a[2]/s
-    isfinite(ar)&&isfinite(ai)&&return checked(ar*(u/n)+ai*(v/n),ai*(u/n)-ar*(v/n))
+    b[2]==0&&return checked(a[1]/b[1],a[2]/b[1])
+    b[1]==0&&return checked(a[2]/b[2],-a[1]/b[2])
+    u,v=resolved(b[1],b[1]/s),resolved(b[2],b[2]/s);n=u*u+v*v;ar,ai=a[1]/s,a[2]/s
+    if isfinite(ar)&&isfinite(ai)
+        resolved(a[1],ar);resolved(a[2],ai)
+        return checked(div_product(ar,u/n)+div_product(ai,v/n),div_product(ai,u/n)-div_product(ar,v/n))
+    end
     t=max(abs(a[1]),abs(a[2]));t==0&&return (0.,0.)
-    x,y=a[1]/t,a[2]/t;ratio=t/s;re,im=(x*u+y*v)/n,(y*u-x*v)/n
-    isfinite(ratio) ? checked(re*ratio,im*ratio) : checked(re*t/s,im*t/s)
+    x,y=resolved(a[1],a[1]/t),resolved(a[2],a[2]/t);ratio=t/s
+    re,im=(div_product(x,u)+div_product(y,v))/n,(div_product(y,u)-div_product(x,v))/n
+    isfinite(ratio) ? checked(re*ratio,im*ratio) : checked(div_product(re,t)/s,div_product(im,t)/s)
 end
 complex_add(a,b)=add(point(a),point(b))
 complex_multiply(a,b)=mul(point(a),point(b))
@@ -105,17 +116,27 @@ function contour_hits_cut(v)
     end
     false
 end
-mutable struct Acc
-    s::Vector{Float64}
-    c::Vector{Float64}
-end
-Acc()=Acc(zeros(2),zeros(2))
-function accumulate!(acc,z)
-    for j in 1:2
-        q=z[j]-acc.c[j];t=acc.s[j]+q;acc.c[j]=(t-acc.s[j])-q;acc.s[j]=t
+# Error-free FastTwoSum expansions.
+function insert_partial(parts,x)
+    out=Float64[]
+    for y in parts
+        if abs(x)<abs(y);x,y=y,x;end
+        hi=x+y;lo=y-(hi-x)
+        if lo!=0;push!(out,lo);end
+        x=hi
     end
+    if x!=0;push!(out,x);end
+    out
 end
-value(acc::Acc)=checked(acc.s...)
+mutable struct Acc
+    s::Vector{Vector{Float64}}
+end
+Acc()=Acc([Float64[],Float64[]])
+function accumulate!(acc,z)
+    for j in 1:2;acc.s[j]=insert_partial(acc.s[j],z[j]);end
+end
+parts(acc::Acc)=[(get(acc.s[1],i,0.),get(acc.s[2],i,0.)) for i in 1:max(length.(acc.s)...)]
+value(acc::Acc)=checked(map(x->foldl(+,x;init=0.),acc.s)...)
 function laurent(z,terms)
     acc=Acc()
     for (p,r,m) in terms
@@ -144,11 +165,23 @@ function laurent_contour_integral(vertices,terms,subdivisions=64)
         (integer_point(p),point(r),Int(m))
     end
     info=[winding(v,p) for (p,_,_) in ts]
-    acc=Acc()
-    for ((_,r,m),(n,_)) in zip(ts,info);m==1&&accumulate!(acc,scale(r,n));end
+    groups=Dict();keys_in_order=[]
+    for ((p,r,m),(n,d)) in zip(ts,info)
+        k=(p,m)
+        if !haskey(groups,k);groups[k]=(Acc(),n,d);push!(keys_in_order,k);end
+        accumulate!(groups[k][1],r)
+    end
+    equivalent=[];acc=Acc();derivative_bound=0.
+    for (p,m) in keys_in_order
+        g,n,d=groups[(p,m)]
+        for r in parts(g)
+            push!(equivalent,(p,r,m))
+            derivative_bound+=hypot(r...)*m*(m+1)/d^(m+2)
+            if m==1;for _ in 1:abs(n);accumulate!(acc,scale(r,sign(n)));end;end
+        end
+    end
     r,s=value(acc);prediction=checked(-2*pi*s,2*pi*r)
-    coarse=integrate(v,ts,subdivisions);fine=integrate(v,ts,2*subdivisions)
-    derivative_bound=sum(hypot(r...)*m*(m+1)/d^(m+2) for ((_,r,m),(_,d)) in zip(ts,info))
+    coarse=integrate(v,equivalent,subdivisions);fine=integrate(v,equivalent,2*subdivisions)
     length_cube=sum(hypot(b[1]-a[1],b[2]-a[2])^3 for (a,b) in edges(v))
     truncation_bound=length_cube*derivative_bound/(24*(2*subdivisions)^2)
     (integral=fine,prediction=prediction,windings=first.(info),minDistance=minimum(last.(info)),truncationBound=truncation_bound,

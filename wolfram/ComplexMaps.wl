@@ -16,18 +16,25 @@ LaurentContourIntegral::usage="LaurentContourIntegral[vertices,terms,n] integrat
 Begin["`Private`"];
 require[q_] := If[!TrueQ[q],Throw[$Failed,invalid]];
 finiteQ[x_] := NumberQ[x]&&TrueQ[Im[x]==0];
-point[z_] := (require[ListQ[z]&&Length[z]==2&&AllTrue[z,finiteQ[N[#]]&&TrueQ[Abs[#]<=10.^100]&]];N[z]);
+point[z_] := Module[{p},require[ListQ[z]&&Length[z]==2&&AllTrue[z,finiteQ[N[#]]&&TrueQ[Abs[#]<=10.^100]&]];p=N[z,MachinePrecision];require[AllTrue[p,MachineNumberQ]];p];
 checked[z_] := (require[AllTrue[z,finiteQ]];z);
 add[a_,b_] := checked[a+b];
 sub[a_,b_] := checked[a-b];
 mul[{a_,b_},{c_,d_}] := checked[{a c-b d,a d+b c}];
 scale[a_,s_] := checked[a s];
+asStored[x_] := If[MachineNumberQ[x],SetPrecision[x,Infinity],x];
+zeroQ[x_] := TrueQ[asStored[x]==0];
+resolved[x_,r_] := (require[zeroQ[x]||TrueQ[Abs[asStored[r]]>=2^-1022]];r);
+divProduct[x_,y_] := If[zeroQ[x]||zeroQ[y],x y,resolved[x,x y]];
 divide[a_,b_] := Module[{s=Max[Abs[b]],u,v,n,x,y,t,r,re,im},
- require[s!=0];{u,v}=b/s;n=u u+v v;{x,y}=a/s;
- If[finiteQ[x]&&finiteQ[y],Return[checked[{x (u/n)+y (v/n),y (u/n)-x (v/n)}]]];
- t=Max[Abs[a]];If[t==0,Return[{0.,0.}]];
- {x,y}=a/t;r=t/s;re=(x u+y v)/n;im=(y u-x v)/n;
- checked[If[finiteQ[r],{re r,im r},{re t/s,im t/s}]]
+ require[!zeroQ[s]];
+ If[zeroQ[b[[2]]],Return[checked[a/b[[1]]]]];
+ If[zeroQ[b[[1]]],Return[checked[{a[[2]]/b[[2]],-a[[1]]/b[[2]]}]]];
+ {u,v}=MapThread[resolved,{b,b/s}];n=u u+v v;{x,y}=a/s;
+ If[finiteQ[x]&&finiteQ[y],MapThread[resolved,{a,{x,y}}];Return[checked[{divProduct[x,u/n]+divProduct[y,v/n],divProduct[y,u/n]-divProduct[x,v/n]}]]];
+ t=Max[Abs[a]];If[zeroQ[t],Return[{0.,0.}]];
+ {x,y}=MapThread[resolved,{a,a/t}];r=t/s;re=(divProduct[x,u]+divProduct[y,v])/n;im=(divProduct[y,u]-divProduct[x,v])/n;
+ checked[If[finiteQ[r],{re r,im r},{divProduct[re,t]/s,divProduct[im,t]/s}]]
 ];
 ComplexAdd[a_,b_] := Catch[add[point[a],point[b]],invalid];
 ComplexMultiply[a_,b_] := Catch[mul[point[a],point[b]],invalid];
@@ -65,21 +72,29 @@ ContourHitsCut[v_] := Catch[Module[{a,b,n,d},
  If[(a[[2]]==0&&a[[1]]<=0)||(b[[2]]==0&&b[[1]]<=0),Return[True]];
  If[a[[2]]<0<b[[2]]||b[[2]]<0<a[[2]],n=a[[1]] b[[2]]-b[[1]] a[[2]];d=b[[2]]-a[[2]];
  If[n==0||Xor[n<0,d<0],Return[True]]],{e,edges[polygon[v]]}];False],invalid];
-(* Kahan summation with a state {sum, compensation}, componentwise. *)
-acc[state_,z_] := Module[{q=z-state[[2]],t},t=state[[1]]+q;{t,(t-state[[1]])-q}];
-zero={{0.,0.},{0.,0.}};
+(* Accumulate exact stored machine values; split each coalesced coefficient
+   back into representable pieces without discarding the exact residual. *)
+acc[state_,z_] := state+(asStored/@z);
+zero={0,0};
+parts[x_] := Module[{remaining=x,hi,out={}},
+ While[remaining!=0,require[Length[out]<32];hi=N[remaining];require[MachineNumberQ[hi]&&!zeroQ[hi]];
+ AppendTo[out,hi];remaining=remaining-asStored[hi]];Reverse[out]];
+pairParts[z_] := Module[{p=parts/@z,n},n=Max[Length/@p];If[n==0,{},Transpose[PadRight[#,n,0.]&/@p]]];
 laurent[z_,terms_] := Module[{s=zero,p,r,m,u,d},Do[{p,r,m}=t;u=sub[z,p];d=u;
- Do[d=mul[d,u],{j,2,m}];s=acc[s,divide[r,d]],{t,terms}];checked[First[s]]];
+ Do[d=mul[d,u],{j,2,m}];s=acc[s,divide[r,d]],{t,terms}];checked[N[s]]];
 integrate[v_,terms_,n_] := Module[{s=zero,a,b,d,step},Do[{a,b}=N[e];d=sub[b,a];step=scale[d,1./n];
- Do[s=acc[s,mul[laurent[add[a,scale[d,(j+.5)/n]],terms],step]],{j,0,n-1}],{e,edges[v]}];checked[First[s]]];
+ Do[s=acc[s,mul[laurent[add[a,scale[d,(j+.5)/n]],terms],step]],{j,0,n-1}],{e,edges[v]}];checked[N[s]]];
 term[t_] := (require[ListQ[t]&&Length[t]==3&&IntegerQ[t[[3]]]&&1<=t[[3]]<=4];
  {intpoint[t[[1]]],point[t[[2]]],t[[3]]});
-LaurentContourIntegral[vertices_,terms_,n_:64] := Catch[Module[{v=polygon[vertices],ts,info,res=zero,r,pred,coarse,fine,delta,derivativeBound,lengthCube},
+LaurentContourIntegral[vertices_,terms_,n_:64] := Catch[Module[{v=polygon[vertices],ts,info,groups,equivalent={},res=zero,r,pred,coarse,fine,delta,derivativeBound=0.,lengthCube,ix,p,m,nw,d,coeff},
  require[ListQ[terms]&&1<=Length[terms]<=16&&IntegerQ[n]&&1<=n<=2048&&Length[v]3 n<=32768];
  ts=term/@terms;info=winding[v,#[[1]]]&/@ts;
- Do[If[ts[[i,3]]==1,res=acc[res,scale[ts[[i,2]],info[[i,1]]]]],{i,Length[ts]}];
- r=First[res];pred={-2 N[Pi] r[[2]],2 N[Pi] r[[1]]};coarse=integrate[v,ts,n];fine=integrate[v,ts,2 n];
- derivativeBound=Total[Table[Norm[ts[[i,2]]] ts[[i,3]](ts[[i,3]]+1)/info[[i,2]]^(ts[[i,3]]+2),{i,Length[ts]}]];
+ groups=GatherBy[Range[Length[ts]],{ts[[#,1]],ts[[#,3]]}&];
+ Do[ix=First[g];p=ts[[ix,1]];m=ts[[ix,3]];{nw,d}=info[[ix]];
+ coeff=Fold[acc,zero,ts[[g,2]]];
+ If[m==1,res=res+nw coeff];
+ Do[AppendTo[equivalent,{p,r,m}];derivativeBound+=Norm[r] m (m+1)/d^(m+2),{r,pairParts[coeff]}],{g,groups}];
+ r=N[res];pred={-2 N[Pi] r[[2]],2 N[Pi] r[[1]]};coarse=integrate[v,equivalent,n];fine=integrate[v,equivalent,2 n];
  lengthCube=Total[Norm[#[[2]]-#[[1]]]^3&/@edges[v]];
  delta=fine-coarse;<|"integral"->fine,"prediction"->pred,"windings"->info[[All,1]],"minDistance"->Min[info[[All,2]]],
  "truncationBound"->N[lengthCube derivativeBound/(24(2 n)^2)],"errorEstimate"->Sqrt[delta.delta]/3,"evaluations"->Length[v]3 n|>],invalid];

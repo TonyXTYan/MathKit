@@ -42,6 +42,11 @@ end
     @test complex_log((-1.,-1e-6))[2]<0
     @test near(complex_sqrt((-4.,-0.))[2],2)
     @test complex_divide((1e100,1e-300),(1.,0.))[2]==1e-300
+    tiny=nextfloat(0.)
+    @test_throws ArgumentError complex_divide((tiny,tiny),(1.,1.))
+    @test_throws ArgumentError complex_divide((1e100,0.),(10.,tiny))
+    @test complex_divide((tiny,0.),(1.,0.))==(tiny,0.)
+    @test complex_divide((tiny,tiny),(tiny,tiny))==(1.,0.)
     small=nextfloat(0.);r=sqrt(small);x,y=complex_sqrt((small,small))
     @test near(x/r,sqrt((sqrt(2)+1)/2))
     @test near(y/r,sqrt((sqrt(2)-1)/2))

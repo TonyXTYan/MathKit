@@ -29,5 +29,8 @@ report=TestReport[Join[tests,{
  VerificationTest[ComplexBranch[{0,0}],"zero"],
  VerificationTest[WindingNumber[{{-2,-2},{2,-2},{2,2},{-2,2}},{2,0}],$Failed],
  VerificationTest[ComplexExp[{701,0}],$Failed],
+ VerificationTest[ComplexDivide[{1.,1.}*2.^-1022/2,{1.,1.}],$Failed],
+ VerificationTest[ComplexDivide[{10.^100,0.},{10.,$MinMachineNumber/2}],$Failed],
+ VerificationTest[near[ComplexDivide[{$MinMachineNumber,$MinMachineNumber},{$MinMachineNumber,$MinMachineNumber}],{1.,0.}],True],
  VerificationTest[ContourHitsCut[{{0,0}}],$Failed]}]];
 Print[report];If[report["TestsFailedCount"]>0,Exit[1],Exit[0]];

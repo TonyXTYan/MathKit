@@ -14,16 +14,27 @@ def _add(a,b):return _c(a[0]+b[0],a[1]+b[1])
 def _sub(a,b):return _c(a[0]-b[0],a[1]-b[1])
 def _mul(a,b):return _c(a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0])
 def _scale(a,s):return _c(a[0]*s,a[1]*s)
+MIN_NORMAL=2.**-1022
+def _resolved(x,r):
+    if x!=0 and abs(r)<MIN_NORMAL:raise ValueError("Unresolved subnormal complex division")
+    return r
+def _div_product(x,y):
+    r=x*y
+    return _resolved(x,r) if x!=0 and y!=0 else r
 def _div(a,b):
     s=max(map(abs,b))
     if s==0:raise ValueError("Complex division by zero")
-    u,v=b[0]/s,b[1]/s;n=u*u+v*v;ar,ai=a[0]/s,a[1]/s
-    if isfinite(ar) and isfinite(ai):return _c(ar*(u/n)+ai*(v/n),ai*(u/n)-ar*(v/n))
+    if b[1]==0:return _c(a[0]/b[0],a[1]/b[0])
+    if b[0]==0:return _c(a[1]/b[1],-a[0]/b[1])
+    u,v=_resolved(b[0],b[0]/s),_resolved(b[1],b[1]/s);n=u*u+v*v;ar,ai=a[0]/s,a[1]/s
+    if isfinite(ar) and isfinite(ai):
+        _resolved(a[0],ar);_resolved(a[1],ai)
+        return _c(_div_product(ar,u/n)+_div_product(ai,v/n),_div_product(ai,u/n)-_div_product(ar,v/n))
     t=max(map(abs,a))
     if t==0:return 0.,0.
-    x,y=a[0]/t,a[1]/t;ratio=t/s
-    re,im=(x*u+y*v)/n,(y*u-x*v)/n
-    return _c(re*ratio if isfinite(ratio) else re*t/s,im*ratio if isfinite(ratio) else im*t/s)
+    x,y=_resolved(a[0],a[0]/t),_resolved(a[1],a[1]/t);ratio=t/s
+    re,im=(_div_product(x,u)+_div_product(y,v))/n,(_div_product(y,u)-_div_product(x,v))/n
+    return _c(re*ratio if isfinite(ratio) else _div_product(re,t)/s,im*ratio if isfinite(ratio) else _div_product(im,t)/s)
 
 def complex_add(a,b):return _add(_point(a),_point(b))
 def complex_multiply(a,b):return _mul(_point(a),_point(b))
@@ -96,12 +107,31 @@ def contour_hits_cut(vertices):
             n=a[0]*b[1]-b[0]*a[1];d=b[1]-a[1]
             if n==0 or (n<0)!=(d<0):return True
     return False
+# Error-free FastTwoSum expansion of finite binary64 values.
+def _insert_partial(parts,x):
+    out=[]
+    for y in parts:
+        if abs(x)<abs(y):x,y=y,x
+        hi=x+y;lo=y-(hi-x)
+        if lo!=0:out.append(lo)
+        x=hi
+    if x!=0:out.append(x)
+    return out
 class _Sum:
-    def __init__(self):self.s=[0.,0.];self.c=[0.,0.]
+    def __init__(self):self.s=[[],[]]
     def add(self,z):
-        for j in (0,1):
-            q=z[j]-self.c[j];t=self.s[j]+q;self.c[j]=(t-self.s[j])-q;self.s[j]=t
-    def value(self):return _c(*self.s)
+        for j in (0,1):self.s[j]=_insert_partial(self.s[j],z[j])
+    def parts(self):
+        from itertools import zip_longest
+        return list(zip_longest(*self.s,fillvalue=0.))
+    def value(self):return _c(*(sum(p) for p in self.s))
+def _coalesce(ts,info):
+    groups={}
+    for (p,r,m),(w,d) in zip(ts,info):
+        key=(p,m)
+        if key not in groups:groups[key]=(_Sum(),w,d)
+        groups[key][0].add(r)
+    return [(p,r,m,w,d) for (p,m),(acc,w,d) in groups.items() for r in acc.parts()]
 def _laurent(z,terms):
     acc=_Sum()
     for pole,residue,order in terms:
@@ -126,12 +156,14 @@ def laurent_contour_integral(vertices,terms,subdivisions=64):
         if type(m) is not int or not 1<=m<=4:raise ValueError("Expected pole order 1–4")
         ts.append((_integer_point(p),_point(r),m))
     info=[_winding(v,p) for p,_,_ in ts]
-    acc=_Sum()
-    for (_,r,m),(n,_) in zip(ts,info):
-        if m==1:acc.add(_scale(r,n))
+    grouped=_coalesce(ts,info);acc=_Sum()
+    for _,r,m,w,_ in grouped:
+        if m==1:
+            for j in range(abs(w)):acc.add(_scale(r,1 if w>0 else -1))
     r=acc.value();prediction=_c(-2*pi*r[1],2*pi*r[0])
-    coarse=_integrate(v,ts,subdivisions);fine=_integrate(v,ts,subdivisions*2)
-    derivative_bound=sum(hypot(*r)*m*(m+1)/d**(m+2) for (_,r,m),(_,d) in zip(ts,info))
+    equivalent=[(p,r,m) for p,r,m,_,_ in grouped]
+    coarse=_integrate(v,equivalent,subdivisions);fine=_integrate(v,equivalent,subdivisions*2)
+    derivative_bound=sum(hypot(*r)*m*(m+1)/d**(m+2) for _,r,m,_,d in grouped)
     length_cube=sum(hypot(b[0]-a[0],b[1]-a[1])**3 for a,b in _edges(v))
     truncation_bound=length_cube*derivative_bound/(24*(2*subdivisions)**2)
     return dict(integral=fine,prediction=prediction,windings=[n for n,_ in info],

@@ -377,4 +377,33 @@ theorem triple_pole_primitive [IsCharP K 0] (r z : K) (_nz : z ≠ 0) :
 theorem fourth_pole_primitive [IsCharP K 0] (r z : K) (_nz : z ≠ 0) :
     (-r/3)*(-3)/z^4 = r/z^4 := by grind
 
+-- Exact coefficient grouping is algebraic; FastTwoSum floating error is not certified.
+def coefficientSum : List K → K
+  | [] => 0
+  | r::rs => r+coefficientSum rs
+
+def groupedTerms (d : K) : List K → K
+  | [] => 0
+  | r::rs => r/d+groupedTerms d rs
+
+theorem coalesce_same_pole (d : K) (rs : List K) (_nz : d≠0) :
+    groupedTerms d rs=coefficientSum rs/d := by
+  induction rs with
+  | nil => simp [groupedTerms,coefficientSum]; grind
+  | cons r rs ih =>
+    simp only [groupedTerms,coefficientSum,ih]
+    grind
+
+theorem coalesce_residue_weight (w : K) (rs : List K) :
+    coefficientSum (rs.map (fun r => w*r))=w*coefficientSum rs := by
+  induction rs with
+  | nil => simp [coefficientSum]; grind
+  | cons r rs ih =>
+    simp only [List.map_cons,coefficientSum,ih]
+    grind
+
+theorem exact_cancellation (a r : K) : coefficientSum [a,r,-a]=r := by
+  simp [coefficientSum]
+  grind
+
 end MathKit.ComplexMaps

@@ -20,7 +20,13 @@ not a correctly-rounded arbitrary-scale complex library.
   normalised coordinates to avoid squaring potentially subnormal or huge
   values. A further scaled-numerator fallback is used if direct division
   by the scale overflows. Finite dynamic-range inputs do not guarantee a
-  representable quotient.
+  representable quotient. Pure-axis denominators use direct scalar division,
+  preserving representable tiny outputs. Mixed denominators conservatively
+  reject nonzero normalized components or products that fall in the subnormal
+  range (including rounding to zero), rather than silently erase a component.
+  This intentionally rejects some representable mixed quotients; e.g. the
+  exact minimum-subnormal result of (MIN+i MIN)/(1+i) is rejected. Dividing
+  (MIN+i MIN) by itself and pure-axis subnormal quotients remain valid.
 - `complexBranch` returns `zero`, `cut` or `regular` for the principal
   log/sqrt domain: zero distinguished, negative real axis marked cut.
   `complexLog` evaluates ln|z|+i arg z with arg in (−π,π], including the
@@ -82,7 +88,17 @@ path evaluations.
 `laurentContourIntegral(vertices,terms,subdivisions=64)` uses finite terms
 r/(z−p)^m, 1≤m≤4, 1–16 terms. Each pole is an exact integer point, residue is
 a bounded complex point, order is an integer. Multiple terms at the same
-pole are allowed. Any listed pole on the contour is rejected before
+pole are allowed. Terms with identical pole and order are grouped *after*
+all listed poles are checked. Finite binary64 components are accumulated with
+error-free FastTwoSum expansions (Wolfram source uses exact stored-machine
+rationals, decomposed into machine pieces). Nonoverlapping pieces are retained
+rather than rounding a grouped coefficient before evaluation; the exact sum
+of these pieces is the original coefficient. Residue prediction likewise
+accumulates expanded real and imaginary contributions, including repeated
+addition for the integer winding weights. This removes order-dependent loss
+of an order-one residual from e.g. [10^100,1,-10^100]. The final floating
+value, integrand products and divisions are still not generally correctly
+rounded, especially for cancellation *across different* poles/orders. Any listed pole on the contour is rejected before
 numerical integration even if its coefficient is zero: this conservative
 guard never assumes algebraic cancellation. This models isolated finite
 Laurent terms, not a general rational factorisation, branch-cut integral
@@ -90,7 +106,7 @@ or root finder. Only m=1 contributes to the Laurent residue.
 
 Each straight edge a→b uses the composite midpoint rule for
 g(t)=(b−a) f(a+t(b−a)), 0≤t≤1. Evaluate with n and 2n panels per edge
-and compensated real/imaginary sums, n∈[1,2048] with total evaluations
+and expanded real/imaginary sums, n∈[1,2048] with total evaluations
 3n × vertices ≤32768. Returns:
 
 - fine `integral`, analytic `prediction` = 2πi Σ winding(p) r for order-1
@@ -104,6 +120,8 @@ and compensated real/imaginary sums, n∈[1,2048] with total evaluations
 - `truncationBound`, a mathematical upper bound on the exact-arithmetic
   fine-rule truncation error, evaluated approximately in Float64. For term
   j let δⱼ>0 be its minimum pole distance, mⱼ its order, rⱼ its coefficient.
+  For the coalesced equivalent expression, treat every retained coefficient
+  piece as a term (the triangle inequality bounds their total modulus).
   Then |f''| ≤ Σ |rⱼ|mⱼ(mⱼ+1)/δⱼ^(mⱼ+2). Along edge of length ℓ,
   |g''| ≤ ℓ³ times this bound. The ordinary composite midpoint bound is
   max|g''|/(24(2n)²), obtained by integrating the second-order Taylor
@@ -137,15 +155,19 @@ runtime is not needed to build the kit.
 [SymPy](../symbolic/complex_maps.py) evaluates symbolic map values and
 derivatives, independent argument sums around rational polygon edges,
 symbolic geometry intersection/distance and exact rational complex midpoint
-sums. The 72 deterministic cases include both signs of the branch cut,
+sums. The 87 deterministic cases include both signs of the branch cut,
 rational/Möbius singularities, degree zero, winding 0, ±1, +2, crossings and
 repeated vertices, multiple and higher-order poles, and a near-edge integer
-pole at distance ≈7.1×10⁻⁷. All four executed computational ports agree
+pole at distance ≈7.1×10⁻⁷. The four executed computational ports agree
 with the independent fixtures to 2×10⁻¹¹ × max(1,|reference|); integer values
 are exact. Additional tests check subnormal log/sqrt and a 400-order dynamic
 range division component, inverse relations off cut, numerical derivative,
 angle scaling, orientation, an observed factor-of-four midpoint refinement,
-the analytical truncation bound and explicit invalid-input guards.
+the analytical truncation bound and explicit invalid-input guards. New exact
+  cancellation cases cover both orientations, three permutations of real
+  residues at scales 10^16 and 10^100, an imaginary residual, order-2 residual
+  and all-zero aggregate; exact predictions and midpoint sums are compared.
+  The mixed-division subnormal rejection guards are tested separately.
 
 [Lean](../lean/ComplexMaps.lean) supplies exact algebra: complex
 multiplication/division/scale, both guarded sqrt reconstruction formulas,
@@ -157,7 +179,9 @@ construction prove edge-count termination, invalid-on-edge detection, local
 reversal, accumulation, checked reversal and concrete winding 0, ±1, +2
 fixtures. Cut intersection algebra, exact signed rational division
 classification, projection-distance identity and finite Laurent residue
-coefficient identities are formalised. The correspondence of ray crossings
+coefficient identities are formalised, plus exact same-pole grouping,
+integer-weight distribution (over the field) and cancellation identities.
+The FastTwoSum floating implementation is not certified by these identities. The correspondence of ray crossings
 to the general topological winding/analytic residue theorem, full analytic
 branch holomorphicity, arbitrary smooth-function midpoint error theorem and
 machine floating arithmetic are **not** formally certified here; the stated
@@ -190,7 +214,7 @@ Local runtimes: Node 24.24.0, Python 3.12.16/SymPy 1.14.0, Rust 1.101.0,
 Julia 1.11.7 and Lean 4.36.0 (existing pinned mathematical-physics toolchain).
 Wolfram port and tests are present but unrun because runtime unavailable.
 
-Full local suites passed: Node 74, Python 37, Rust 32, Julia 520 assertions.
-All nine Lean modules compiled and all 53 new theorem axiom checks used
+Full local suites passed: Node 74, Python 37, Rust 32, Julia 554 assertions.
+All nine Lean modules compiled and all 56 new theorem axiom checks used
 only standard Lean axioms or none, with no sorryAx. The optional Wolfram
 source and test runner passed only a delimiter inspection, not execution.

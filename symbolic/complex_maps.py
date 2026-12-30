@@ -35,7 +35,12 @@ def contour(v,terms,n):
     fine=midpoint(v,terms,2*n);coarse=midpoint(v,terms,n)
     distances=[min(Segment(Point(a),Point(b)).distance(Point(p)) for a,b in edges(v)) for p,_,_ in terms]
     dist=min(distances)
-    derivative_bound=sum(s.Abs(z(r))*m*(m+1)/d**(m+2) for (_,r,m),d in zip(terms,distances))
+    # For same-pole/same-order terms use the exact aggregate coefficient.
+    groups={}
+    for (p,r,m),d in zip(terms,distances):
+        key=(p,m)
+        groups[key]=(groups.get(key,(s.S.Zero,d))[0]+z(r),d)
+    derivative_bound=sum(s.Abs(r)*m*(m+1)/d**(m+2) for (_,m),(r,d) in groups.items())
     length_cube=sum(Point(a).distance(Point(b))**3 for a,b in edges(v))
     truncation_bound=length_cube*derivative_bound/(24*(2*n)**2)
     delta=xy(fine-coarse);err=s.sqrt(sum(x*x for x in delta))/3
@@ -79,6 +84,15 @@ def corpus():
                       (sq,[((0,0),(2,-1),1),((0,0),(1,2),2),((4,0),(1,0),3)],8),
                       (sq,[((1,0),(1,0),4)],8),([(0,0),(4,0),(0,4)],[((1,1),(2,1),1)],8), ([(0,0),(1000000,999999),(1000000,0)],[((1,1),(1,0),1)],4)]:
         out.append(contour(v,terms,n))
+    # Exact cancellation: use the stored dyadic integer of the binary64 1e100
+    # (both signs cancel, so the surviving residue is exactly 1).
+    for big in [10**16,Q(float(1e100))]:
+        for rs in [(big,1,-big),(big,-big,1),(-big,1,big)]:
+            for v in (sq,sq[::-1]):
+                out.append(contour(v,[((0,0),(r,0),1) for r in rs],8))
+    out.append(contour(sq,[((0,0),(10**16,0),1),((0,0),(0,1),1),((0,0),(-10**16,0),1)],8))
+    out.append(contour(sq,[((0,0),(10**16,0),2),((0,0),(1,0),2),((0,0),(-10**16,0),2)],8))
+    out.append(contour(sq,[((0,0),(1,0),1),((0,0),(-1,0),1)],8))
     return '\n'.join(out)+'\n'
 def main():
     output=corpus();assert (ROOT/"tests/analysis/complex-fixtures.txt").read_text()==output

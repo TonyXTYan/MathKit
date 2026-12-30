@@ -12,13 +12,21 @@ fn add(a:Point,b:Point)->Checked<Point>{c(a.0+b.0,a.1+b.1)}
 fn sub(a:Point,b:Point)->Checked<Point>{c(a.0-b.0,a.1-b.1)}
 fn mul(a:Point,b:Point)->Checked<Point>{c(a.0*b.0-a.1*b.1,a.0*b.1+a.1*b.0)}
 fn scale(a:Point,s:f64)->Checked<Point>{c(a.0*s,a.1*s)}
+fn resolved(x:f64,r:f64)->Checked<f64>{if x!=0.&&r.abs()<f64::MIN_POSITIVE{Err("Unresolved subnormal complex division")}else{Ok(r)}}
+fn div_product(x:f64,y:f64)->Checked<f64>{if x!=0.&&y!=0.{resolved(x,x*y)}else{Ok(x*y)}}
 fn div(a:Point,b:Point)->Checked<Point>{
     let s=b.0.abs().max(b.1.abs());if s==0.{return Err("Complex division by zero")}
-    let (u,v)=(b.0/s,b.1/s);let n=u*u+v*v;let (ar,ai)=(a.0/s,a.1/s);
-    if ar.is_finite()&&ai.is_finite(){return c(ar*(u/n)+ai*(v/n),ai*(u/n)-ar*(v/n))}
+    if b.1==0.{return c(a.0/b.0,a.1/b.0)}
+    if b.0==0.{return c(a.1/b.1,-a.0/b.1)}
+    let (u,v)=(resolved(b.0,b.0/s)?,resolved(b.1,b.1/s)?);let n=u*u+v*v;let (ar,ai)=(a.0/s,a.1/s);
+    if ar.is_finite()&&ai.is_finite(){
+        resolved(a.0,ar)?;resolved(a.1,ai)?;
+        return c(div_product(ar,u/n)?+div_product(ai,v/n)?,div_product(ai,u/n)?-div_product(ar,v/n)?)
+    }
     let t=a.0.abs().max(a.1.abs());if t==0.{return Ok((0.,0.))}
-    let (x,y)=(a.0/t,a.1/t);let ratio=t/s;let(re,im)=((x*u+y*v)/n,(y*u-x*v)/n);
-    if ratio.is_finite(){c(re*ratio,im*ratio)}else{c(re*t/s,im*t/s)}
+    let (x,y)=(resolved(a.0,a.0/t)?,resolved(a.1,a.1/t)?);let ratio=t/s;
+    let(re,im)=((div_product(x,u)?+div_product(y,v)?)/n,(div_product(y,u)?-div_product(x,v)?)/n);
+    if ratio.is_finite(){c(re*ratio,im*ratio)}else{c(div_product(re,t)?/s,div_product(im,t)?/s)}
 }
 pub fn complex_add(a:Point,b:Point)->Checked<Point>{add(point(a)?,point(b)?)}
 pub fn complex_multiply(a:Point,b:Point)->Checked<Point>{mul(point(a)?,point(b)?)}
@@ -105,13 +113,22 @@ pub struct LaurentTerm{pub pole:IntPoint,pub residue:Point,pub order:usize}
 #[derive(Debug,PartialEq)]
 pub struct ContourResult{pub integral:Point,pub prediction:Point,pub windings:Vec<i64>,
  pub min_distance:f64,pub truncation_bound:f64,pub error_estimate:f64,pub evaluations:usize}
+// Error-free FastTwoSum expansions, preserving cancellation residuals.
+fn insert_partial(parts:&mut Vec<f64>,mut x:f64){
+    let mut out=Vec::new();
+    for &p in parts.iter(){let mut y=p;if x.abs()<y.abs(){std::mem::swap(&mut x,&mut y);}
+        let hi=x+y;let lo=y-(hi-x);if lo!=0.{out.push(lo);}x=hi;
+    }
+    if x!=0.{out.push(x);}*parts=out;
+}
 #[derive(Default)]
-struct Sum{s:[f64;2],c:[f64;2]}
+struct Sum{s:[Vec<f64>;2]}
 impl Sum{
-    fn add(&mut self,z:Point){for (j,v) in [z.0,z.1].iter().enumerate(){
-        let q=v-self.c[j];let t=self.s[j]+q;self.c[j]=(t-self.s[j])-q;self.s[j]=t;
-    }}
-    fn value(&self)->Checked<Point>{c(self.s[0],self.s[1])}
+    fn add(&mut self,z:Point){insert_partial(&mut self.s[0],z.0);insert_partial(&mut self.s[1],z.1);}
+    fn parts(&self)->Vec<Point>{
+        (0..self.s[0].len().max(self.s[1].len())).map(|i|(*self.s[0].get(i).unwrap_or(&0.),*self.s[1].get(i).unwrap_or(&0.))).collect()
+    }
+    fn value(&self)->Checked<Point>{c(self.s[0].iter().sum(),self.s[1].iter().sum())}
 }
 fn float(p:IntPoint)->Point{(p.0 as f64,p.1 as f64)}
 fn value(z:Point,terms:&[LaurentTerm])->Checked<Point>{
@@ -129,16 +146,23 @@ fn integrate(v:&[IntPoint],terms:&[LaurentTerm],n:usize)->Checked<Point>{
 pub fn laurent_contour_integral(v:&[IntPoint],terms:&[LaurentTerm],subdivisions:usize)->Checked<ContourResult>{
     polygon(v)?;if !(1..=16).contains(&terms.len()){return Err("Expected 1–16 Laurent terms")}
     if !(1..=2048).contains(&subdivisions)||v.len()*3*subdivisions>32768{return Err("Subdivision budget exceeded")}
-    let mut windings=Vec::new();let mut min_distance=f64::INFINITY;let mut res=Sum::default();let mut derivative_bound=0.;
+    let mut windings=Vec::new();let mut min_distance=f64::INFINITY;
+    let mut groups:Vec<(IntPoint,usize,i64,f64,Sum)>=Vec::new();
     for t in terms{
         integer_point(t.pole)?;point(t.residue)?;
         if !(1..=4).contains(&t.order){return Err("Expected pole order 1–4")}
         let(n,d)=winding(v,t.pole)?;windings.push(n);min_distance=min_distance.min(d);
-        derivative_bound+=t.residue.0.hypot(t.residue.1)*t.order as f64*(t.order+1) as f64/d.powi((t.order+2) as i32);
-        if t.order==1{res.add(scale(t.residue,n as f64)?);}
+        if let Some(g)=groups.iter_mut().find(|g|g.0==t.pole&&g.1==t.order){g.4.add(t.residue);}
+        else{let mut acc=Sum::default();acc.add(t.residue);groups.push((t.pole,t.order,n,d,acc));}
     }
+    let mut equivalent=Vec::new();let mut res=Sum::default();let mut derivative_bound=0.;
+    for(pole,order,n,d,acc) in groups{for residue in acc.parts(){
+        derivative_bound+=residue.0.hypot(residue.1)*order as f64*(order+1) as f64/d.powi((order+2) as i32);
+        if order==1{for _ in 0..n.abs(){res.add(scale(residue,n.signum() as f64)?);}}
+        equivalent.push(LaurentTerm{pole,residue,order});
+    }}
     let(r,s)=res.value()?;let prediction=c(-std::f64::consts::TAU*s,std::f64::consts::TAU*r)?;
-    let coarse=integrate(v,terms,subdivisions)?;let integral=integrate(v,terms,2*subdivisions)?;
+    let coarse=integrate(v,&equivalent,subdivisions)?;let integral=integrate(v,&equivalent,2*subdivisions)?;
     let length_cube=edges(v).map(|(a,b)|((b.0-a.0) as f64).hypot((b.1-a.1) as f64).powi(3)).sum::<f64>();
     let truncation_bound=length_cube*derivative_bound/(24.*(2.*subdivisions as f64).powi(2));
     Ok(ContourResult{integral,prediction,windings,min_distance,truncation_bound,
@@ -190,6 +214,11 @@ mod tests{
         assert!(complex_log((-1.,-1e-6)).unwrap().1<0.);
         near(complex_sqrt((-4.,-0.)).unwrap().1,2.,2e-11);
         assert_eq!(complex_divide((1e100,1e-300),(1.,0.)).unwrap().1,1e-300);
+        let tiny=f64::from_bits(1);
+        assert_eq!(complex_divide((tiny,tiny),(1.,1.)),Err("Unresolved subnormal complex division"));
+        assert_eq!(complex_divide((1e100,0.),(10.,tiny)),Err("Unresolved subnormal complex division"));
+        assert_eq!(complex_divide((tiny,0.),(1.,0.)).unwrap(),(tiny,0.));
+        assert_eq!(complex_divide((tiny,tiny),(tiny,tiny)).unwrap(),(1.,0.));
         let small=f64::from_bits(1);let r=small.sqrt();let(x,y)=complex_sqrt((small,small)).unwrap();
         near(x/r,((2f64.sqrt()+1.)/2.).sqrt(),2e-11);near(y/r,((2f64.sqrt()-1.)/2.).sqrt(),2e-11);
         near(complex_log((small,small)).unwrap().0,small.ln()+2f64.sqrt().ln(),2e-11);
