@@ -1,0 +1,25 @@
+spInt[x_,lo_,hi_]:=IntegerQ[x]&&lo<=x<=hi;
+spShape[x_,lo_,hi_]:=ListQ[x]&&lo<=Length[x]<=hi;
+spGraph[n_,e_,s_]:=spInt[n,1,32]&&spInt[s,0,n-1]&&spShape[e,0,256]&&AllTrue[e,Function[row,spShape[row,3,3]&&spInt[row[[1]],0,n-1]&&spInt[row[[2]],0,n-1]&&spInt[row[[3]],0,1000000]]];
+VerifyShortestPathCertificate[n_,e_,s_,d_,p_]:=Module[{tag=Unique[],u,v,w,to,cur,i},
+ If[!spGraph[n,e,s]||!spShape[d,n,n]||!spShape[p,n,n]||!AllTrue[d,#===Null||spInt[#,0,31000000]&]||!AllTrue[p,#===Null||spInt[#,0,Length[e]-1]&],Return[False]];
+ If[d[[s+1]]=!=0||p[[s+1]]=!=Null,Return[False]];
+ Catch[
+ Do[{u,v,w}=row;If[d[[u+1]]=!=Null&&(d[[v+1]]===Null||d[[v+1]]>d[[u+1]]+w),Throw[False,tag]],{row,e}];
+ Do[If[d[[v+1]]===Null,If[p[[v+1]]=!=Null,Throw[False,tag]];Continue[]];cur=v;
+ Do[If[cur==s,Break[]];i=p[[cur+1]];If[i===Null,Throw[False,tag]];{u,to,w}=e[[i+1]];
+ If[to!=cur||d[[u+1]]===Null||d[[cur+1]]!=d[[u+1]]+w,Throw[False,tag]];cur=u,{n}];If[cur!=s,Throw[False,tag]],{v,0,n-1}];
+ True,tag]
+];
+ShortestPathCertificate[n_,e_,s_]:=Module[{d,p,settled,order={},paths,u,a,v,w,i,c,vertices,edgeIds,cur,tag=Unique[]},
+ If[!spGraph[n,e,s],Return[$Failed]];
+ d=ConstantArray[Null,n];p=ConstantArray[Null,n];settled=ConstantArray[False,n];d[[s+1]]=0;
+ Catch[
+ Do[u=-1;Do[If[!settled[[i+1]]&&d[[i+1]]=!=Null&&(u<0||d[[i+1]]<d[[u+1]]),u=i],{i,0,n-1}];
+ If[u<0,Break[]];settled[[u+1]]=True;AppendTo[order,u];
+ Do[{a,v,w}=e[[i+1]];If[a!=u||settled[[v+1]],Continue[]];c=d[[u+1]]+w;
+ If[d[[v+1]]===Null||c<d[[v+1]],d[[v+1]]=c;p[[v+1]]=i],{i,0,Length[e]-1}],{n}];
+ If[!VerifyShortestPathCertificate[n,e,s,d,p],Throw[$Failed,tag]];
+ paths=Table[If[d[[v+1]]===Null,Null,cur=v;vertices={cur};edgeIds={};While[cur!=s,i=p[[cur+1]];AppendTo[edgeIds,i];cur=e[[i+1,1]];AppendTo[vertices,cur]];<|"vertices"->Reverse[vertices],"edgeIds"->Reverse[edgeIds]|>],{v,0,n-1}];
+ <|"distances"->d,"parents"->p,"settledOrder"->order,"paths"->paths|>,tag]
+];
