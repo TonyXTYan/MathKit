@@ -55,7 +55,7 @@ fn stats(xs:&[f64])->Stats{let n=xs.len();let scale=xs.iter().map(|x|x.abs()).fo
  let off:Vec<_>=xs.iter().map(|v|v-xs[0]).collect();let os=off.iter().map(|v|v.abs()).fold(0.,f64::max);
  let(sv,se)=if n==1{(None,None)}else if os==0.{(Some(0.),Some(0.))}else{let v:Vec<_>=off.iter().map(|x|x/os).collect();let m=sum(&v)/n as f64;let vn=sum(&v.iter().map(|x|(x-m).powi(2)).collect::<Vec<_>>())/(n-1)as f64;(Some(os*os*vn),Some(os*(vn/n as f64).sqrt()))};
  let rmse_se=if n==1||qb==0.{None}else{let qo:Vec<_>=xs.iter().map(|x|((x.abs()-xs[0].abs())/scale)*((x.abs()+xs[0].abs())/scale)).collect();let qm=sum(&qo)/n as f64;let qv=sum(&qo.iter().map(|x|(x-qm).powi(2)).collect::<Vec<_>>())/(n-1)as f64;Some(scale*(qv/n as f64).sqrt()/(2.*qb.sqrt()))};
- Stats{mean:sum(xs)/n as f64,rmse:scale*qb.sqrt(),se,sample_variance:sv,rmse_se}}
+ Stats{mean:if os<=xs[0].abs()/2.{xs[0]+sum(&off)/n as f64}else{sum(xs)/n as f64},rmse:scale*qb.sqrt(),se,sample_variance:sv,rmse_se}}
 #[derive(Debug)]
 pub struct Level{pub block:usize,pub dt:f64,pub strong_rmse:f64,pub mean_error:f64,pub weak_se:Option<f64>,pub rmse_se:Option<f64>}
 #[derive(Debug)]
@@ -96,6 +96,7 @@ pub fn gbm_drift_conversion(drift:f64,sigma:f64,convention:&str)->R<(f64,f64,f64
  let(large,_,_,seed)=seeded_ou_path(1e6,0.,0.,1000.,1.,1000,1,1).unwrap();assert!(large.exact_final>1e6);let(next,_,_,fin)=seeded_ou_path(large.exact_final,0.,0.,1000.,1.,seed,1,1).unwrap();let(whole,_,_,end)=seeded_ou_path(1e6,0.,0.,1000.,1.,1000,2,1).unwrap();assert_eq!(next.exact_final,whole.exact_final);assert_eq!(fin,end);
  near(ou_ensemble(1e6,0.,0.,1e-10,1.,42,1,&[1],32).unwrap().sample_variance.unwrap(),1.1790152152910665e-20,true);
  for (sig,e) in [(1e-10,2.9822551779098574e-11),(1e-11,2.3464258260496857e-11)].iter(){near(ou_ensemble(1e6,1.,0.,*sig,1.,153,2,&[2],16).unwrap().levels[0].rmse_se.unwrap(),*e,true)}
+ for(x,n)in [(0.1,3),(1000000.0000000001,5),(1e99,3)].iter(){assert_eq!(ou_ensemble(*x,0.,0.,0.,0.,42,1,&[1],*n).unwrap().sample_mean,*x)}
  let z=ou_ensemble(2.,0.,3.,0.,0.,42,4,&[1,4],2).unwrap();assert_eq!(z.sample_variance,Some(0.));assert_eq!(z.levels[0].strong_rmse,0.);assert_eq!(z.levels[0].rmse_se,None);
  assert!(ou_coefficients(-1.,1.).is_err());assert!(ou_coefficients(1.,2f64.powi(-21)).is_err());assert!(ou_coefficients(2f64.powi(-41),1.).is_err());assert!(ou_coefficients(64.,2.).is_err());assert!(ou_coupled_step(0.,1.,0.,1.,0.1,f64::NAN,1.).is_err());assert!(brownian_trace(&[1.,2.,3.],1.,2).is_err());assert!(coupled_ou_path(0.,1.,0.,1.,0.1,&[1.],&[1.,2.],1).is_err());assert!(ou_ensemble(0.,1.,0.,1.,0.01,42,64,&[1],512).is_err());assert!(ou_ensemble(0.,1.,0.,1.,0.01,42,4,&[1,1],1).is_err());assert!(ou_moments(1e-200,1.,0.,1.,1.).is_err());assert!(gbm_drift_conversion(1.,1.,"bad").is_err());}
 }

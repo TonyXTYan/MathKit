@@ -24,6 +24,7 @@ test('coupling, near-constant sample and squared error moments, replay and guard
  const large=P.seededOuPath(1e6,0,0,1000,1,1000,1,1);assert.ok(large.exactFinal>1e6);const next=P.seededOuPath(large.exactFinal,0,0,1000,1,large.seed,1,1),whole=P.seededOuPath(1e6,0,0,1000,1,1000,2,1);assert.equal(next.exactFinal,whole.exactFinal);assert.equal(next.seed,whole.seed);
  const v=P.ouEnsemble(1e6,0,0,1e-10,1,42,1,[1],32);near(v.sampleVariance,1.1790152152910665e-20,true);
  for(let [s,e] of [[1e-10,2.9822551779098574e-11],[1e-11,2.3464258260496857e-11]])near(P.ouEnsemble(1e6,1,0,s,1,153,2,[2],16).levels[0].rmseSe,e,true);
+ for(const [x,n] of [[0.1,3],[1000000.0000000001,5],[1e99,3]])assert.equal(P.ouEnsemble(x,0,0,0,0,42,1,[1],n).sampleMean,x);
  const zero=P.ouEnsemble(2,0,3,0,0,42,4,[1,4],2);assert.equal(zero.sampleVariance,0);assert.equal(zero.levels[0].strongRmse,0);assert.equal(zero.levels[0].rmseSe,null);
  for(const [fn,args] of [[P.ouCoefficients,[-1,1]],[P.ouCoefficients,[1,2**-21]],[P.ouCoefficients,[2**-41,1]],[P.ouCoefficients,[64,2]],[P.ouCoupledStep,[0,1,0,1,.1,NaN,1]],[P.brownianTrace,[[1,2,3],1,2]],[P.brownianTrace,[Array(2),1,1]],[P.coupledOuPath,[0,1,0,1,.1,[1],[1,2],1]],[P.ouEnsemble,[0,1,0,1,.01,42,64,[1],512]],[P.ouEnsemble,[0,1,0,1,.01,42,4,[1,1],1]],[P.ouEnsemble,[0,1,0,1,.01,42,4,Array(1),1]],[P.ouMoments,[1e-200,1,0,1,1]],[P.gbmDriftConversion,[1,1,'bad']]])assert.throws(()=>fn(...args),RangeError);
 });

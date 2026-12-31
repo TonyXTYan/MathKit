@@ -55,6 +55,7 @@ class OuTests(unittest.TestCase):
             for _ in range(16):
                 p=P.seeded_ou_path(1e6,1,0,sig,1,seed,2,2);seed=p["seed"];q.append(F(p["coarse"]["euler"][-1]-p["exactFinal"])**2)
             m=sum(q)/len(q);var=sum((x-m)**2 for x in q)/(len(q)-1);se=math.sqrt(float(var)/len(q))/(2*math.sqrt(float(m)));self.near(r["levels"][0]["rmseSe"],se,True)
+        for x,n in [(0.1,3),(math.nextafter(1e6,math.inf),5),(1e99,3)]:self.assertEqual(P.ou_ensemble(x,0,0,0,0,42,1,[1],n)["sampleMean"],x)
         zero=P.ou_ensemble(2,0,3,0,0,42,4,[1,4],2);self.assertEqual(zero["sampleVariance"],0);self.assertEqual(zero["levels"][0]["strongRmse"],0);self.assertIsNone(zero["levels"][0]["rmseSe"])
         for f,args in [(P.ou_coefficients,(-1,1)),(P.ou_coefficients,(1,2.**-21)),(P.ou_coefficients,(2.**-41,1)),(P.ou_coefficients,(64,2)),(P.ou_coupled_step,(0,1,0,1,.1,float('nan'),1)),(P.brownian_trace,([1,2,3],1,2)),(P.brownian_trace,([None],1,1)),(P.coupled_ou_path,(0,1,0,1,.1,[1],[1,2],1)),(P.ou_ensemble,(0,1,0,1,.01,42,64,[1],512)),(P.ou_ensemble,(0,1,0,1,.01,42,4,[1,1],1)),(P.ou_moments,(1e-200,1,0,1,1)),(P.gbm_drift_conversion,(1,1,'bad'))]:
             with self.assertRaises(ValueError):f(*args)

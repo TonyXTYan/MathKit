@@ -117,7 +117,8 @@ def _stats(xs):
         else:
             v=[x/os for x in off];m=math.fsum(v)/n;vn=math.fsum((x-m)**2 for x in v)/(n-1)
             sv=os*os*vn;se=os*math.sqrt(vn/n)
-    return dict(mean=math.fsum(xs)/n,rmse=scale*math.sqrt(qb),se=se,sampleVariance=sv,rmseSe=None if qv is None or qb==0 else scale*math.sqrt(qv/n)/(2*math.sqrt(qb)))
+    m=xs[0]+math.fsum(off)/n if os<=abs(xs[0])/2 else math.fsum(xs)/n
+    return dict(mean=m,rmse=scale*math.sqrt(qb),se=se,sampleVariance=sv,rmseSe=None if qv is None or qb==0 else scale*math.sqrt(qv/n)/(2*math.sqrt(qb)))
 def ou_ensemble(x,k,theta,sigma,dt,seed,n,blocks,repetitions):
     seed=_count(seed,0,MOD-1);n=_count(n,1,1024);repetitions=_count(repetitions,1,512)
     if n*repetitions*2>16384:raise ValueError("draw budget")

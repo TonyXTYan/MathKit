@@ -34,6 +34,7 @@ tests=Join[Table[VerificationTest[rowTest[rows[[i]]],True,TestID->"fixture-"<>To
  VerificationTest[MathKit`OuSde`OuEnsemble[0,1,0,1,.01,42,4,{1,1},1],$Failed],
  VerificationTest[MathKit`OuSde`OuCoefficients[2^-40,2^-20]["s"]>0,True],
  VerificationTest[MathKit`OuSde`OuEnsemble[2,0,3,0,0,42,4,{1,4},2]["sampleVariance"],0.],
+ VerificationTest[MathKit`OuSde`OuEnsemble[.1,0,0,0,0,42,1,{1},3]["sampleMean"],.1],
  VerificationTest[MathKit`OuSde`GbmDriftConversion[1,1,"bad"],$Failed]
  }];
 report=TestReport[tests];Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];

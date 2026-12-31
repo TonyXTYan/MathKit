@@ -124,7 +124,7 @@ function stats(xs)
         if os==0;sv=se=0.
         else;v=off./os;m=esum(v)/n;vn=esum((v.-m).^2)/(n-1);sv=os*os*vn;se=os*sqrt(vn/n);end
     end
-    (mean=esum(xs)/n,rmse=scale*sqrt(qb),se=se,sampleVariance=sv,rmseSe=qv===nothing||qb==0 ? nothing : scale*sqrt(qv/n)/(2sqrt(qb)))
+    (mean=os<=abs(xs[1])/2 ? xs[1]+esum(off)/n : esum(xs)/n,rmse=scale*sqrt(qb),se=se,sampleVariance=sv,rmseSe=qv===nothing||qb==0 ? nothing : scale*sqrt(qv/n)/(2sqrt(qb)))
 end
 function ou_ensemble(x,k,t,s,dt,seed,n,blocks,repetitions)
     seed=count(seed,0,MOD-1);n=count(n,1,1024);repetitions=count(repetitions,1,512);2*n*repetitions<=16384||throw(ArgumentError("draw budget"))

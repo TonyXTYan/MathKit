@@ -46,6 +46,7 @@ end
     large=seeded_ou_path(1e6,0,0,1000,1,1000,1,1);@test large.exactFinal>1e6;next=seeded_ou_path(large.exactFinal,0,0,1000,1,large.seed,1,1);whole=seeded_ou_path(1e6,0,0,1000,1,1000,2,1);@test next.exactFinal==whole.exactFinal;@test next.seed==whole.seed
     near(ou_ensemble(1e6,0,0,1e-10,1,42,1,[1],32).sampleVariance,1.1790152152910665e-20,true)
     for (sig,e) in ((1e-10,2.9822551779098574e-11),(1e-11,2.3464258260496857e-11));near(ou_ensemble(1e6,1,0,sig,1,153,2,[2],16).levels[1].rmseSe,e,true);end
+    for (x,n) in ((.1,3),(nextfloat(1e6),5),(1e99,3));@test ou_ensemble(x,0,0,0,0,42,1,[1],n).sampleMean==x;end
     z=ou_ensemble(2,0,3,0,0,42,4,[1,4],2);@test z.sampleVariance==0;@test z.levels[1].strongRmse==0;@test z.levels[1].rmseSe===nothing
     @test_throws ArgumentError ou_coefficients(-1,1)
     @test_throws ArgumentError ou_coefficients(1,2.0^-21)
