@@ -1,0 +1,3 @@
+# Matrix exponential and symmetric Lanczos references (#73)
+
+Draft-only partial backend. Explicit stack on #143 exact 825c390cecd03d41269994029fc8fe3df1e0ec97 (`dot/symmetric-spectral-depth`, itself #137); no cross-stack imports. Bounded exact rational dyadic matrix Taylor polynomial and geometric infinity-norm tail, n≤4/m≤12/argument norm≤1/2. Bounded real symmetric fully reorthogonalized Lanczos/Krylov basis n≤32,k≤8, projected actual QᵀAQ and existing symmetricEigen, Ritz residual and orthogonality/stop diagnostics, conditional spectral-neighborhood interpretation not largest guarantee. Independent exact/HP references and meaningful Lean, all standard ports; no production UI, promotion or merge.
