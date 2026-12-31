@@ -1,6 +1,6 @@
 """Bounded structured triangular P1 finite elements, explicit #142 LU reuse."""
 import math
-from pivoted_factorizations import solve_pivoted_lu
+from .pivoted_factorizations import solve_pivoted_lu
 EPS=2.0**-52
 def bounded(x,a,b):
     if isinstance(x,bool) or not isinstance(x,(int,float)) or x<a or x>b:raise ValueError('numeric domain')
@@ -8,9 +8,8 @@ def bounded(x,a,b):
     if not math.isfinite(x):raise ValueError('numeric domain')
     return x
 def integer(x,a,b):
-    x=bounded(x,a,b)
-    if x!=int(x):raise ValueError('integer domain')
-    return int(x)
+    if type(x) is not int or not a<=x<=b:raise ValueError('integer domain')
+    return x
 def amp(x):
     x=bounded(x,-1e100,1e100)
     if x!=0 and abs(x)<1e-100:raise ValueError('amplitude under resolution')

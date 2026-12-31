@@ -1,6 +1,6 @@
 import unittest,math
 from pathlib import Path
-from fem2d import fem2d_solve,fem2d_assemble
+from python.fem2d import fem2d_solve,fem2d_assemble
 def arr(s):return list(map(float,s.split(',')))
 def norm(a):return max(map(abs,a),default=0.)
 class Fem2DTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class Fem2DTests(unittest.TestCase):
    for n in [2,4,6,8,10]:
     ex=[math.sin(math.pi*i/n)*math.sin(math.pi*j/n) for j in range(n+1) for i in range(n+1)];v=fem2d_solve(n,n,1,1,[1,0,1],[2*math.pi**2*x for x in ex],[0,0,0],d);self.assertTrue(v['resolved']);er=norm([x-y for x,y in zip(v['values'],ex)]);self.assertLess(er,last);last=er
    self.assertLess(last,.06)
-  for args in [(2,2,1,1,[1,1,1],[1]*9),(11,2,1,1,[1,0,1],[]),(True,2,1,1,[1,0,1],[])]:
+  for args in [(2,2,1,1,[1,1,1],[1]*9),(11,2,1,1,[1,0,1],[]),(True,2,1,1,[1,0,1],[]),(2.0,2,1,1,[1,0,1],[1]*9)]:
    with self.assertRaises(ValueError):fem2d_assemble(*args)
   self.assertFalse(fem2d_solve(2,2,1,1,[1,0,1],[1]*9,[1e100,0,0])['resolved'])
 if __name__=='__main__':unittest.main()
