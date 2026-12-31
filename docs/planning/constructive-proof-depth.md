@@ -1,0 +1,3 @@
+# Constructive propositional proof checker depth
+
+ChatGPT Dot partial original #41 backend claim under owner authorization 31 Dec 00:36 AEDT. Exact current main 8305d4b12411369bdd72d2cf9403cb0dc15796db. Bounded fixed propositional formula/derivation AST, de Bruijn assumption scopes, constructive natural deduction, deterministic mismatch witness and safe fixed generated closed Lean terms. Separate truth-table counterexample, actual Lean checker soundness and kernel validation of generated examples. Distinct #106 finite controlled-English grammar; no arbitrary code interpretation or unmerged runtime dependency. Draft only; no UI/Pages/merge.
