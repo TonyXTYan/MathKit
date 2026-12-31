@@ -1,0 +1,19 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import * as P from '../../js/analysis/finite-channel.js';
+const rows=Array.from({length:4},(_,i)=>fs.readFileSync(new URL('../fixtures/finite-channel-'+(i+1)+'.tsv',import.meta.url),'utf8').trim().split('\n').filter(l=>!l.startsWith('#')).map(l=>l.split('\t'))).flat();
+const vec=s=>s.split(',').map(x=>x==='null'?null:Number(x)),mat=s=>s.split(';').map(vec);
+function near(a,b){if(b===null)assert.equal(a,null);else{assert.ok(a!==null&&Math.abs(a-b)<=2e-11*Math.max(1e-20,Math.abs(b)),a+' vs '+b)}}
+function cmp(a,b){assert.equal(a.length,b.length);a.forEach((x,i)=>near(x,b[i]));}
+const status=['clean','correctedSingle','detectedDouble'];
+test('460 independent high-precision channel and exact SECDED references',()=>{assert.equal(rows.length,460);for(const[t,...a] of rows){
+ if(t==='I'){const r=P.finiteChannelInformation(vec(a[0]),mat(a[1]));assert.deepEqual(r.jointTicks,mat(a[2]));assert.deepEqual(r.outputTicks,vec(a[3]));assert.equal(r.jointTotal,+a[4]);cmp([r.inputEntropy,r.outputEntropy,r.conditionalEntropy,r.mutualInformation],vec(a[5]));cmp(r.rowDivergences,vec(a[6]));near(r.upperBound,vec(a[7])[0]);assert.equal(r.lowerBound,r.mutualInformation);}
+ else if(t==='C'){const W=mat(a[0]),N=+a[1],r=P.binaryChannelCapacityGrid(W,N),[lo,hi,C]=vec(a[2]);cmp([r.lowerBound,r.upperBound],[lo,hi]);assert.ok(r.lowerBound<=C+1e-14&&r.upperBound>=C-1e-14);assert.equal(r.examined,N+1);assert.equal(r.lowerPriorTicks.reduce((x,y)=>x+y),N);assert.equal(r.upperPriorTicks.reduce((x,y)=>x+y),N);near(P.finiteChannelInformation(r.lowerPriorTicks,W).lowerBound,r.lowerBound);near(P.finiteChannelInformation(r.upperPriorTicks,W).upperBound,r.upperBound);assert.equal(r.dualGap,r.upperBound-r.lowerBound);}
+ else if(t==='E')assert.equal(P.secdedEncode(+a[0]),+a[1]);
+ else if(t==='D'){const r=P.secdedDecode(+a[0]),b=vec(a[1]);assert.equal(r.status,status[b[0]]);assert.deepEqual([r.syndrome,r.overallParity,r.corrected,r.correctedPosition,r.data],b.slice(1));}
+ else assert.fail('unknown type');
+}});
+test('all 592 bounded SECDED cases, exact support and domain guards',()=>{let count=0;for(let d=0;d<16;d++){const w=P.secdedEncode(d);assert.equal(P.secdedDecode(w).data,d);count++;for(let i=0;i<8;i++){const r=P.secdedDecode(w^(1<<i));assert.equal(r.status,'correctedSingle');assert.equal(r.corrected,w);assert.equal(r.correctedPosition,i+1);assert.equal(r.data,d);count++;for(let j=i+1;j<8;j++){const q=P.secdedDecode(w^(1<<i)^(1<<j));assert.equal(q.status,'detectedDouble');assert.equal(q.data,null);assert.equal(q.corrected,null);count++;}}}assert.equal(count,592);
+ const r=P.finiteChannelInformation([1,0],[[1,0],[0,1]]);assert.equal(r.mutualInformation,0);assert.equal(r.upperBound,null);assert.deepEqual(r.rowDivergences,[0,null]);assert.deepEqual(r.outputTicks,[1,0]);
+ const tiny=P.finiteChannelInformation([999,1],[[500,500],[501,499]]);assert.ok(tiny.mutualInformation>0);const ident=P.finiteChannelInformation([1,999],[[1,999],[1,999]]);assert.equal(ident.mutualInformation,0);
+ const triple=P.secdedDecode(P.secdedEncode(0)^7);assert.equal(triple.status,'correctedSingle');assert.notEqual(triple.data,0);
+ for(const [fn,args] of [[P.finiteChannelInformation,[[1],[[0]]]],[P.finiteChannelInformation,[[1,1],[[1,0],[1,1]]]],[P.finiteChannelInformation,[[1000,1],[[1],[1]]]],[P.finiteChannelInformation,[[1],[[1001]]]],[P.finiteChannelInformation,[[1],[[1,Array(1)]]]],[P.finiteChannelInformation,[Array(1),[[1]]]],[P.finiteChannelInformation,[[1],Array(1)]],[P.finiteChannelInformation,[[true],[[1]]]],[P.binaryChannelCapacityGrid,[[[1]],100]],[P.binaryChannelCapacityGrid,[[[1],[1]],1]],[P.secdedEncode,[16]],[P.secdedDecode,[256]],[P.secdedDecode,[1.2]]])assert.throws(()=>fn(...args),RangeError);
+});
