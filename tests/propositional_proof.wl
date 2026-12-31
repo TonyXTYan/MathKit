@@ -1,0 +1,20 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","PropositionalProof.wl"}]];
+ft=<|"F"->"false","C"->"and","D"->"or","I"->"imp"|>;
+pr=<|"II"->"impI","IE"->"impE","AI"->"andI","AL"->"andL","AR"->"andR","OL"->"orL","OR"->"orR","OE"->"orE","FE"->"falseE"|>;
+parseAst[s_,mode_]:=Module[{a=StringSplit[s,","],i=1,tok,f,p,res},
+ tok[]:=a[[i++]];
+ f[]:=Module[{t=tok[]},Which[StringStartsQ[t,"A"],{"atom",FromDigits[StringDrop[t,1]]},t==="F",{"false"},True,{ft[t],f[],f[]}]];
+ p[]:=Module[{t=tok[]},Which[StringStartsQ[t,"H"],{"assume",FromDigits[StringDrop[t,1]]},MemberQ[{"II","OR","FE"},t],{pr[t],f[],p[]},t==="OL",{pr[t],p[],f[]},MemberQ[{"AL","AR"},t],{pr[t],p[]},t==="OE",{pr[t],p[],p[],p[]},True,{pr[t],p[],p[]}]];
+ res=If[mode==="f",f[],p[]];If[i==Length[a]+1,res,$Failed]];
+ctx[s_]:=If[s==="E",{},parseAst[#,"f"]&/@StringSplit[s,";"]];
+fc[f_]:=If[f===Null,"-",Switch[First[f],"atom","A"<>ToString[f[[2]]],"false","F",_,Switch[First[f],"and","C","or","D","imp","I"]<>","<>fc[f[[2]]]<>","<>fc[f[[3]]]]];
+pathstr[p_]:=If[p==={},"E",StringRiffle[ToString/@p,"."]];
+sig[r_]:=If[r["valid"],"ok",With[{w=r["witness"]},"bad:"<>w["kind"]<>":"<>pathstr[w["path"]]<>":"<>fc[w["expected"]]<>":"<>fc[w["actual"]]]];
+stepstr[r_]:=If[r["steps"]==={},"E",StringRiffle[Map[Function[s,pathstr[s["path"]]<>"/"<>s["rule"]<>"/"<>ToString[s["contextDepth"]]<>"/"<>fc[s["formula"]]],r["steps"]],";"]];
+check[line_]:=Module[{a=StringSplit[line,"|"],h,g,r,mask},h=ctx[a[[2]]];g=parseAst[a[[3]],"f"];
+ If[a[[1]]==="P",r=CheckPropositionalProof[h,g,parseAst[a[[4]],"p"]];AssociationQ[r]&&sig[r]===a[[5]]&&stepstr[r]===a[[6]]&&If[r["lean"]===Null,"-",r["lean"]]===a[[7]],
+ r=PropositionalCounterexample[h,g];mask=If[r["counterexample"]===Null,"-",ToString[Sum[If[r["counterexample"][[i+1]],2^i,0],{i,0,7}]]];mask===a[[4]]&&r["testedAssignments"]==FromDigits[a[[5]]]&&r["classicallyValid"]===(mask==="-")]];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","propositional-proof.txt"}],"Lines"];
+tests=Map[Function[line,VerificationTest[TrueQ[check[line]],True]],lines];
+report=TestReport[Join[tests,{VerificationTest[CheckPropositionalProof[{},{"atom",0},{"eval","bad"}],$Failed],VerificationTest[CheckPropositionalProof[{},{"atom","sorry"},{"assume",0}],$Failed],VerificationTest[PropositionalCounterexample[{},{"or",{"atom",0},{"imp",{"atom",0},{"false"}}}]["classicallyValid"],True]}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
