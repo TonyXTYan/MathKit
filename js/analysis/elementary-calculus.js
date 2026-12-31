@@ -15,13 +15,13 @@ export function elementaryIntegral(f,a,b){
  const [w,we]=sum2(b,-a),[mid2,me]=sum2(a,b),m=mid2/2,e=me/2,h=w/2,he=we/2;
  // Tiny intervals whose width is subnormal cannot give a reliable relative result.
  if(w<MIN)throw new RangeError('interval width unresolved');
- const half=h+he,sinc=half===0?1:Math.sin(half)/half,sinhc=half===0?1:Math.sinh(half)/half;
+ const half=h+he,sinc=half===0?1:(Math.sin(h)*Math.cos(he)+Math.cos(h)*Math.sin(he))/half,sinhc=half===0?1:(Math.sinh(h)*Math.cosh(he)+Math.cosh(h)*Math.sinh(he))/half;
  const sm=Math.sin(m)*Math.cos(e)+Math.cos(m)*Math.sin(e),cm=Math.cos(m)*Math.cos(e)-Math.sin(m)*Math.sin(e);
  const center=f==='sin'?sm:f==='cos'?cm:Math.exp(m)*Math.exp(e),factor=f==='exp'?sinhc:sinc;
  const v=sign*((w*center)*factor+we*center*factor);
  const structuralZero=f==='sin'&&a===-b;
  // Trigonometric cancellation at nonstructural roots: flag rather than certify relative accuracy.
- const relativeResolved=structuralZero||f==='exp'||(Math.abs(center)>64*EPS&&Math.abs(factor)>64*EPS);
+ const relativeResolved=structuralZero||f==='exp'||(Math.abs(center)>64*EPS/1e-6&&Math.abs(factor)>64*EPS/1e-6);
  if(v===0&&!structuralZero&&relativeResolved)throw new RangeError('nonzero integral under-resolved');
  return {value:normal(v),relativeResolved};
 }
@@ -57,7 +57,7 @@ export function elementaryTaylor(f,x,n){
  }
  const value=sum(terms),mass=sum(terms.map(Math.abs));
  const logRemainderBound=x===0?null:(n+1)*Math.log(Math.abs(x))-logFactorial+(f==='exp'?Math.max(0,x):0);
- return {value:normal(value),reference:Math[f](x),degree:n,terms,logRemainderBound,remainderBound:logBound(logRemainderBound),roundoffIndicator:64*EPS*mass,relativeResolved:Math.abs(value)>64*EPS*mass||mass===0};
+ return {value:normal(value),reference:Math[f](x),degree:n,terms,logRemainderBound,remainderBound:logBound(logRemainderBound),roundoffIndicator:64*EPS*mass,relativeResolved:Math.abs(value)>64*EPS*mass/1e-6||mass===0};
 }
 /** Finite alternating harmonic series; analytic signed remainder and log(2) limit. */
 export function alternatingHarmonic(n){
