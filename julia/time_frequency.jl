@@ -10,9 +10,9 @@ bounded(v,lim=LIMIT,minimum=MIN)=v isa Union{Integer,AbstractFloat}&&!(v isa Boo
 function real_input(x,cap=MAX_N)
     x isa Union{AbstractVector,Tuple}&&1<=length(x)<=cap&&all(bounded,x)||throw(ArgumentError("bad real samples"));Float64[v for v in x]
 end
-function ksum(v)
+function ksum(values)
     a=c=0.
-    for v in v
+    for v in values
         t=a+v;c+=abs(a)>=abs(v) ? (a-t)+v : (v-t)+a;a=t
     end
     a+c
@@ -47,8 +47,8 @@ end
 function stft(samples,L,hop,F=L,fs=1.,kind="hann",boundary="zero",center=true)
     x=real_input(samples);p=plan(length(x),L,hop,F,fs,kind,boundary,center);L,hop,F=Int.((L,hop,F));fs=Float64(fs);w=p.windowWeights
     frames=[real_transform([j<L&&0<=s+j<length(x) ? x[s+j+1]*w[j+1] : 0. for j in 0:F-1]) for s in p.starts]
-    power=[[(k==0||iseven(F)&&k==F÷2 ? 1 : 2)*(r*r+i*i)*F/p.windowPower for (k,(r,i)) in zip(0:F÷2,f[1:F÷2+1])] for f in frames]
-    density=[r.*(F/fs) for r in power]
+    amplitude=[[hypot(r,i)*sqrt((k==0||iseven(F)&&k==F÷2 ? 1 : 2)*F/p.windowPower) for (k,(r,i)) in zip(0:F÷2,f[1:F÷2+1])] for f in frames]
+    power=[r.^2 for r in amplitude];density=[(r.*sqrt(F/fs)).^2 for r in amplitude]
     (;p...,frames,power,density,signalLength=length(x),frameLength=L,hop,fftLength=F,sampleRate=fs,kind,boundary,center,binWidthHz=fs/F)
 end
 function check_frame(f,F)
@@ -82,8 +82,17 @@ function convolution(a,b,circular)
     sa=maximum(abs,a);sb=maximum(abs,b);sa=sa==0 ? 1. : sa;sb=sb==0 ? 1. : sb
     x=real_transform([j<=length(a) ? a[j]/sa : 0. for j in 1:F]);y=real_transform([j<=length(b) ? b[j]/sb : 0. for j in 1:F])
     z=transform([(F*(r*u-i*v),F*(r*v+i*u)) for ((r,i),(u,v)) in zip(x,y)],true)
-    samples=[r*sa*sb for (r,i) in z[1:n]];all(isfinite,samples)||throw(ArgumentError("nonfinite convolution"))
-    (;samples,fftLength=F,backend=ispow2(F) ? "radix2" : "direct")
+    scale=sa*sb;samples=[r*scale for (r,i) in z[1:n]];all(isfinite,samples)||throw(ArgumentError("nonfinite convolution"))
+    direct=length(a)*length(b)<=65536;corrections=0;reference_residual=direct ? 0. : nothing
+    if direct
+        for k in 0:n-1
+            lo=circular ? 0 : max(0,k-length(b)+1);hi=circular ? length(a)-1 : min(k,length(a)-1)
+            r=ksum(a[i+1]*b[(circular ? mod(k-i,n) : k-i)+1] for i in lo:hi)
+            d=abs(samples[k+1]-r);reference_residual=max(reference_residual,d/scale)
+            if d>5e-10*max(abs(samples[k+1]),abs(r));samples[k+1]=r;corrections+=1;end
+        end
+    end
+    (;samples,fftLength=F,backend=ispow2(F) ? "radix2" : "direct",directReference=direct,corrections,referenceResidual=reference_residual)
 end
 linear_convolution(a,b)=convolution(a,b,false)
 circular_convolution(a,b)=convolution(a,b,true)

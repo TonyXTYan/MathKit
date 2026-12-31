@@ -45,8 +45,8 @@ pub fn stft(x:&[f64],c:StftConfig)->Checked<StftResult>{
     real_input(x,MAX_N)?;let p=plan(x.len(),c)?;let f=c.fft_length;let l=c.frame_length;let mut frames=vec![];let mut backend="direct";
     for &s in &p.starts{let a=(0..f).map(|j|{let k=s+j as i64;if j<l&&k>=0&&k<x.len() as i64{x[k as usize]*p.window_weights[j]}else{0.}}).collect::<Vec<_>>();
         let (y,b)=real_transform(&a,c.mode)?;frames.push(y);backend=b;}
-    let power:Vec<Vec<f64>>=frames.iter().map(|r|r[..f/2+1].iter().enumerate().map(|(k,&[x,y])|if k==0||f%2==0&&k==f/2{(x*x+y*y)*f as f64/p.window_power}else{2.*(x*x+y*y)*f as f64/p.window_power}).collect()).collect();
-    let density=power.iter().map(|r|r.iter().map(|v|v*f as f64/c.sample_rate).collect()).collect();
+    let amplitude:Vec<Vec<f64>>=frames.iter().map(|r|r[..f/2+1].iter().enumerate().map(|(k,&[x,y])|x.hypot(y)*((if k==0||f%2==0&&k==f/2{1.}else{2.})*f as f64/p.window_power).sqrt()).collect()).collect();
+    let power=amplitude.iter().map(|r|r.iter().map(|v|v*v).collect()).collect();let density=amplitude.iter().map(|r|r.iter().map(|v|(v*(f as f64/c.sample_rate).sqrt()).powi(2)).collect()).collect();
     Ok(StftResult{plan:p,frames,power,density,signal_length:x.len(),config:c,bin_width_hz:c.sample_rate/f as f64,backend})
 }
 fn max_abs(a:&[Sample])->f64{a.iter().flatten().map(|v|v.abs()).fold(0.,f64::max)}
@@ -71,7 +71,7 @@ pub fn inverse_stft(frames:&[Vec<Sample>],n:usize,c:StftConfig)->Checked<Inverse
     if samples.iter().any(|v|!v.is_finite()){return Err("nonfinite synthesis")}
     Ok(InverseStftResult{samples,coverage,min_coverage:min,max_coverage:max,backend})
 }
-#[derive(Debug)]pub struct ConvolutionResult{pub samples:Vec<f64>,pub fft_length:usize,pub backend:&'static str}
+#[derive(Debug)]pub struct ConvolutionResult{pub samples:Vec<f64>,pub fft_length:usize,pub backend:&'static str,pub direct_reference:bool,pub corrections:usize,pub reference_residual:Option<f64>}
 fn convolution(a:&[f64],b:&[f64],circular:bool,mode:Backend)->Checked<ConvolutionResult>{
     real_input(a,4096)?;real_input(b,4096)?;
     if circular&&a.len()!=b.len(){return Err("circular length mismatch")}
@@ -81,9 +81,59 @@ fn convolution(a:&[f64],b:&[f64],circular:bool,mode:Backend)->Checked<Convolutio
     let (x,_)=real_transform(&(0..f).map(|i|if i<a.len(){a[i]/sa}else{0.}).collect::<Vec<_>>(),mode)?;
     let (y,_)=real_transform(&(0..f).map(|i|if i<b.len(){b[i]/sb}else{0.}).collect::<Vec<_>>(),mode)?;
     let z=x.iter().zip(&y).map(|(&[r,i],&[u,v])|[f as f64*(r*u-i*v),f as f64*(r*v+i*u)]).collect::<Vec<_>>();
-    let (z,backend)=transform(&z,true,mode)?;let samples:Vec<_>=z[..n].iter().map(|v|v[0]*sa*sb).collect();
+    let (z,backend)=transform(&z,true,mode)?;let scale=sa*sb;let mut samples:Vec<_>=z[..n].iter().map(|v|v[0]*scale).collect();
     if samples.iter().any(|v|!v.is_finite()){return Err("nonfinite convolution")}
-    Ok(ConvolutionResult{samples,fft_length:f,backend})
+    let direct=a.len()*b.len()<=65536;let mut corrections=0;let mut reference_residual=if direct{Some(0f64)}else{None};
+    if direct{for k in 0..n{
+        let lo=if circular{0}else{k.saturating_sub(b.len()-1)};let hi=if circular{a.len()-1}else{k.min(a.len()-1)};
+        let r=sum((lo..=hi).map(|i|a[i]*b[if circular{(k+n-i)%n}else{k-i}]));
+        let d=(samples[k]-r).abs();reference_residual=Some(reference_residual.unwrap().max(d/scale));
+        if d>5e-10*samples[k].abs().max(r.abs()){samples[k]=r;corrections+=1;}
+    }}
+    Ok(ConvolutionResult{samples,fft_length:f,backend,direct_reference:direct,corrections,reference_residual})
 }
 pub fn linear_convolution(a:&[f64],b:&[f64],mode:Backend)->Checked<ConvolutionResult>{convolution(a,b,false,mode)}
 pub fn circular_convolution(a:&[f64],b:&[f64],mode:Backend)->Checked<ConvolutionResult>{convolution(a,b,true,mode)}
+#[cfg(test)]mod tests{
+use super::*;
+fn arr(s:&str)->Vec<f64>{s.split(',').map(|x|x.parse().unwrap()).collect()}
+fn sc(v:&[f64])->f64{let s=v.iter().map(|v|v.abs()).fold(0.,f64::max);if s==0.{1.}else{s}}
+fn close(a:&[f64],b:&[f64],s:f64){assert_eq!(a.len(),b.len());for (&u,&v) in a.iter().zip(b){assert!((u-v).abs()<=3e-10*s+f64::from_bits(1),"{} vs {} scale {}",u,v,s)}}
+fn cfg(l:usize,hop:usize,f:usize,fs:f64,window:Window,boundary:Boundary,center:bool)->StftConfig{StftConfig{frame_length:l,hop,fft_length:f,sample_rate:fs,window,boundary,center,mode:Backend::Auto}}
+#[test]fn fixtures(){for f in std::fs::read_dir("tests/fixtures").unwrap(){let p=f.unwrap().path();if !p.file_name().unwrap().to_string_lossy().starts_with("time-frequency-"){continue}for line in std::fs::read_to_string(p).unwrap().lines(){
+ let x=line.split('|').collect::<Vec<_>>();
+ if x[0]=="C"{let a=arr(x[2]);let b=arr(x[3]);let r=if x[1]=="1"{circular_convolution(&a,&b,Backend::Auto)}else{linear_convolution(&a,&b,Backend::Auto)}.unwrap();close(&r.samples,&arr(x[4]),sc(&a)*sc(&b));continue}
+ let a=arr(x[1]);let l=x[2].parse().unwrap();let hop=x[3].parse().unwrap();let f=x[4].parse().unwrap();let fs=x[5].parse().unwrap();
+ let w=match x[6]{"rectangular"=>Window::Rectangular,"hann"=>Window::Hann,_=>Window::Hamming};
+ let c=cfg(l,hop,f,fs,w,if x[7]=="valid"{Boundary::Valid}else{Boundary::Zero},x[8]=="1");
+ let g=stft(&a,c).unwrap();assert_eq!(g.plan.starts,arr(x[10]).iter().map(|v|*v as i64).collect::<Vec<_>>());
+ close(&g.frames.iter().flatten().flatten().copied().collect::<Vec<_>>(),&arr(x[11]),sc(&a));let pow=arr(x[12]);let den=arr(x[13]);close(&g.power.iter().flatten().copied().collect::<Vec<_>>(),&pow,sc(&pow));close(&g.density.iter().flatten().copied().collect::<Vec<_>>(),&den,sc(&den));
+ for frame in &g.frames{check_frame(frame,f).unwrap();}
+ if x[9]=="1"{let inv=inverse_stft(&g.frames,a.len(),c).unwrap();close(&inv.samples,&a,sc(&a));let cov=arr(x[14]);close(&inv.coverage,&cov,sc(&cov))}
+ else{assert_eq!(inverse_stft(&g.frames,a.len(),c).unwrap_err(),"unresolved overlap-add coverage")}
+}}}
+#[test]fn guards_units_simd(){
+ let c=cfg(4,4,4,16.,Window::Rectangular,Boundary::Valid,false);let s=stft(&[1.,-1.,1.,-1.],c).unwrap();assert_eq!(s.frames[0],vec![[0.,0.],[0.,0.],[1.,0.],[0.,0.]]);close(&s.power[0],&[0.,0.,1.],1.);close(&s.density[0],&[0.,0.,0.25],1.);assert_eq!(s.plan.frequency_hz,vec![0.,4.,8.]);
+ let c=cfg(1,1,4096,1e-12,Window::Rectangular,Boundary::Zero,true);let one=stft(&[1e-150],c).unwrap();close(&[one.density[0][0]],&[1e-288],1e-288);close(&inverse_stft(&one.frames,1,c).unwrap().samples,&[1e-150],1e-150);
+ let x=(0..8).map(|j|(2.*std::f64::consts::PI*2.*j as f64/8.+0.3).cos()).collect::<Vec<_>>();let a=stft(&x,cfg(8,8,8,8.,Window::Rectangular,Boundary::Valid,false)).unwrap();let b=stft(&x,cfg(8,8,16,8.,Window::Rectangular,Boundary::Valid,false)).unwrap();
+ close(&a.frames[0].iter().flatten().map(|v|v*8.).collect::<Vec<_>>(),&b.frames[0].iter().step_by(2).flatten().map(|v|v*16.).collect::<Vec<_>>(),8.);
+ close(&[sum(a.power[0].iter().copied()),sum(b.power[0].iter().copied())],&[0.5,0.5],1.);
+ let dc=stft(&[1e100,1.,-1e100],cfg(3,3,3,1.,Window::Rectangular,Boundary::Valid,false)).unwrap();assert_eq!(dc.frames[0][0][0],1./3.);
+ let aa=(0..16).map(|j|(2.*std::f64::consts::PI*3.*j as f64/16.+0.2).cos()).collect::<Vec<_>>();let bb=(0..16).map(|j|(2.*std::f64::consts::PI*19.*j as f64/16.+0.2).cos()).collect::<Vec<_>>();let c=cfg(8,4,8,16.,Window::Hann,Boundary::Zero,true);close(&stft(&aa,c).unwrap().power.iter().flatten().copied().collect::<Vec<_>>(),&stft(&bb,c).unwrap().power.iter().flatten().copied().collect::<Vec<_>>(),1.);
+ let cancel=linear_convolution(&[1e100,1.,-1e100],&[1.,1.,1.],Backend::Auto).unwrap();assert_eq!(cancel.samples[2],1.);assert!(cancel.direct_reference&&cancel.corrections>0);
+ let big=linear_convolution(&vec![1.;300],&vec![1.;300],Backend::Auto).unwrap();assert!(!big.direct_reference&&big.reference_residual.is_none());close(&[big.samples[299]],&[300.],300.);
+ assert_eq!(frame_window(1,Window::Hann).unwrap(),vec![1.]);
+ for x in [vec![],vec![f64::NAN],vec![1e-151]].iter(){assert!(stft(x,c).is_err())}
+ for bad in [cfg(0,1,1,1.,Window::Hann,Boundary::Zero,true),cfg(1,0,1,1.,Window::Hann,Boundary::Zero,true),cfg(2,1,1,1.,Window::Hann,Boundary::Zero,true),cfg(1,1,257,1.,Window::Hann,Boundary::Zero,true),cfg(1,1,1,f64::INFINITY,Window::Hann,Boundary::Zero,true),cfg(1,1,1,1.,Window::Hann,Boundary::Valid,true)].iter(){assert!(stft(&[1.],*bad).is_err())}
+ assert!(stft(&vec![1.;1000],cfg(2048,1,4096,1.,Window::Hann,Boundary::Zero,true)).is_err());
+ assert!(circular_convolution(&[1.],&[1.,2.],Backend::Scalar).is_err());assert!(circular_convolution(&vec![1.;257],&vec![1.;257],Backend::Scalar).is_err());
+ assert!(inverse_stft(&[],2,c).is_err());assert!(inverse_stft(&[vec![[1.,1.]]],1,cfg(1,1,1,1.,Window::Hann,Boundary::Zero,true)).is_err());
+ let c=cfg(3,1,4,1.,Window::Rectangular,Boundary::Zero,true);let mut g=stft(&[1.,2.,3.],c).unwrap();g.frames[0][1][0]+=1e-14;assert_eq!(inverse_stft(&g.frames,3,c).unwrap_err(),"non-Hermitian inverse frame");
+ // Actual inherited scalar/AVX path on a batched, centered STFT.
+ let t=(0..8192).map(|i|(i as f64*0.317).sin()+0.2*(i as f64*0.193).cos()).collect::<Vec<_>>();
+ let mut c=cfg(512,256,512,16384.,Window::Hann,Boundary::Zero,true);c.mode=Backend::Scalar;let g=stft(&t,c).unwrap();assert_eq!(g.backend,"scalar");
+ c.mode=Backend::Auto;let h=stft(&t,c).unwrap();assert_eq!(h.backend,if radix2_fft::simd_available(){"avx"}else{"scalar"});close(&g.frames.iter().flatten().flatten().copied().collect::<Vec<_>>(),&h.frames.iter().flatten().flatten().copied().collect::<Vec<_>>(),2.);
+ close(&inverse_stft(&h.frames,t.len(),c).unwrap().samples,&t,2.);
+ if radix2_fft::simd_available(){c.mode=Backend::Simd;let h=stft(&t,c).unwrap();assert_eq!(h.backend,"avx");}
+}
+}

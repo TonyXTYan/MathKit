@@ -44,8 +44,9 @@ function plan(n,L,hop,F,fs,kind,boundary,center){
 export function stft(samples,L,hop,F=L,fs=1,kind='hann',boundary='zero',center=true){
   const x=realInput(samples),p=plan(x.length,L,hop,F,fs,kind,boundary,center),w=p.windowWeights;
   const frames=p.starts.map(start=>realTransform(Array.from({length:F},(_,j)=>j<L&&start+j>=0&&start+j<x.length?x[start+j]*w[j]:0)));
-  const power=frames.map(f=>f.slice(0,p.frequencyHz.length).map(([r,i],k)=>(k===0||(F%2===0&&k===F/2)?1:2)*(r*r+i*i)*F/p.windowPower));
-  const density=power.map(r=>r.map(v=>v*F/fs));
+  const amplitude=frames.map(f=>f.slice(0,p.frequencyHz.length).map(([r,i],k)=>Math.hypot(r,i)*Math.sqrt((k===0||(F%2===0&&k===F/2)?1:2)*F/p.windowPower)));
+  const power=amplitude.map(r=>r.map(v=>v*v));
+  const density=amplitude.map(r=>r.map(v=>(v*Math.sqrt(F/fs))**2));
   return {...p,frames,power,density,signalLength:x.length,frameLength:L,hop,fftLength:F,sampleRate:fs,kind,boundary,center,binWidthHz:fs/F};
 }
 function checkFrame(f,F){
@@ -80,9 +81,18 @@ function convolution(a,b,circular){
   const x=realTransform(Array.from({length:F},(_,i)=>i<a.length?a[i]/sa:0)),y=realTransform(Array.from({length:F},(_,i)=>i<b.length?b[i]/sb:0));
   // Normalized forward: convolution spectrum is F times the product.
   const z=transform(x.map(([r,i],k)=>[F*(r*y[k][0]-i*y[k][1]),F*(r*y[k][1]+i*y[k][0])]),true);
-  const samples=z.slice(0,n).map(v=>v[0]*sa*sb);
+  const scale=sa*sb,samples=z.slice(0,n).map(v=>v[0]*scale);
   if(samples.some(v=>!Number.isFinite(v)))throw new RangeError('nonfinite convolution');
-  return {samples,fftLength:F,backend:power2(F)?'radix2':'direct'};
+  // Bounded compensated physical-unit convolution checks FFT cancellation.
+  // Only replace a component when the direct residual differs materially relative to itself.
+  const directReference=a.length*b.length<=65536;let corrections=0,referenceResidual=directReference?0:null;
+  if(directReference)for(let k=0;k<n;k++){
+    const lo=circular?0:Math.max(0,k-b.length+1),hi=circular?a.length-1:Math.min(k,a.length-1);
+    const ref=sum(Array.from({length:hi-lo+1},(_,j)=>{const i=lo+j;return a[i]*b[circular?(k-i+n)%n:k-i];}));
+    const d=Math.abs(samples[k]-ref);referenceResidual=Math.max(referenceResidual,d/scale);
+    if(d>5e-10*Math.max(Math.abs(samples[k]),Math.abs(ref))){samples[k]=ref;corrections++;}
+  }
+  return {samples,fftLength:F,backend:power2(F)?'radix2':'direct',directReference,corrections,referenceResidual};
 }
 export const linearConvolution=(a,b)=>convolution(a,b,false);
 export const circularConvolution=(a,b)=>convolution(a,b,true);

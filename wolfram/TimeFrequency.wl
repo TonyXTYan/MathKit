@@ -32,11 +32,11 @@ plan[n_,l_,hop_,f_,fs_,kind_,boundary_,center_]:=Module[{w,first,last,starts},
  last=Which[boundary==="valid",Floor[(n-l)/hop],center,Ceiling[(n-1)/hop],True,Floor[(n-1)/hop]];
  require[last>=0&&(last+1) f<=262144];starts=Table[first+i hop,{i,0,last}];
  <|"starts"->starts,"times"->N[(starts+(l-1)/2)/fs,MachinePrecision],"windowWeights"->w,"windowPower"->ksum[w^2],"frequencyHz"->N[Range[0,Quotient[f,2]] fs/f,MachinePrecision],"backend"->If[pow2[f],"radix2","direct"]|>];
-STFT[samples_,l_,hop_,f_:Automatic,fs_:1.,kind_:"hann",boundary_:"zero",center_:True]:=Catch[Module[{x=realInput[samples],ff=If[f===Automatic,l,f],p,w,frames,power,density,n},
+STFT[samples_,l_,hop_,f_:Automatic,fs_:1.,kind_:"hann",boundary_:"zero",center_:True]:=Catch[Module[{x=realInput[samples],ff=If[f===Automatic,l,f],p,w,frames,amplitude,power,density,n},
  n=Length[x];p=plan[n,l,hop,ff,fs,kind,boundary,center];w=p["windowWeights"];
  frames=Table[realTransform[Table[If[j<l&&0<=s+j<n,x[[s+j+1]] w[[j+1]],0.],{j,0,ff-1}]],{s,p["starts"]}];
- power=Table[Table[If[k==0||EvenQ[ff]&&k==ff/2,1,2] Total[frame[[k+1]]^2] ff/p["windowPower"],{k,0,Quotient[ff,2]}],{frame,frames}];
- density=power ff/fs;Join[p,<|"frames"->frames,"power"->power,"density"->density,"signalLength"->n,"frameLength"->l,"hop"->hop,"fftLength"->ff,"sampleRate"->N[fs,MachinePrecision],"kind"->kind,"boundary"->boundary,"center"->center,"binWidthHz"->N[fs/ff,MachinePrecision]|>]],tfFailure];
+ amplitude=Table[Table[With[{v=frame[[k+1]],m=Max[Abs[frame[[k+1]]]]},If[stored[m]==0,0.,m Sqrt[Total[(v/m)^2]] Sqrt[If[k==0||EvenQ[ff]&&k==ff/2,1,2] ff/p["windowPower"]]]],{k,0,Quotient[ff,2]}],{frame,frames}];
+ power=amplitude^2;density=(amplitude Sqrt[ff/fs])^2;Join[p,<|"frames"->frames,"power"->power,"density"->density,"signalLength"->n,"frameLength"->l,"hop"->hop,"fftLength"->ff,"sampleRate"->N[fs,MachinePrecision],"kind"->kind,"boundary"->boundary,"center"->center,"binWidthHz"->N[fs/ff,MachinePrecision]|>]],tfFailure];
 checkFrame[f_,n_]:=Module[{a,r},require[ListQ[f]&&Length[f]==n&&AllTrue[f,ListQ[#]&&Length[#]==2&&AllTrue[#,bounded[#,2.*^100,0.]&]&]];
  a=N[f,MachinePrecision];Do[r=a[[Mod[-k,n]+1]];require[stored[a[[k+1,1]]]==stored[r[[1]]]&&stored[a[[k+1,2]]]==-stored[r[[2]]]],{k,0,n-1}];a];
 InverseSTFT[frames_,n_,l_,hop_,f_:Automatic,fs_:1.,kind_:"hann",boundary_:"zero",center_:True]:=Catch[Module[{ff=If[f===Automatic,l,f],p,w,num,cor,coverage,y,sc,start,k,v,t,mincov,maxcov,samples},
@@ -47,13 +47,17 @@ InverseSTFT[frames_,n_,l_,hop_,f_:Automatic,fs_:1.,kind_:"hann",boundary_:"zero"
  Do[k=start+j;If[0<=k<n,k++;v=w[[j+1]] y[[j+1,1]];t=num[[k]]+v;cor[[k]]+=If[Abs[num[[k]]]>=Abs[v],(num[[k]]-t)+v,(v-t)+num[[k]]];num[[k]]=t;coverage[[k]]+=w[[j+1]]^2],{j,0,l-1}],{i,Length[frames]}];
  mincov=Min[coverage];maxcov=Max[coverage];require[stored[mincov]>stored[1.*^-12 maxcov]];samples=(num+cor)/coverage;
  require[AllTrue[samples,MemberQ[{Real,Integer},Head[#]]&]];<|"samples"->samples,"coverage"->coverage,"minCoverage"->mincov,"maxCoverage"->maxcov,"backend"->p["backend"]|>],tfFailure];
-convolve[a0_,b0_,circular_]:=Module[{a=realInput[a0,4096],b=realInput[b0,4096],n,f,sa,sb,x,y,z,samples},
+convolve[a0_,b0_,circular_]:=Module[{a=realInput[a0,4096],b=realInput[b0,4096],n,f,sa,sb,x,y,z,samples,scale,direct,corrections=0,referenceResidual,r,d,j,lo,hi},
  require[!circular||Length[a]==Length[b]];n=If[circular,Length[a],Length[a]+Length[b]-1];f=If[circular,n,2^IntegerLength[n-1,2]];If[n==1,f=1];
  require[pow2[f]||f<=256];sa=Max[Abs[a]];sb=Max[Abs[b]];If[stored[sa]==0,sa=1.];If[stored[sb]==0,sb=1.];
  x=realTransform[PadRight[a/sa,f,0.]];y=realTransform[PadRight[b/sb,f,0.]];
  z=transform[Table[{f (x[[k,1]] y[[k,1]]-x[[k,2]] y[[k,2]]),f (x[[k,1]] y[[k,2]]+x[[k,2]] y[[k,1]])},{k,f}],True];
- samples=Take[z[[All,1]],n] sa sb;require[AllTrue[samples,MemberQ[{Real,Integer},Head[#]]&]];
- <|"samples"->samples,"fftLength"->f,"backend"->If[pow2[f],"radix2","direct"]|>];
+ scale=sa sb;samples=Take[z[[All,1]],n] scale;require[AllTrue[samples,MemberQ[{Real,Integer},Head[#]]&]];
+ direct=Length[a] Length[b]<=65536;referenceResidual=If[direct,0.,Null];
+ If[direct,Do[lo=If[circular,0,Max[0,k-Length[b]+1]];hi=If[circular,Length[a]-1,Min[k,Length[a]-1]];r=ksum[Table[j=If[circular,Mod[k-i,n],k-i];a[[i+1]] b[[j+1]],{i,lo,hi}]];
+ d=Abs[samples[[k+1]]-r];referenceResidual=Max[referenceResidual,d/scale];
+ If[stored[d]>stored[5.*^-10 Max[Abs[samples[[k+1]]],Abs[r]]],samples[[k+1]]=r;corrections++],{k,0,n-1}]];
+ <|"samples"->samples,"fftLength"->f,"backend"->If[pow2[f],"radix2","direct"],"directReference"->direct,"corrections"->corrections,"referenceResidual"->referenceResidual|>];
 LinearConvolution[a_,b_]:=Catch[convolve[a,b,False],tfFailure];
 CircularConvolution[a_,b_]:=Catch[convolve[a,b,True],tfFailure];
 End[];EndPackage[];

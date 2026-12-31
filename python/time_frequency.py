@@ -38,8 +38,8 @@ def _plan(n,L,hop,F,fs,kind,boundary,center):
 def stft(samples,L,hop,F=None,fs=1.,kind='hann',boundary='zero',center=True):
     F=L if F is None else F;x=_real_input(samples);p=_plan(len(x),L,hop,F,fs,kind,boundary,center);w=p['windowWeights']
     frames=[_real_transform([x[s+j]*w[j] if j<L and 0<=s+j<len(x) else 0. for j in range(F)]) for s in p['starts']]
-    power=[[(1 if k==0 or F%2==0 and k==F//2 else 2)*(r*r+i*i)*F/p['windowPower'] for k,(r,i) in enumerate(f[:F//2+1])] for f in frames]
-    density=[[v*F/fs for v in r] for r in power]
+    amplitude=[[math.hypot(r,i)*math.sqrt((1 if k==0 or F%2==0 and k==F//2 else 2)*F/p['windowPower']) for k,(r,i) in enumerate(f[:F//2+1])] for f in frames]
+    power=[[v*v for v in r] for r in amplitude];density=[[(v*math.sqrt(F/fs))**2 for v in r] for r in amplitude]
     return dict(**p,frames=frames,power=power,density=density,signalLength=len(x),frameLength=L,hop=hop,fftLength=F,sampleRate=float(fs),kind=kind,boundary=boundary,center=center,binWidthHz=fs/F)
 def _check_frame(f,F):
     if not isinstance(f,(list,tuple)) or len(f)!=F or any(not isinstance(v,(list,tuple)) or len(v)!=2 or not all(_bounded(x,2e100,0.) for x in v) for v in f):raise ValueError('bad inverse frame')
@@ -73,8 +73,15 @@ def _convolution(a,b,circular):
     sa=max(map(abs,a)) or 1.;sb=max(map(abs,b)) or 1.
     x=_real_transform([a[i]/sa if i<len(a) else 0. for i in range(F)]);y=_real_transform([b[i]/sb if i<len(b) else 0. for i in range(F)])
     z=_transform([[F*(r*u-i*v),F*(r*v+i*u)] for (r,i),(u,v) in zip(x,y)],True)
-    samples=[r*sa*sb for r,i in z[:n]]
+    scale=sa*sb;samples=[r*scale for r,i in z[:n]]
     if not all(map(math.isfinite,samples)):raise ValueError('nonfinite convolution')
-    return dict(samples=samples,fftLength=F,backend='radix2' if _pow2(F) else 'direct')
+    direct=len(a)*len(b)<=65536;corrections=0;reference_residual=0. if direct else None
+    if direct:
+        for k in range(n):
+            lo=0 if circular else max(0,k-len(b)+1);hi=len(a)-1 if circular else min(k,len(a)-1)
+            ref=_sum(a[i]*b[(k-i)%n if circular else k-i] for i in range(lo,hi+1))
+            d=abs(samples[k]-ref);reference_residual=max(reference_residual,d/scale)
+            if d>5e-10*max(abs(samples[k]),abs(ref)):samples[k]=ref;corrections+=1
+    return dict(samples=samples,fftLength=F,backend='radix2' if _pow2(F) else 'direct',directReference=direct,corrections=corrections,referenceResidual=reference_residual)
 def linear_convolution(a,b):return _convolution(a,b,False)
 def circular_convolution(a,b):return _convolution(a,b,True)
