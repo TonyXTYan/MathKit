@@ -86,3 +86,50 @@ export function cliffordProduct(signature,left,right){
  }
  return {product,reverseA,reverseB,reverseProduct,normA:gp(a,reverseA,sig),normB:gp(b,reverseB,sig),pauliRepresentation};
 }
+
+/** Exact signed Cl(3,0) rotor R=a-b e23+c e13-d e12, normalized by sqrt(S).
+ * Entries of raw and optional after, and vector components, are integers in [-16,16].
+ * Returned matrices and actions are integer numerators over S, not rounded rotations.
+ * If after is supplied, composition is after ∘ first, with unreduced signed raw product.
+ */
+export function cliffordRotor(raw,vector,after=null){
+ const sig=[1,1,1],v=vec(vector,3,-16,16),q=vec(raw,4,-16,16);
+ const nz=x=>x===0?0:x;
+ const embed=([a,b,c,d])=>[a,0,0,-d,0,c,-b,0].map(nz);
+ const extract=r=>[r[0],-r[6],r[5],-r[3]].map(nz);
+ const vectorBlade=([x,y,z])=>[0,x,y,0,z,0,0,0];
+ const ck=(x)=>{if(!x)throw new Error('rotor certificate');};
+ const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+ const mulMat=(a,b)=>a.map(row=>b[0].map((_,j)=>dot(row,b.map(r=>r[j]))));
+ const transpose=a=>a[0].map((_,j)=>a.map(r=>r[j]));
+ const matrixEq=(a,b)=>same(a.flat(),b.flat());
+ const scalar=S=>[S,0,0,0,0,0,0,0];
+ function evaluate(r){
+  const s=dot(r,r);
+  if(s===0)throw new RangeError('zero rotor');
+  ck(s<=1048576 && same(gp(r,reverse(r),sig),scalar(s)));
+  const act=w=>{const z=gp(gp(r,vectorBlade(w),sig),reverse(r),sig);
+   ck([0,3,5,6,7].every(i=>z[i]===0));return [z[1],z[2],z[4]];};
+  const cols=[[1,0,0],[0,1,0],[0,0,1]].map(act),m=transpose(cols),mt=transpose(m);
+  ck(matrixEq(mulMat(mt,m),[[s*s,0,0],[0,s*s,0],[0,0,s*s]]));
+  const [a,b,c]=m.map(row=>row.map(BigInt));
+  const det=a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0]);
+  ck(det===BigInt(s)**3n);
+  const inverse=reverse(r),inverseCols=[[1,0,0],[0,1,0],[0,0,1]].map(w=>{
+   const z=gp(gp(inverse,vectorBlade(w),sig),r,sig);ck([0,3,5,6,7].every(i=>z[i]===0));return [z[1],z[2],z[4]];});
+  ck(matrixEq(transpose(inverseCols),mt));
+  const action=act(v);ck(same(action,m.map(row=>dot(row,v))));
+  return {raw:extract(r),denominator:s,matrixNumerator:m,actionNumerator:action,inverseRaw:extract(inverse),inverseMatrixNumerator:mt};
+ }
+ const r=embed(q),first=evaluate(r);
+ let composition=null;
+ if(after!==null){
+  const t=embed(vec(after,4,-16,16)),second=evaluate(t),u=gp(t,r,sig);
+  ck([1,2,4,7].every(i=>u[i]===0));
+  const combined=evaluate(u);
+  ck(combined.denominator===first.denominator*second.denominator &&
+    matrixEq(combined.matrixNumerator,mulMat(second.matrixNumerator,first.matrixNumerator)));
+  composition={after:second,combined};
+ }
+ return {first,composition};
+}
