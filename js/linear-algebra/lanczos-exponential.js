@@ -24,7 +24,25 @@ export function matrixExpTaylor(A,p,q,degree){
 // Bounded symmetric Krylov/Lanczos with two full reorthogonalization passes.
 const eps=Number.EPSILON
 function valid(x){return Number.isFinite(x)&&Math.abs(x)<=1e100&&(x===0||Math.abs(x)>=1e-200)}
-function dot(a,b){let s=0,c=0;for(let i=0;i<a.length;i++){const p=a[i]*b[i],t=s+p;c+=Math.abs(s)>=Math.abs(p)?(s-t)+p:(p-t)+s;s=t}return s+c}
+// Exact-product expansion over bounded normal intermediates; refuse tiny
+// nonzero products before Dekker splitting could lose residual components.
+function grow(e,x){let q=x,out=[];for(const a of e){const s=q+a,b=s-q,y=(q-(s-b))+(a-b);if(y!==0)out.push(y);q=s}if(q!==0)out.push(q);return out}
+function product(a,b){
+ if(a===0||b===0)return [0,0]
+ const p=a*b
+ if(!Number.isFinite(p)||Math.abs(p)<2**-800)throw new RangeError('unresolved tiny Krylov product')
+ const ca=134217729*a,ah=ca-(ca-a),al=a-ah,cb=134217729*b,bh=cb-(cb-b),bl=b-bh
+ const e=((al*bl)-(((p-ah*bh)-al*bh)-ah*bl))
+ return [p,e]
+}
+function dot(a,b,extraA=0,extraB=0){
+ let e=[]
+ for(let i=0;i<=a.length;i++){const [p,r]=product(i===a.length?extraA:a[i],i===a.length?extraB:b[i]);if(p!==0)e=grow(e,p);if(r!==0)e=grow(e,r)}
+ const s=e.reduce((x,y)=>x+y,0)
+ if(!Number.isFinite(s)||(e.length!==0&&s===0))throw new RangeError('unresolved Krylov expansion')
+ return s
+}
+function pow2Scale(x){if(x===0)return 1;let s=2**Math.floor(Math.log2(x));if(s>x)s/=2;if(x>=2*s)s*=2;return s}
 const norm=a=>Math.hypot(...a)
 const matvec=(A,v)=>A.map(r=>dot(r,v))
 function scaled(A,start,k){
@@ -32,8 +50,8 @@ function scaled(A,start,k){
  const n=A.length,a=Array.from(A,r=>{if(!Array.isArray(r)||r.length!==n||Array.from(r).some(x=>!valid(x)))throw new RangeError('bounded matrix');return Array.from(r)})
  if(a.some((r,i)=>r.some((x,j)=>x!==a[j][i])))throw new RangeError('stored symmetric matrix required')
  if(!Array.isArray(start)||start.length!==n||Array.from(start).some(x=>!valid(x)))throw new RangeError('bounded start')
- const scale=Math.max(...a.flat().map(Math.abs))||1,s=Math.max(...start.map(Math.abs))
- if(s===0)throw new RangeError('nonzero start required')
+ const scale=pow2Scale(Math.max(...a.flat().map(Math.abs))),s0=Math.max(...start.map(Math.abs)),s=pow2Scale(s0)
+ if(s0===0)throw new RangeError('nonzero start required')
  const S=a.map(r=>r.map(x=>x/scale)),v=start.map(x=>x/s)
  if(a.some((r,i)=>r.some((x,j)=>x!==0&&Math.abs(S[i][j])<1e-100))||start.some((x,i)=>x!==0&&Math.abs(v[i])<1e-100))throw new RangeError('unresolved scale')
  const vn=norm(v)
@@ -48,10 +66,10 @@ export function symmetricLanczos(A,start,k){
  for(let j=0;j<k;j++){
   const aq=matvec(S,Q[j]);AQ.push(aq)
   let w=aq.slice()
-  for(let pass=0;pass<2;pass++)for(const q of Q){const c=dot(q,w);w=w.map((x,i)=>x-c*q[i])}
+  for(let pass=0;pass<2;pass++)for(const q of Q){const c=dot(q,w);w=w.map((x,i)=>dot([x],[1],-c,q[i]))}
   const beta=norm(w);terminalBeta=beta;breakdownThreshold=64*n*eps*Math.max(1,norm(aq))
   if(!Number.isFinite(beta))throw new RangeError('nonfinite Krylov residual')
-  if(beta===0){stopReason='zero-residual';break}
+  if(beta===0){stopReason='computed-zero-residual';break}
   if(beta<=breakdownThreshold){stopReason='near-breakdown';break}
   if(j+1===k)break
   betas.push(beta);Q.push(w.map(x=>x/beta))
@@ -70,9 +88,9 @@ export function symmetricLanczos(A,start,k){
  const e=symmetricEigen(H),ritz=e.values,QY=ritz.map((_,j)=>Array.from({length:n},(_,i)=>dot(Q.map(q=>q[i]),e.vectors.map(r=>r[j]))))
  const ritzOrthogonality=orth(QY)
  if(!Number.isFinite(ritzOrthogonality)||ritzOrthogonality>tol)throw new RangeError('unresolved Ritz vectors')
- const residualNormsScaled=QY.map((q,j)=>norm(matvec(S,q).map((x,i)=>x-ritz[j]*q[i]))),ritzVectorNorms=QY.map(norm)
+ const residualNormsScaled=QY.map((q,j)=>norm(S.map((row,i)=>dot(row,q,-ritz[j],q[i])))),ritzVectorNorms=QY.map(norm)
  const values=ritz.map(x=>x*scale),spectralNeighborhoodScaled=residualNormsScaled.map((x,i)=>x/ritzVectorNorms[i])
- if(values.some((x,i)=>!Number.isFinite(x)||(ritz[i]!==0&&x===0))||spectralNeighborhoodScaled.some(x=>!Number.isFinite(x)))throw new RangeError('unresolved physical Ritz value')
+ if(values.some((x,i)=>!Number.isFinite(x)||(ritz[i]!==0&&Math.abs(x)<2**-1022))||spectralNeighborhoodScaled.some(x=>!Number.isFinite(x)))throw new RangeError('unresolved physical Ritz value')
  return {scale,basisDimension:m,basis:Q[0].map((_,i)=>Q.map(q=>q[i])),projected:H,betas,terminalBeta,breakdownThreshold,stopReason,basisOrthogonality,projectedAsymmetry,tridiagonalDefect,
   values,valuesScaled:ritz,ritzVectors:QY[0].map((_,i)=>QY.map(q=>q[i])),ritzOrthogonality,ritzVectorNorms,residualNormsScaled,spectralNeighborhoodScaled}
 }
