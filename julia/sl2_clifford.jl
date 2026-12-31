@@ -1,5 +1,5 @@
 module Sl2Clifford
-export sl2_representation,sl2_tensor_decomposition,clifford_product
+export sl2_representation,sl2_tensor_decomposition,clifford_product,clifford_rotor
 function integer(x,lo,hi)
     x isa Integer && !(x isa Bool) && lo<=x<=hi || throw(ArgumentError("bounded integer"))
     Int64(x)
@@ -97,5 +97,39 @@ function clifford_product(signature,left,right)
         pauliRepresentation=(;left=A,right=B,product=P,matrixProduct=Q)
     end
     (;product,reverseA,reverseB,reverseProduct,normA=gp(a,reverseA,sig),normB=gp(b,reverseB,sig),pauliRepresentation)
+end
+
+function clifford_rotor(raw,vector_input,after=nothing)
+    sig=[1,1,1];v=vector(vector_input,3,-16,16)
+    embed(q)=[q[1],0,0,-q[4],0,q[3],-q[2],0]
+    extract(r)=[r[1],-r[7],r[6],-r[4]]
+    dot(a,b)=sum(x*y for (x,y) in zip(a,b))
+    tr(a)=[[a[i][j] for i in eachindex(a)] for j in eachindex(a[1])]
+    mm(a,b)=[[dot(row,col) for col in tr(b)] for row in a]
+    ck(ok)=ok||error("rotor certificate")
+    basis=[[1,0,0],[0,1,0],[0,0,1]]
+    function evaluate(r)
+        s=dot(r,r);s!=0||throw(ArgumentError("zero rotor"))
+        rr=rev(r);ck(s<=1048576&&gp(r,rr,sig)==[s,0,0,0,0,0,0,0])
+        function act(w,p,q)
+            x,y,z=w;u=gp(gp(p,[0,x,y,0,z,0,0,0],sig),q,sig)
+            ck(all(i->u[i]==0,[1,4,6,7,8]));u[[2,3,5]]
+        end
+        m=tr([act(w,r,rr) for w in basis]);mt=tr(m)
+        ck(mm(mt,m)==[[i==j ? s*s : 0 for j in 1:3] for i in 1:3])
+        a,b,c=[Int128.(row) for row in m]
+        ck(a[1]*(b[2]*c[3]-b[3]*c[2])-a[2]*(b[1]*c[3]-b[3]*c[1])+a[3]*(b[1]*c[2]-b[2]*c[1])==Int128(s)^3)
+        ck(tr([act(w,rr,r) for w in basis])==mt)
+        action=act(v,r,rr);ck(action==[dot(row,v) for row in m])
+        (raw=extract(r),denominator=s,matrixNumerator=m,actionNumerator=action,inverseRaw=extract(rr),inverseMatrixNumerator=mt)
+    end
+    r=embed(vector(raw,4,-16,16));first=evaluate(r);composition=nothing
+    if after!==nothing
+        t=embed(vector(after,4,-16,16));second=evaluate(t);u=gp(t,r,sig)
+        ck(all(i->u[i]==0,[2,3,5,8]));combined=evaluate(u)
+        ck(combined.denominator==first.denominator*second.denominator&&combined.matrixNumerator==mm(second.matrixNumerator,first.matrixNumerator))
+        composition=(after=second,combined=combined)
+    end
+    (;first,composition)
 end
 end

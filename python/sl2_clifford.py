@@ -79,3 +79,37 @@ def clifford_product(signature,left,right):
         if Z!=Q:raise ArithmeticError("Pauli certificate")
         pr=dict(left=X,right=Y,product=Z,matrixProduct=Q)
     return dict(product=p,reverseA=A,reverseB=B,reverseProduct=P,normA=gp(a,A,sig),normB=gp(b,B,sig),pauliRepresentation=pr)
+
+def clifford_rotor(raw,vector_input,after=None):
+    sig=[1,1,1];v=vector(vector_input,3,-16,16)
+    def embed(q):
+        a,b,c,d=q;return [a,0,0,-d,0,c,-b,0]
+    def extract(r):return [r[0],-r[6],r[5],-r[3]]
+    def dot(a,b):return sum(x*y for x,y in zip(a,b))
+    def trans(a):return [list(x) for x in zip(*a)]
+    def mm(a,b):return [[dot(r,c) for c in trans(b)] for r in a]
+    def ck(ok):
+        if not ok:raise ArithmeticError("rotor certificate")
+    basis=[[1,0,0],[0,1,0],[0,0,1]]
+    def evaluate(r):
+        S=dot(r,r)
+        if not S:raise ValueError("zero rotor")
+        rr=reverse(r)
+        ck(S<=1048576 and gp(r,rr,sig)==[S,0,0,0,0,0,0,0])
+        def act(w,p,q):
+            x,y,z=w;u=gp(gp(p,[0,x,y,0,z,0,0,0],sig),q,sig)
+            ck(all(u[i]==0 for i in (0,3,5,6,7)));return [u[i] for i in (1,2,4)]
+        m=trans([act(w,r,rr) for w in basis]);mt=trans(m)
+        ck(mm(mt,m)==[[S*S if i==j else 0 for j in range(3)] for i in range(3)])
+        a,b,c=m
+        ck(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0])==S**3)
+        ck(trans([act(w,rr,r) for w in basis])==mt)
+        action=act(v,r,rr);ck(action==[dot(row,v) for row in m])
+        return dict(raw=extract(r),denominator=S,matrixNumerator=m,actionNumerator=action,inverseRaw=extract(rr),inverseMatrixNumerator=mt)
+    r=embed(vector(raw,4,-16,16));first=evaluate(r);composition=None
+    if after is not None:
+        t=embed(vector(after,4,-16,16));second=evaluate(t);u=gp(t,r,sig)
+        ck(all(u[i]==0 for i in (1,2,4,7)));combined=evaluate(u)
+        ck(combined["denominator"]==first["denominator"]*second["denominator"] and combined["matrixNumerator"]==mm(second["matrixNumerator"],first["matrixNumerator"]))
+        composition=dict(after=second,combined=combined)
+    return dict(first=first,composition=composition)
