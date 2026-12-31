@@ -12,7 +12,7 @@ function read(weights,initial){
  const sums=W.map(intTotal);if(sums.some(s=>s===0))throw new RangeError('zero transition row');
  if(initial===undefined)initial=Array(n).fill(1);
  if(!Array.isArray(initial)||initial.length!==n)throw new RangeError('initial shape');const mu=Array.from(initial,x=>integer(x,0,16)),muSum=intTotal(mu);if(muSum===0)throw new RangeError('zero initial weight');
- return {n,W,sums,mu:mu.map(v=>rat(v,muSum)),P:W.map((r,i)=>r.map(v=>rat(v,sums[i])))};
+ return {n,W,sums,muSum,mu:mu.map(v=>rat(v,muSum)),P:W.map((r,i)=>r.map(v=>rat(v,sums[i])))};
 }
 function topology(W){
  const n=W.length,reach=W.map((r,i)=>r.map((w,j)=>i===j||w>0));
@@ -47,7 +47,7 @@ export function reducibleMarkov(weights,initialWeights){
   const x=unique(A,tr.map(i=>sums[i]));solveCount++;tr.forEach((i,k)=>time[i]=x[k]);
  }
  if(!H.every(row=>row.every(nonnegative)&&eq(total(row),Q1())))throw new Error('absorption mass certificate failed');
- for(let i=0;i<n;i++)for(let c=0;c<C;c++)if(!eq(mul(rat(sums[i]),H[i][c]),total(W[i].map((w,j)=>mul(rat(w),H[j][c])))))throw new Error('absorption harmonic certificate failed');
+ for(let i=0;i<n;i++)for(let c=0;c<C;c++){if(!eq(mul(rat(sums[i]),H[i][c]),total(W[i].map((w,j)=>mul(rat(w),H[j][c])))))throw new Error('absorption harmonic certificate failed');if(positive(H[i][c])!==top.reachability[i][closed[c].states[0]])throw new Error('absorption reachability certificate failed');}
  if(!time.every(nonnegative)||closed.some(({states})=>states.some(i=>!eq(time[i],Q0()))))throw new Error('hitting time boundary certificate failed');
  for(const i of tr)if(!eq(sub(mul(rat(sums[i]),time[i]),total(W[i].map((w,j)=>mul(rat(w),time[j])))),rat(sums[i])))throw new Error('hitting time residual certificate failed');
  const alpha=Array.from({length:C},(_,c)=>total(mu.map((v,i)=>mul(v,H[i][c])))),mixture=Array.from({length:n},(_,i)=>total(alpha.map((a,c)=>mul(a,stationaryBasis[c][i]))));
@@ -58,4 +58,13 @@ export function absorbingWalk(states,left,right,start){
  states=integer(states,2,6);left=integer(left,1,16);right=integer(right,1,16);start=integer(start,0,states-1);
  const W=Array.from({length:states},()=>Array(states).fill(0));W[0][0]=1;W[states-1][states-1]=1;for(let i=1;i<states-1;i++){W[i][i-1]=left;W[i][i+1]=right;}
  return reducibleMarkov(W,Array.from({length:states},(_,i)=>+(i===start)));
+}
+
+export function exactMarkovPrefix(weights,initialWeights,steps){
+ const {n,P,mu,sums,muSum}=read(weights,initialWeights);steps=integer(steps,1,8);
+ let L=1n;for(const s of sums)L=L*BigInt(s)/gcd(L,BigInt(s));
+ if(BigInt(muSum)*L**BigInt(steps)*BigInt(steps)>2n**110n)throw new RangeError('exact prefix rational capacity');
+ const states=[mu];for(let k=0;k<steps;k++){const prev=states[k],u=Array.from({length:n},(_,j)=>total(prev.map((v,i)=>mul(v,P[i][j]))));if(!u.every(nonnegative)||!eq(total(u),Q1()))throw new Error('prefix mass certificate failed');states.push(u);}
+ const mean=rows=>Array.from({length:n},(_,j)=>mul(total(rows.map(r=>r[j])),rat(1,rows.length))).map(text);
+ return {distributions:states.map(r=>r.map(text)),cesaroAverage:mean(states.slice(0,-1)),postStepAverage:mean(states.slice(1)),steps,commonRowDenominator:String(L),certificateValid:true};
 }
