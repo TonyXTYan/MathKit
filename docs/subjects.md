@@ -13,7 +13,7 @@ things and says nothing about what comes next.
 | Subject | MSC 2020 | Here | Mathlib |
 | --- | --- | --- | --- |
 | Linear algebra | 15 | [`linear-algebra`](../js/linear-algebra/) | `LinearAlgebra` |
-| Algebra and number theory | 08–20 without 15 | empty | `Algebra`, `RingTheory`, `GroupTheory`, `NumberTheory`, `AlgebraicGeometry` |
+| Algebra and number theory | 08–20 without 15 | [`algebra`](../js/algebra/) | `Algebra`, `RingTheory`, `GroupTheory`, `NumberTheory`, `AlgebraicGeometry` |
 | Lie groups and topological groups | 22 | empty | `Geometry`, `Topology` |
 | Analysis: real, complex, harmonic and functional | 26–32, 40–47 | [`analysis`](../js/analysis/) | `Analysis`, `MeasureTheory` |
 | Special functions | 33 | [`special-functions`](../js/special-functions/) | `Analysis` |
@@ -42,3 +42,4 @@ things and says nothing about what comes next.
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
+| [Smith normal form and integral chain homology](integral-homology-smith.md) | Algebra and topology | Unimodular division, integral homology/free rank/torsion |
