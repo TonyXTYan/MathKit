@@ -257,6 +257,31 @@ theorem total_bound (rows : List KernelRow) (nf : Rat)
  have hn:=total_slack_nonnegative rows hw
  grind
 
+def entryList : Nat → (Nat→Rat) → (Nat→Rat) → (Nat→Rat) → List Entry
+ | 0,_,_,_=>[]
+ | n+1,c,f,w=>⟨w n,c n,f n⟩::entryList n c f w
+
+theorem stats_bridge (n : Nat) (c f w : Nat→Rat) :
+ (stats (entryList n c f w)).a=weightedInner n w c c ∧
+ (stats (entryList n c f w)).b=weightedInner n w f f ∧
+ (stats (entryList n c f w)).d=weightedInner n w c f := by
+ induction n with
+ | zero=>simp [entryList,stats,weightedInner,sumN]
+ | succ n ih=>
+   simp only [entryList,stats,weightedInner,sumN_step] at *
+   grind
+
+theorem row_action_bridge (n : Nat) (C : Nat→Nat→Rat) (f w : Nat→Rat) (i : Nat) :
+ (stats (entryList n (C i) f w)).d=action n C f w i := by
+ rw [(stats_bridge n (C i) f w).2.2]
+ unfold weightedInner action;apply sumN_congr;intro j _;grind
+
+theorem action_decomposition (n m : Nat) (C : Nat→Nat→Rat) (f w : Nat→Rat) (i : Nat) :
+ action n C f w i=action n (retain m C) f w i+action n (residual m C) f w i := by
+ unfold residual
+ rw [action_kernel_linear]
+ grind
+
 def tick (i : Nat) : Nat := 45045/(2*i+1)
 def tickCheck (i : Nat) : Bool := decide ((tick i:Rat)/45045=1/(2*(i:Rat)+1))
 theorem tick_check_correct (i : Nat) :

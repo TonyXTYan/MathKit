@@ -11,7 +11,7 @@ apply[c_,f_,w_]:=c.(w f);
 wnorm[v_,w_]:=Total[w v^2];
 inner[a_,b_,w_]:=Total[w a b];
 hs[c_,w_]:=Total[Flatten[Outer[Times,w,w] c^2]];
-mismatch[c_]:=Module[{n=Length[c],pairs},pairs=Flatten[Table[If[c[[i,j]]!=c[[j,i]],{{i-1,j-1}},{}],{i,n},{j,i+1,n}],2];If[Length[pairs]==0,Null,First[pairs]]];
+mismatch[c_]:=Catch[Do[If[c[[i,j]]!=c[[j,i]],Throw[{i-1,j-1},mismatchTag]],{i,Length[c]},{j,i+1,Length[c]}];Null,mismatchTag];
 truncate[c_,m_]:=MapIndexed[If[Max[#2]<=m,#1,0]&,c,{2}];
 rowChecks[c_,f_,w_,a_,nf_]:=Table[Module[{r=c[[i]],cross,slack},
  cross=Sum[w[[j]]w[[k]](r[[j]] f[[k]]-r[[k]] f[[j]])^2,{j,Length[r]},{k,j+1,Length[r]}];slack=wnorm[r,w]nf-a[[i]]^2;
@@ -23,7 +23,7 @@ FiniteRankOperator[c_,ff_,gg_,m_]:=Catch[Module[{n,a,f,g,w,b,t,r,af,ag,tf,rf,nf,
  {lhs,rhs}={inner[g,af,w],inner[ag,f,w]};{ha,ht,hr}={hs[a,w],hs[t,w],hs[r,w]};{na,nr}={wnorm[af,w],wnorm[rf,w]};
  rows=rowChecks[a,f,w,af,nf];rrows=rowChecks[r,f,w,rf,nf];{sa,sr}={ha nf-na,hr nf-nr};
  trunc=Table[hs[a-truncate[a,k],w],{k,0,n}];
- If[lhs!=rhs||ha!=ht+hr||af=!=tf+rf||sa!=Total[w rows]||sr!=Total[w rrows]||!And@@Thread[Rest[trunc]<=Most[trunc]]||Last[trunc]!=0,fail[]];
+ If[lhs!=rhs||ha!=ht+hr||af=!=tf+rf||sa!=Total[w rows]||sr!=Total[w rrows]||!TrueQ[And@@MapThread[LessEqual,{Rest[trunc],Most[trunc]}]]||Last[trunc]!=0,fail[]];
  dd=mismatch[a];td=mismatch[t];
  <|"dimension"->n,"basis"->"shifted-legendre-L2-0-1","retained"->ret,"weights"->(q[#,den]&/@w),"inputNormSquared"->q[nf,den],"testNormSquared"->q[ng,den],
  "action"->(q[#,den]&/@af),"adjointAction"->(q[#,den]&/@ag),"retainedAction"->(q[#,den]&/@tf),"residualAction"->(q[#,den]&/@rf),"pairing"->q[lhs,den^2],"adjointPairing"->q[rhs,den^2],

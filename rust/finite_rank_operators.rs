@@ -48,3 +48,18 @@ pub fn finite_rank_operator(c:&[Vec<i64>],f:&[i64],g:&[i64],retained:usize)->Res
  action_bound_squared:q(ha*nf,D3),residual_bound_squared:q(hr*nf,D3),action_bound_slack:q(sa,D3),residual_bound_slack:q(sr,D3),row_cauchy_slacks:qs(rows,D2),
  residual_row_cauchy_slacks:qs(rrows,D2),truncation_residual_hilbert_schmidt_squared:qs(truncation,D2),certificate_valid:true})
 }
+#[cfg(test)]
+mod tests{
+ use super::*;
+ fn ints(s:&str)->Vec<i64>{s.split(',').map(|v|v.parse().unwrap()).collect()}
+ fn rat(s:&str)->Rational{let mut i=s.split('/');(i.next().unwrap().parse().unwrap(),i.next().unwrap().parse().unwrap())}
+ fn rats(s:&str)->Vec<Rational>{s.split(',').map(rat).collect()}
+ #[test]fn exact_fixtures(){
+ for file in [include_str!("../tests/finite-rank-operators-1.txt"),include_str!("../tests/finite-rank-operators-2.txt"),include_str!("../tests/finite-rank-operators-3.txt")].iter(){for line in file.lines(){
+  let fs:Vec<_>=line.split('|').collect();let n=fs[0].parse::<usize>().unwrap();let m=fs[1].parse().unwrap();let a=ints(fs[2]);let c:Vec<_>=a.chunks(n).map(|r|r.to_vec()).collect();let r=finite_rank_operator(&c,&ints(fs[3]),&ints(fs[4]),m).unwrap();let e=&fs[5..];
+  for(j,v)in [(0,r.weights),(3,r.action),(4,r.adjoint_action),(5,r.retained_action),(6,r.residual_action),(20,r.row_cauchy_slacks),(21,r.residual_row_cauchy_slacks),(22,r.truncation_residual_hilbert_schmidt_squared)].iter(){assert_eq!(*v,rats(e[*j]))}
+  for(j,v)in [(1,r.input_norm_squared),(2,r.test_norm_squared),(7,r.pairing),(8,r.adjoint_pairing),(11,r.hilbert_schmidt_squared),(12,r.retained_hilbert_schmidt_squared),(13,r.residual_hilbert_schmidt_squared),(14,r.action_norm_squared),(15,r.residual_action_norm_squared),(16,r.action_bound_squared),(17,r.residual_bound_squared),(18,r.action_bound_slack),(19,r.residual_bound_slack)].iter(){assert_eq!(*v,rat(e[*j]))}
+  let d=if e[9]=="-"{None}else{let v=ints(e[9]);Some((v[0] as usize,v[1] as usize))};assert_eq!(r.self_adjoint_mismatch,d);assert_eq!(r.self_adjoint,d.is_none());assert_eq!(r.retained_self_adjoint,e[10]=="-");assert_eq!(r.dimension,n);assert_eq!(r.retained,m);assert!(r.certificate_valid);
+ }}}
+ #[test]fn guarded_extreme(){assert!(finite_rank_operator(&[],&[],&[],0).is_err());assert!(finite_rank_operator(&[vec![1,2]],&[1],&[1],0).is_err());assert!(finite_rank_operator(&[vec![i64::MIN]],&[1],&[1],0).is_err());assert!(finite_rank_operator(&[vec![1]],&[1,2],&[1],0).is_err());assert!(finite_rank_operator(&[vec![1]],&[1],&[1],2).is_err());let r=finite_rank_operator(&vec![vec![1000;8];8],&[1000;8],&[1000;8],8).unwrap();assert_eq!(r.action_bound_slack,(0,1));assert_eq!(r.residual_bound_squared,(0,1));}
+}
