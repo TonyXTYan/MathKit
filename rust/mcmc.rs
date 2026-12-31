@@ -78,3 +78,47 @@ pub fn mcmc_diagnostics(values:&[f64],burn_in:usize,max_lag:usize,thin:usize)->R
  let u:Vec<_>=off.iter().map(|v|v/scale).collect();let mu=sum(&u)/n as f64;let c:Vec<_>=u.iter().map(|v|v-mu).collect();let den=sum(&c.iter().map(|v|v*v).collect::<Vec<_>>());let mut rho=vec![1.];for lag in 1..=max_lag{rho.push(sum(&c[..n-lag].iter().zip(&c[lag..]).map(|(a,b)|a*b).collect::<Vec<_>>())/den)}
  let(mut tau,mut used_lags,mut window_exhausted)=(1.,0,true);for lag in (1..max_lag).step_by(2){let pair=rho[lag]+rho[lag+1];if pair<=0.{window_exhausted=false;break}tau+=2.*pair;used_lags=lag+1}
  let negative_correlation=rho.iter().any(|&v|v<0.);Ok(Diagnostics{burn_in,thin,count:n,mean:if scale<=x[0].abs()/2.{x[0]+sum(&off)/n as f64}else{sum(&x)/n as f64},variance:scale*scale*den/(n-1)as f64,autocorrelation:rho.into_iter().map(Some).collect(),tau:if max_lag<2{None}else{Some(tau)},ess:if max_lag<2{None}else{Some(n as f64/tau)},used_lags,window_exhausted,negative_correlation,constant:false})}
+
+#[cfg(test)]
+mod mcmc_tests {
+ use super::*;
+ fn ns(s:&str)->Vec<f64>{if s=="-"{vec![]}else{s.split(',').map(|x|if x=="null"{f64::NAN}else{x.parse().unwrap()}).collect()}}
+ fn ints<T:std::str::FromStr>(s:&str)->Vec<T> where T::Err:std::fmt::Debug {if s=="-"{vec![]}else{s.split(',').map(|x|x.parse().unwrap()).collect()}}
+ fn mat(s:&str)->Vec<Vec<f64>>{s.split(';').map(ns).collect()}
+ fn imat<T:std::str::FromStr>(s:&str)->Vec<Vec<T>> where T::Err:std::fmt::Debug {s.split(';').map(ints).collect()}
+ fn at<T:std::str::FromStr>(s:&str)->T where T::Err:std::fmt::Debug{s.parse().unwrap()}
+ fn near(x:f64,y:f64,rel:bool){if y.is_nan(){assert!(x.is_nan());}else{assert!((x-y).abs()<=2e-11*if rel{y.abs().max(1e-300)}else{y.abs().max(1.)},"{} != {}",x,y);}}
+ fn cmp(a:&[f64],b:&[f64]){assert_eq!(a.len(),b.len());for(&x,&y)in a.iter().zip(b){near(x,y,false)}}
+ fn matrix(a:&[Vec<f64>],b:&[Vec<f64>]){assert_eq!(a.len(),b.len());for(x,y)in a.iter().zip(b){cmp(x,y)}}
+ fn grid(a:&[u64],b:&[u64],n:usize){assert_eq!(a.len(),b.len());for(&x,&y)in a.iter().zip(b){assert!(x==y||(n>0&&x.abs_diff(y)<=1));}}
+ fn grids(a:&[Vec<u64>],b:&[Vec<u64>],n:usize){assert_eq!(a.len(),b.len());for(x,y)in a.iter().zip(b){grid(x,y,n)}}
+ fn cls(c:&Class,b:&[i64],n:usize){let a=[c.irreducible as i64,c.period.map(|x|x as i64).unwrap_or(-1),c.aperiodic.map(|x|x as i64).unwrap_or(-1)];assert!(a==b||n>0);}
+ fn flag(x:&str)->bool{x=="1"}
+ #[test]
+ fn independent_fixtures(){
+ let files=[include_str!("../tests/mcmc-fixtures-1.tsv"),include_str!("../tests/mcmc-fixtures-2.tsv"),include_str!("../tests/mcmc-fixtures-3.tsv"),include_str!("../tests/mcmc-fixtures-4.tsv"),include_str!("../tests/mcmc-fixtures-5.tsv")];let mut count=0;
+ for l in files.iter().flat_map(|x|x.lines()).filter(|l|!l.starts_with('#')){let z:Vec<_>=l.split('\t').collect();let a=&z[1..];count+=1;match z[0]{
+ "M"=>{let r=mh_kernel(&ns(a[0]),&mat(a[1])).unwrap();cmp(&r.common.target,&ns(a[2]));matrix(&r.proposal,&mat(a[3]));matrix(&r.common.kernel,&mat(a[4]));matrix(&r.acceptance,&mat(a[5]));grids(&r.proposal_grid_counts,&imat(a[6]),r.near_proposal_grid_boundaries);grids(&r.accept_grid_counts,&imat(a[7]),r.near_acceptance_grid_boundaries);matrix(&r.common.grid_kernel,&mat(a[8]));cls(&r.common.ideal_class,&ints(a[9]),r.near_balance_pairs);cls(&r.common.grid_class,&ints(a[10]),r.near_proposal_grid_boundaries+r.near_acceptance_grid_boundaries);}
+ "H"=>{let r=mh_sample(&ns(a[0]),&mat(a[1]),at(a[2]),at(a[3]),at(a[4])).unwrap();assert_eq!(r.states,ints::<usize>(a[5]));assert_eq!(r.proposals,ints::<usize>(a[6]));assert_eq!(r.accepted.iter().map(|&v|v as usize).collect::<Vec<_>>(),ints::<usize>(a[7]));assert_eq!([r.accept_count,r.move_count,r.seed as usize],[at(a[8]),at(a[9]),at(a[10])]);}
+ "G"=>{let r=gibbs_kernel(&mat(a[0])).unwrap();cmp(&r.common.target,&ns(a[1]));matrix(&r.common.kernel,&mat(a[2]));matrix(&r.common.grid_kernel,&mat(a[3]));cls(&r.common.ideal_class,&ints(a[4]),0);cls(&r.common.grid_class,&ints(a[5]),r.near_conditional_grid_boundaries);for (v,s) in [(&r.conditional_y_grid_counts,a[6]),(&r.conditional_x_grid_counts,a[7])].iter(){let rows:Vec<_>=s.split(';').collect();assert_eq!(v.len(),rows.len());for (x,y) in v.iter().zip(rows){if y=="-"{assert!(x.is_none())}else{grid(x.as_ref().unwrap(),&ints(y),r.near_conditional_grid_boundaries)}}}}
+ "T"=>{let r=gibbs_sample(&mat(a[0]),at(a[1]),at(a[2]),at(a[3])).unwrap();assert_eq!(r.states,ints::<usize>(a[4]));assert_eq!(r.updates,ints::<usize>(a[5]));assert_eq!(r.move_count,at(a[6]));assert_eq!(r.seed,at(a[7]));}
+ "R"=>{let r=rejection_reference(&ns(a[0]),&ns(a[1])).unwrap();cmp(&r.target,&ns(a[5]));cmp(&r.proposal,&ns(a[6]));near(r.envelope,at(a[7]),true);cmp(&r.acceptance,&ns(a[8]));grid(&r.proposal_grid_counts,&ints(a[9]),r.near_proposal_grid_boundaries);grid(&r.accept_grid_counts,&ints(a[10]),r.near_acceptance_grid_boundaries);near(r.grid_acceptance,at(a[11]),false);let s=rejection_samples(&ns(a[0]),&ns(a[1]),at(a[2]),at(a[3]),at(a[4])).unwrap();assert_eq!(s.complete,flag(a[12]));assert_eq!(s.values,ints::<usize>(a[13]));assert_eq!([s.seed as usize,s.attempts,s.accepted_before_exhaustion],[at(a[14]),at(a[15]),at(a[16])]);}
+ "X"=>{let r=exact_kernel_certificate(&ints(a[0]),&imat(a[1]),at(a[2])).unwrap();assert_eq!(r.detailed_balance,flag(a[3]));assert_eq!(r.invariant,flag(a[4]));assert_eq!(r.max_balance_numerator,at(a[5]));assert_eq!(r.max_invariance_numerator,at(a[6]));}
+ "A"=>{assert_eq!(exact_mh_acceptance(&ints(a[0]),&imat(a[1]),at(a[2]),at(a[3])).unwrap(),[at(a[4]),at(a[5])]);}
+ "D"=>{let r=mcmc_diagnostics(&ns(a[0]),at(a[1]),at(a[2]),at(a[3])).unwrap();assert_eq!(r.count,at(a[4]));near(r.mean,at(a[5]),true);near(r.variance,at(a[6]),true);cmp(&r.autocorrelation.iter().map(|x|x.unwrap_or(f64::NAN)).collect::<Vec<_>>(),&ns(a[7]));cmp(&[r.tau.unwrap_or(f64::NAN),r.ess.unwrap_or(f64::NAN)],&ns(a[8]));assert_eq!([r.used_lags,r.window_exhausted as usize,r.negative_correlation as usize,r.constant as usize],[at(a[9]),at(a[10]),at(a[11]),at(a[12])]);}
+ _=>panic!("fixture type")
+ }}
+ assert_eq!(count,285);
+ }
+ #[test]
+ fn guard_replay_and_edge_cases(){
+ let q=vec![vec![0.,1.],vec![1.,0.]];let r=mh_kernel(&[1.,2f64.powi(-399)],&q).unwrap();assert!(r.common.kernel[0][1]>0.&&r.common.grid_kernel[0][1]==0.&&r.common.ideal_class.irreducible&&!r.common.grid_class.irreducible);assert!(mh_kernel(&[1.,2f64.powi(-401)],&q).is_err());
+ let h=mh_kernel(&[1.,f64::from_bits(1f64.to_bits()+1)],&q).unwrap();assert!(h.common.kernel[1][1]>0.&&h.common.grid_kernel[1][1]==0.&&h.common.ideal_class.period==Some(1)&&h.common.grid_class.period==Some(2)&&h.common.lost_holds>0&&h.near_balance_pairs>0&&h.lost_rejection_bins>0);
+ assert!(mh_sample(&[1.,0.],&q,1,42,1).is_err());assert_eq!(mh_kernel(&[4.,6.],&[vec![3.,2.],vec![0.,1.]]).unwrap().common.kernel,vec![vec![1.,0.],vec![0.,1.]]);
+ let Q=vec![vec![1.,2.,3.],vec![3.,1.,2.],vec![1.,1.,1.]];let w=[1.,2.,3.];let r=mh_sample(&w,&Q,0,42,30).unwrap();let p=mh_sample(&w,&Q,0,42,10).unwrap();let t=mh_sample(&w,&Q,*p.states.last().unwrap(),p.seed,20).unwrap();assert_eq!([p.states,t.states[1..].to_vec()].concat(),r.states);assert_eq!([p.proposals,t.proposals].concat(),r.proposals);assert_eq!(t.seed,r.seed);
+ let W=vec![vec![1.,2.],vec![3.,4.]];let r=gibbs_sample(&W,0,42,30).unwrap();let p=gibbs_sample(&W,0,42,10).unwrap();let t=gibbs_sample(&W,*p.states.last().unwrap(),p.seed,20).unwrap();assert_eq!([p.states,t.states[1..].to_vec()].concat(),r.states);assert_eq!([p.updates,t.updates].concat(),r.updates);assert_eq!(t.seed,r.seed);
+ let f=rejection_samples(&[1.,1.],&[1.,1.],42,4,2).unwrap();assert!(!f.complete&&f.values.is_empty()&&f.seed==42&&f.attempts==2&&f.accepted_before_exhaustion==2);assert!(rejection_reference(&[1.,1.],&[1.,0.]).is_err());
+ let c=exact_kernel_certificate(&[1,1,1],&[vec![0,4,0],vec![0,0,4],vec![4,0,0]],4).unwrap();assert!(c.invariant&&!c.detailed_balance);assert!(exact_kernel_certificate(&[1,1],&[vec![2,3],vec![2,2]],4).is_err());assert!(exact_mh_acceptance(&[0,1],&[vec![1,1],vec![1,1]],0,1).is_err());
+ let d=mcmc_diagnostics(&[0.,1.,0.,1.,0.,1.],0,4,1).unwrap();assert_eq!(d.ess,Some(6.));assert!(d.negative_correlation&&!d.window_exhausted);assert_eq!(mcmc_diagnostics(&[0.1_f64,0.1,0.1],0,2,1).unwrap().ess,None);assert!(mcmc_diagnostics(&[1.,2.],0,2,1).is_err());
+ }
+}
