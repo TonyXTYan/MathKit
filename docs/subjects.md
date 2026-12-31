@@ -43,3 +43,4 @@ things and says nothing about what comes next.
 | [Grassmann algebra and Koszul complexes](../js/algebra/grassmann-koszul.js) | Algebra and number theory | [Exact graded product, differential and chain-composition certificates](grassmann-koszul.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
+| [Exact Hodge star and duality](exact-hodge-star.md) | Algebra and geometry | Signature and orientation, metric exterior pairing, Euclidean four-dimensional dual forms |

@@ -1,0 +1,17 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","ExactHodgeStar.wl"}]];
+ints[s_]:=Map[If[StringMatchQ[#,RegularExpression["-?[0-9]+"]],If[StringStartsQ[#,"-"],-FromDigits[StringDrop[#,1]],FromDigits[#]],Abort[]]&,StringSplit[s,","]];
+num[s_]:=First[ints[s]];
+check[line_]:=Module[{f=StringSplit[line,"|"],sig,o,k,a,b,v,p},
+ If[f[[1]]=="s",sig=ints[f[[2]]];o=num[f[[3]]];k=num[f[[4]]];a=ints[f[[5]]];b=ints[f[[6]]];
+ v=HodgeStar[sig,o,k,a];p=HodgeMetricPairing[sig,o,k,a,b];
+ v["star"]===ints[f[[7]]]&&v["starSquared"]===ints[f[[8]]]&&v["starSquaredSign"]===num[f[[9]]]&&p["metricInner"]===num[f[[10]]]&&p["wedgeTop"]===num[f[[11]]]&&p["expectedTop"]===p["wedgeTop"]&&Map[Lookup[#,{"mask","complement","sign","metricSign"}]&,v["basis"]]===(ints/@StringSplit[f[[12]],";"])&&AllTrue[Most[p["wedgeProduct"]],#==0&],
+ v=HodgeFourDecompose[num[f[[2]]],ints[f[[3]]]];
+ v["star"]===ints[f[[4]]]&&v["selfDualNumerator"]===ints[f[[5]]]&&v["antiSelfDualNumerator"]===ints[f[[6]]]&&v["normSquared"]===num[f[[7]]]&&v["selfNormNumerator"]===num[f[[8]]]&&v["antiNormNumerator"]===num[f[[9]]]&&v["denominator"]===2&&v["normDenominator"]===4&&v["dotNumerators"]===0]];
+rows=StringSplit[Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","exact-hodge-star.tsv"}],"Text"],"\n"];
+report=TestReport[Join[Map[VerificationTest[check[#],True]&,rows],{
+ VerificationTest[HodgeStar[{-1,1,1,1},1,2,UnitVector[16,4]]["starSquaredSign"],-1],
+ VerificationTest[HodgeMetricPairing[{-1,1,1,1},-1,2,UnitVector[16,4],UnitVector[16,4]]["wedgeTop"],1],
+ VerificationTest[FailureQ[HodgeStar[{1,0},1,1,{0,1,0,0}]],True],
+ VerificationTest[FailureQ[HodgeStar[{1,1},1,0,{0,1,0,0}]],True]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
