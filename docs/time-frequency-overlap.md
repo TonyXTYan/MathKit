@@ -188,3 +188,27 @@ tiny PSD and signed cancellation reference. 111 portable fixtures;
 default oracle read-only; explicit --write for regeneration.
 WL source validates numeric fixture tokens and ReportSucceeded
 fail-exit, but Wolfram runtime unavailable.
+
+### Executed validation
+
+Exact implementation checkpoint 36a123d8b0ce1cc5eb072f71c814e46d6074115a:
+full stacked Node 74, Python 37, Rust 41 executed tests per default
+and explicit 2021 editions (33 distinct; 8 inherited Fourier/radix2
+module tests repeat under imported standalone module), Julia 1,085
+assertions. Final explicit frame-time and frequency-unit tests added
+three Julia assertions and reran both language suites and Rust in
+both editions plus Julia: 1,088 total equivalent (462 new fixtures +
+40 guards, inherited 586 unchanged). All 10 stacked Lean files
+compiled, 41 new theorem axiom reports standard only (propext,
+Classical.choice, Quot.sound), no sorryAx.
+
+Independent reference: 62 STFT configurations, 47 inverse roundtrips,
+15 expected coverage refusals, 121 high-precision frame references,
+52 direct-convolution comparisons, 111 shared fixtures. Maximum
+observed scaled spectrum component discrepancy 1.134e−16,
+power/density discrepancy 8.741e−16, inverse discrepancy 4.543e−16,
+convolution discrepancy 4.524e−15; not general numerical bounds.
+Inherited radix2 FFT 84 high-precision fixtures and independent
+large direct/NumPy parity unchanged. Actual complete AVX STFT benchmark
+above, no GPU claim. Wolfram delimiter and ReportSucceeded source
+checks only, runtime unavailable.

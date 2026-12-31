@@ -16,6 +16,7 @@ test('independent time-frequency and convolution fixtures',()=>{
  }
 });
 test('STFT units, cardinal bins, coverage, aliases and convolution cancellation',()=>{
+ const tm=stft([1,2,3,4,5],4,2,8,10);assert.deepEqual(tm.starts,[-2,0,2]);close(tm.times,[-.05,.15,.35],1);close(tm.frequencyHz,[0,1.25,2.5,3.75,5],5);
  const s=stft([1,-1,1,-1],4,4,4,16,'rectangular','valid',false);
  assert.deepEqual(s.frames[0],[[0,0],[0,0],[1,0],[0,-0]]);close(s.power[0],[0,0,1],1);close(s.density[0],[0,0,.25],1);assert.deepEqual(s.frequencyHz,[0,4,8]);
  const one=stft([1e-150],1,1,4096,1e-12,'rectangular');close([one.density[0][0]],[1e-288],1e-288);close(inverseStft(one.frames,1,1,1,4096,1e-12,'rectangular').samples,[1e-150],1e-150);

@@ -25,6 +25,7 @@ flat(v)=collect(Iterators.flatten(v))
  end
 end
 @testset "units and guards" begin
+ tm=stft([1,2,3,4,5],4,2,8,10);@test tm.starts==[-2,0,2];@test close(tm.times,[-.05,.15,.35],1);@test close(tm.frequencyHz,[0,1.25,2.5,3.75,5],5)
  s=stft([1,-1,1,-1],4,4,4,16,"rectangular","valid",false);@test s.frames[1]==[(0.,0.),(0.,0.),(1.,0.),(0.,0.)];@test close(s.power[1],[0,0,1],1);@test close(s.density[1],[0,0,.25],1);@test s.frequencyHz==[0,4,8]
  one=stft([1e-150],1,1,4096,1e-12,"rectangular");@test close([one.density[1][1]],[1e-288],1e-288);@test close(inverse_stft(one.frames,1,1,1,4096,1e-12,"rectangular").samples,[1e-150],1e-150)
  x=[cos(2pi*2*j/8+.3) for j in 0:7];a=stft(x,8,8,8,8,"rectangular","valid",false);b=stft(x,8,8,16,8,"rectangular","valid",false)

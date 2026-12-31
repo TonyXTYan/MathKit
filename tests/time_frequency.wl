@@ -17,7 +17,10 @@ s=STFT[{1,-1,1,-1},4,4,4,16,"rectangular","valid",False];
 tiny=STFT[{1.*^-150},1,1,4096,1.*^-12,"rectangular"];
 cancel=LinearConvolution[{1.*^100,1,-1.*^100},{1,1,1}];
 large=LinearConvolution[ConstantArray[1,300],ConstantArray[1,300]];
+tm=STFT[{1,2,3,4,5},4,2,8,10];
 report=TestReport[{
+ VerificationTest[tm["starts"],{-2,0,2}],
+ VerificationTest[close[tm["times"],{-.05,.15,.35},1.]&&close[tm["frequencyHz"],{0,1.25,2.5,3.75,5},5.],True],
  VerificationTest[Length[lines],111],
  VerificationTest[AllTrue[lines,fixturePass],True],
  VerificationTest[close[s["frames"][[1]],{{0,0},{0,0},{1,0},{0,0}},1.],True],

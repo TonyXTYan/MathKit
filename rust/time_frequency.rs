@@ -113,6 +113,7 @@ fn cfg(l:usize,hop:usize,f:usize,fs:f64,window:Window,boundary:Boundary,center:b
  else{assert_eq!(inverse_stft(&g.frames,a.len(),c).unwrap_err(),"unresolved overlap-add coverage")}
 }}}
 #[test]fn guards_units_simd(){
+ let tm=stft(&[1.,2.,3.,4.,5.],cfg(4,2,8,10.,Window::Hann,Boundary::Zero,true)).unwrap();assert_eq!(tm.plan.starts,vec![-2,0,2]);close(&tm.plan.times,&[-0.05,0.15,0.35],1.);close(&tm.plan.frequency_hz,&[0.,1.25,2.5,3.75,5.],5.);
  let c=cfg(4,4,4,16.,Window::Rectangular,Boundary::Valid,false);let s=stft(&[1.,-1.,1.,-1.],c).unwrap();assert_eq!(s.frames[0],vec![[0.,0.],[0.,0.],[1.,0.],[0.,0.]]);close(&s.power[0],&[0.,0.,1.],1.);close(&s.density[0],&[0.,0.,0.25],1.);assert_eq!(s.plan.frequency_hz,vec![0.,4.,8.]);
  let c=cfg(1,1,4096,1e-12,Window::Rectangular,Boundary::Zero,true);let one=stft(&[1e-150],c).unwrap();close(&[one.density[0][0]],&[1e-288],1e-288);close(&inverse_stft(&one.frames,1,c).unwrap().samples,&[1e-150],1e-150);
  let x=(0..8).map(|j|(2.*std::f64::consts::PI*2.*j as f64/8.+0.3).cos()).collect::<Vec<_>>();let a=stft(&x,cfg(8,8,8,8.,Window::Rectangular,Boundary::Valid,false)).unwrap();let b=stft(&x,cfg(8,8,16,8.,Window::Rectangular,Boundary::Valid,false)).unwrap();

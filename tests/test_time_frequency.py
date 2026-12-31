@@ -22,6 +22,7 @@ class TimeFrequencyTest(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError,'coverage'):inverse_stft(g['frames'],len(a),L,H,F,fs,kind,boundary,center)
     def test_guards_and_units(self):
+        tm=stft([1,2,3,4,5],4,2,8,10);self.assertEqual(tm['starts'],[-2,0,2]);self.close(tm['times'],[-.05,.15,.35],1);self.close(tm['frequencyHz'],[0,1.25,2.5,3.75,5],5)
         s=stft([1,-1,1,-1],4,4,4,16,'rectangular','valid',False);self.assertEqual(s['frames'][0],[[0.,0.],[0.,0.],[1.,0.],[0.,0.]]);self.close(s['power'][0],[0,0,1],1);self.close(s['density'][0],[0,0,.25],1);self.assertEqual(s['frequencyHz'],[0,4,8])
         one=stft([1e-150],1,1,4096,1e-12,'rectangular');self.close([one['density'][0][0]],[1e-288],1e-288);self.close(inverse_stft(one['frames'],1,1,1,4096,1e-12,'rectangular')['samples'],[1e-150],1e-150)
         x=[math.cos(2*math.pi*2*j/8+.3) for j in range(8)];a=stft(x,8,8,8,8,'rectangular','valid',False);b=stft(x,8,8,16,8,'rectangular','valid',False);self.close([v*8 for v in flat(a['frames'][0])],[v*16 for v in flat(b['frames'][0][::2])],8);self.close([sum(a['power'][0]),sum(b['power'][0])],[.5,.5],1)
