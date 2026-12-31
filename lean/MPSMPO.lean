@@ -38,8 +38,14 @@ theorem conj_mul (a b : Z) : conj (mul a b)=mul (conj a) (conj b) := by
 theorem conj_involution (a : Z) : conj (conj a)=a := by cases a;simp [conj]
 theorem norm_nonnegative (a : Z) : 0≤norm2 a := by
   unfold norm2
-  have h1 := Int.mul_self_nonneg a.re
-  have h2 := Int.mul_self_nonneg a.im
+  have hs (x : Int) : 0≤x*x := by
+    by_cases h : 0≤x
+    · exact Int.mul_nonneg h h
+    · have hn : 0≤-x := by omega
+      have hh := Int.mul_nonneg hn hn
+      grind
+  have h1 := hs a.re
+  have h2 := hs a.im
   omega
 def total (f : Nat → Z) : Nat → Z
   | 0 => zero
@@ -114,7 +120,7 @@ theorem local_transfer_exchange (l : Nat) (v : Vec) (O M : Nat → Nat → Z) :
 theorem product_bond_bound (l1 l2 : Nat) (h1 : l1≤2) (h2 : l2≤2) : l1*l2≤4 := by
   exact Nat.mul_le_mul h1 h2
 theorem hermitian_pair_real (a b : Z) (h : b=conj a) : (add a b).im=0 := by
-  rw [h];simp [add,conj]
+  rw [h];simp [add,conj] <;> omega
 theorem hermitian_diagonal_real (a : Z) (h : a=conj a) : a.im=0 := by
   have hi := congrArg Z.im h
   simp [conj] at hi

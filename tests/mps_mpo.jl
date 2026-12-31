@@ -16,7 +16,7 @@ end
    end
  end
  x=(1,1,[[1,0],[0,0]]);i=(1,1,[[1,0],[0,0],[0,0],[1,0]])
- for m in [[],[x],fill(x,5),[(0,1,[]),x],[(1,2,fill([1,0],4)),x],[x,(1,2,[])],[x,(1,1,[[3,0],[0,0]])],[x,(1,1,[[false,0],[0,0]])],[x,(1,1,[[typemin(Int),0],[0,0]])],[x,(typemax(UInt),1,[])]]
+ for m in [[],[x],fill(x,5),[(0,1,[]),x],[(1,2,fill([1,0],4)),x],[x,(1,2,[])],[x,(1,1,[[3,0],[0,0]])],[x,(1,1,Any[Any[false,0],[0,0]])],[x,(1,1,[[typemin(Int),0],[0,0]])],[x,(typemax(UInt),1,[])]]
    @test_throws ArgumentError mps_mpo_exact(m,[i,i])
  end
  @test_throws ArgumentError mps_mpo_exact([x,x],[i,i,i])
