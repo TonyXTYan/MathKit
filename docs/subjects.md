@@ -23,7 +23,7 @@ things and says nothing about what comes next.
 | Geometry and topology | 51–58 | empty | `Geometry`, `Topology`, `AlgebraicTopology` |
 | Probability and statistics | 60, 62 | empty | `Probability` |
 | Numerical analysis | 65 | [`numerical-analysis`](../js/numerical-analysis/) | |
-| Combinatorics, order and logic | 03–06 | empty | `Combinatorics`, `Order`, `Logic` |
+| Combinatorics, order and logic | 03–06 | [`combinatorics-order-logic`](../js/combinatorics-order-logic/) | `Combinatorics`, `Order`, `Logic` |
 
 ## Find by use
 
@@ -40,5 +40,6 @@ things and says nothing about what comes next.
 | [Gradients, Jacobians, Hessians, Newton and implicit steps](../js/numerical-analysis/implicit.js) | Numerical analysis | [Differentiation, root finding and stiff systems](implicit.md) |
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
+| [Constructive propositional proof checker](../js/combinatorics-order-logic/propositional-proof.js) | Combinatorics, order and logic | [Exact scoped inference and safe Lean terms](propositional-proof.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
