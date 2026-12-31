@@ -99,12 +99,17 @@ def chebyshev_dirichlet_bvp(forcing,left,right,kappa=0):
     if vis>1e-6:return _failure("solution reconstruction unresolved")
     second=_derivative(D2,u);res=[math.fsum([f[i],second[i],*(-x for x in _k_product(kappa,u[i]))]) for i in range(1,N)];R=_norm(res);backscale=_matrix_norm(D2)*_norm(u)+kappa*kappa*_norm(u)+_norm(f[1:-1]);cs=max(_norm(f[1:-1]),(1+kappa*kappa)*_norm(u));back=R/backscale if backscale else 0.;eq=R/cs if cs else 0.
     if not(back<=64*(N+1)*EPS and eq<=1e-7):return _failure("collocation residual unresolved")
-    return dict(resolved=True,nodes=g["nodes"],values=u,affineLift=lift,correction=correction,residual=res,residualInfinity=R,backwardResidual=back,equationResidual=eq,conditionEstimate=cond,conditionIndicator=indicator,boundaryLiftVisibility=lv,correctionVisibility=vis,parentBackwardError=solved["backwardError"],parentFactorResidual=solved["factor"]["factorResidual"],parentGrowthFactor=solved["factor"]["growthFactor"])
+    layer=None if kappa==0 else sum(1+x<=1/kappa for x in g["nodes"][1:-1]);warning=kappa>1 and layer<4
+    return dict(resolved=True,nodes=g["nodes"],values=u,boundaryLayerNodes=layer,boundaryLayerWarning=warning,affineLift=lift,correction=correction,residual=res,residualInfinity=R,backwardResidual=back,equationResidual=eq,conditionEstimate=cond,conditionIndicator=indicator,boundaryLiftVisibility=lv,correctionVisibility=vis,parentBackwardError=solved["backwardError"],parentFactorResidual=solved["factor"]["factorResidual"],parentGrowthFactor=solved["factor"]["growthFactor"])
 def dirichlet_green(x,s,kappa=0):
     x=_real(x,-1,1);s=_real(s,-1,1);kappa=_parameter(kappa);a=min(x,s)+1;b=1-max(x,s)
     if a==0 or b==0:return 0.
     if kappa==0:return .5*a*b
     return .5*math.exp(-kappa*abs(x-s))*(-math.expm1(-2*kappa*a))*(-math.expm1(-2*kappa*b))/(kappa*(-math.expm1(-4*kappa)))
+def _sinh_ratio(a,k):
+    if a==0:return 0.
+    if a==2:return 1.
+    return math.exp(k*(a-2))*(-math.expm1(-2*k*a))/(-math.expm1(-4*k))
 def _sinhc(x):
     a=abs(x)
     if a<1e-4:
@@ -117,7 +122,11 @@ def dirichlet_homogeneous_lift(x,left,right,kappa=0):
     er=1. if kappa==0 else math.cosh(kappa*x)/math.cosh(kappa);odd_factor=1. if kappa==0 else _sinhc(kappa*x)/_sinhc(kappa)
     even=[z for v in _two(left,right) for z in _prod(.5*er,v)];odd=[z for v in _two(right,-left) for w in _prod(v,x) for z in _prod(.5*odd_factor,w)]
     e=math.fsum(even);o=math.fsum(odd);v=math.fsum([*even,*odd])
-    if kappa and e and o and (e>0)!=(o>0) and abs(v)<=64*EPS*(abs(e)+abs(o)):raise ValueError("homogeneous lift cancellation unresolved")
+    mass=abs(e)+abs(o)
+    if kappa:
+        a=_prod(left,_sinh_ratio(1-x,kappa));b=_prod(right,_sinh_ratio(1+x,kappa));m=abs(math.fsum(a))+abs(math.fsum(b))
+        if m<mass:v=math.fsum([*a,*b]);mass=m
+        if mass>0 and abs(v)<=64*EPS*mass:raise ValueError("homogeneous lift cancellation unresolved")
     return v
 def green_derivative_jump(source,kappa=0):
     source=_real(source,-1,1);kappa=_parameter(kappa)

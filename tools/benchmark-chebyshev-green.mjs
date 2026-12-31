@@ -1,0 +1,5 @@
+import os from 'node:os';import {performance} from 'node:perf_hooks';import {chebyshevLobatto,chebyshevDirichletBvp,dirichletGreen} from '../js/numerical-analysis/chebyshev-green.js';
+const cases=[16,32,64].map(N=>{let x=chebyshevLobatto(N).nodes,f=x.map(v=>-2+9*v*v);return ['Chebyshev BVP order '+N,()=>chebyshevDirichletBvp(f,1,1,3)]});
+cases.push(['Green kernel 16384 evaluations',()=>{let q=0;for(let i=0;i<128;i++)for(let j=0;j<128;j++)q+=dirichletGreen(-1+2*i/127,-1+2*j/127,6);return q;}]);
+for(const [label,fn] of cases){const warm=fn();if(warm?.resolved===false)throw Error(warm.reason);const expected=JSON.stringify(warm),ms=[];for(let i=0;i<5;i++){let t=performance.now(),r=fn();ms.push(performance.now()-t);if(JSON.stringify(r)!==expected)throw Error('replay mismatch');}ms.sort((a,b)=>a-b);console.log(label,ms[2].toFixed(3),'ms after warmup median 5; exact replay');}
+console.log(process.version,os.release(),os.cpus()[0].model,os.availableParallelism(),'available workers; scalar CPU only');
