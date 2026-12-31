@@ -36,13 +36,13 @@ theorem v_stationary (A B : Int) (side al : Bool) :
   all_goals grind
 theorem horizontal_nonneg (a b : Int) : 0≤horizontalSq a b := by
   unfold horizontalSq
-  have ha := Int.mul_self_nonneg a
-  have hb := Int.mul_self_nonneg b
+  have ha : 0≤a*a := by simpa [Int.pow_succ] using Int.sq_nonneg a
+  have hb : 0≤b*b := by simpa [Int.pow_succ] using Int.sq_nonneg b
   omega
 theorem horizontal_zero (a b : Int) : horizontalSq a b=0 ↔ a=0 ∧ b=0 := by
   unfold horizontalSq
-  have ha := Int.mul_self_nonneg a
-  have hb := Int.mul_self_nonneg b
+  have ha : 0≤a*a := by simpa [Int.pow_succ] using Int.sq_nonneg a
+  have hb : 0≤b*b := by simpa [Int.pow_succ] using Int.sq_nonneg b
   constructor
   · intro h
     have h1 : a*a=0 := by omega
@@ -52,7 +52,7 @@ theorem horizontal_zero (a b : Int) : horizontalSq a b=0 ↔ a=0 ∧ b=0 := by
 theorem total_zero (a b c : Int) : totalSq a b c=0 ↔ a=0 ∧ b=0 ∧ c=0 := by
   unfold totalSq
   have ha := horizontal_nonneg a b
-  have hc := Int.mul_self_nonneg c
+  have hc : 0≤c*c := by simpa [Int.pow_succ] using Int.sq_nonneg c
   constructor
   · intro h
     have hh : horizontalSq a b=0 := by omega
@@ -60,6 +60,17 @@ theorem total_zero (a b c : Int) : totalSq a b c=0 ↔ a=0 ∧ b=0 ∧ c=0 := by
     obtain ⟨h1,h2⟩ := (horizontal_zero a b).mp hh
     exact ⟨h1,h2,(Int.mul_eq_zero.mp hz).elim id id⟩
   · rintro ⟨rfl,rfl,rfl⟩; decide
+theorem sphere_constant_class (a b c : Int) :
+    sphereKind a b c=.constant ↔ a=0 ∧ b=0 ∧ c=0 := by
+  simp [sphereKind,total_zero]
+theorem sphere_critical_sign (S : Int) (maximum : Bool) (hS : 0<S) :
+    (-sign maximum*S<0 ↔ maximum=true) ∧ -sign maximum*S≠0 := by
+  cases maximum <;> simp [sign] <;> omega
+theorem circle_transverse_sign (r magnitude : Int) (maximum : Bool)
+    (hr : 0<r) (hm : 0<magnitude) :
+    (-sign maximum*r*magnitude<0 ↔ maximum=true) ∧ -sign maximum*r*magnitude≠0 := by
+  have h := Int.mul_pos hr hm
+  cases maximum <;> simp [sign] <;> grind
 theorem axis_class (a b c : Int) :
     torusKind a b c=.circles ↔ a=0 ∧ b=0 ∧ c≠0 := by
   simp [torusKind,total_zero,horizontal_zero]
@@ -79,8 +90,12 @@ theorem radial_positive (R r A S : Int) (side al : Bool)
   have hpos : 0<S := by omega
   have h1 : 0<(R-r)*S := Int.mul_pos (by omega) hpos
   have h2 : 0≤r*(S-A) := Int.mul_nonneg (by omega) (by omega)
+  have h3 : 0<R*S := Int.mul_pos (by omega) hpos
+  have h4 : 0<r*A := Int.mul_pos hr hA
+  have ident : R*S-r*A=(R-r)*S+r*(S-A) := by grind
+  have hminus : 0<R*S-r*A := by omega
   cases side <;> cases al <;> simp [radialNumerator,cvNumerator,sign]
-  all_goals grind
+  all_goals first | omega | grind
 theorem hessian_label_sound (R r A S : Int) (side al : Bool)
     (hr : 0<r) (hR : r<R) (hA : 0<A) (hS : A≤S) :
     ((torusHessianNumerators R r A S side al).1<0 ↔ side=true) ∧
@@ -106,9 +121,10 @@ theorem squared_order (x y : Int) (hx : 0<x) (hy : 0<y) :
     · intro he; subst y; omega
   · constructor
     · intro hp
-      by_contra hn
-      have hm := Int.mul_nonpos_of_nonpos_of_nonneg (show x-y≤0 by omega) (show 0≤x+y by omega)
-      omega
+      by_cases hlt : y<x
+      · exact hlt
+      · have hm := Int.mul_nonpos_of_nonpos_of_nonneg (show x-y≤0 by omega) (show 0≤x+y by omega)
+        omega
     · intro hp
       have hm := Int.mul_pos (show 0<x-y by omega) hpos
       omega
