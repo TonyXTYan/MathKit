@@ -112,3 +112,50 @@ mod tests{
  assert!(clifford_product(&[0],&[0,0],&[0,0]).is_err());assert!(clifford_product(&[1],&[0,I::MIN],&[0,0]).is_err());assert!(clifford_product(&[1,1],&[0,0],&[0,0]).is_err());
  }
 }
+
+#[derive(Debug,Clone,PartialEq)]
+pub struct RotorAction{pub raw:[I;4],pub denominator:I,pub matrix_numerator:[[I;3];3],pub action_numerator:[I;3],pub inverse_raw:[I;4],pub inverse_matrix_numerator:[[I;3];3]}
+#[derive(Debug,Clone,PartialEq)]
+pub struct RotorCertificate{pub first:RotorAction,pub composition:Option<(RotorAction,RotorAction)>}
+fn rotor_embed(q:&[I])->Vec<I>{vec![q[0],0,0,-q[3],0,q[2],-q[1],0]}
+fn rotor_extract(r:&[I])->[I;4]{[r[0],-r[6],r[5],-r[3]]}
+fn rotor_trans(a:[[I;3];3])->[[I;3];3]{let mut t=[[0;3];3];for i in 0..3{for j in 0..3{t[i][j]=a[j][i];}}t}
+fn rotor_mm(a:[[I;3];3],b:[[I;3];3])->[[I;3];3]{let mut c=[[0;3];3];for i in 0..3{for j in 0..3{c[i][j]=(0..3).map(|k|a[i][k]*b[k][j]).sum();}}c}
+fn rotor_ck(ok:bool)->Result<(),Err>{if ok{Ok(())}else{Err("rotor certificate".into())}}
+fn rotor_act(r:&[I],rr:&[I],v:&[I])->Result<[I;3],Err>{
+ let u=gp(&gp(r,&[0,v[0],v[1],0,v[2],0,0,0],&[1,1,1]),rr,&[1,1,1]);
+ rotor_ck([0,3,5,6,7].iter().all(|&i|u[i]==0))?;Ok([u[1],u[2],u[4]])
+}
+fn rotor_eval(r:&[I],v:&[I])->Result<RotorAction,Err>{
+ let s:I=r.iter().map(|x|x*x).sum();if s==0{return Err("zero rotor".into())}
+ let rr=reverse(r);rotor_ck(s<=1048576&&gp(r,&rr,&[1,1,1])==vec![s,0,0,0,0,0,0,0])?;
+ let basis=[[1,0,0],[0,1,0],[0,0,1]];let mut cols=[[0;3];3];let mut inv=[[0;3];3];
+ for i in 0..3{cols[i]=rotor_act(r,&rr,&basis[i])?;inv[i]=rotor_act(&rr,r,&basis[i])?;}
+ let m=rotor_trans(cols);let mt=rotor_trans(m);let ss=s*s;
+ rotor_ck(rotor_mm(mt,m)==[[ss,0,0],[0,ss,0],[0,0,ss]]&&rotor_trans(inv)==mt)?;
+ let a=m[0].map(|x|x as i128);let b=m[1].map(|x|x as i128);let c=m[2].map(|x|x as i128);
+ let det=a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0]);
+ rotor_ck(det==(s as i128).pow(3))?;
+ let action=rotor_act(r,&rr,v)?;rotor_ck((0..3).all(|i|action[i]==(0..3).map(|j|m[i][j]*v[j]).sum::<I>()))?;
+ Ok(RotorAction{raw:rotor_extract(r),denominator:s,matrix_numerator:m,action_numerator:action,inverse_raw:rotor_extract(&rr),inverse_matrix_numerator:mt})
+}
+pub fn clifford_rotor(raw:&[I],vector:&[I],after:Option<&[I]>)->Result<RotorCertificate,Err>{
+ check(raw,4,-16,16)?;check(vector,3,-16,16)?;let r=rotor_embed(raw);let first=rotor_eval(&r,vector)?;
+ let composition=if let Some(q)=after{check(q,4,-16,16)?;let t=rotor_embed(q);let second=rotor_eval(&t,vector)?;
+  let u=gp(&t,&r,&[1,1,1]);rotor_ck([1,2,4,7].iter().all(|&i|u[i]==0))?;let combined=rotor_eval(&u,vector)?;
+  rotor_ck(combined.denominator==first.denominator*second.denominator&&combined.matrix_numerator==rotor_mm(second.matrix_numerator,first.matrix_numerator))?;
+  Some((second,combined))}else{None};
+ Ok(RotorCertificate{first,composition})
+}
+
+#[cfg(test)] mod rotor_tests {
+ use super::*;
+ fn vec(s:&str)->Vec<I>{s.split(',').map(|x|x.parse().unwrap()).collect()}
+ fn ints<'a>(xs:impl IntoIterator<Item=&'a I>)->String{xs.into_iter().map(|x|x.to_string()).collect::<Vec<_>>().join(",")}
+ fn enc(q:&RotorAction)->String{[ints(&q.raw),q.denominator.to_string(),ints(q.matrix_numerator.iter().flatten()),ints(&q.action_numerator),ints(&q.inverse_raw),ints(q.inverse_matrix_numerator.iter().flatten())].join("|")}
+ #[test]fn independent_rotors(){let rows=include_str!("../tests/fixtures/clifford-rotor.tsv");assert_eq!(rows.lines().count(),120);
+ for l in rows.lines(){let z:Vec<_>=l.split('\t').collect();let a=vec(z[0]);let v=vec(z[1]);let q=if z[2]=="-"{None}else{Some(vec(z[2]))};let r=clifford_rotor(&a,&v,q.as_ref().map(|x|x.as_slice())).unwrap();let mut s=enc(&r.first);if let Some((p,c))=r.composition{s+=&format!("|{}|{}",enc(&p),enc(&c));}assert_eq!(s,z[3]);
+ let neg:Vec<_>=a.iter().map(|x|-x).collect();assert_eq!(clifford_rotor(&neg,&v,None).unwrap().first.matrix_numerator,r.first.matrix_numerator);}
+ }
+ #[test]fn rotor_guards(){assert!(clifford_rotor(&[0;4],&[1,2,3],None).is_err());assert!(clifford_rotor(&[1,0,0,I::MIN],&[1,2,3],None).is_err());assert!(clifford_rotor(&[1,0,0,0],&[1,2,3],Some(&[0;4])).is_err());}
+}

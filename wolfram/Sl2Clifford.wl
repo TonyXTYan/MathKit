@@ -2,6 +2,7 @@ BeginPackage["MathKit`Sl2Clifford`"];
 Sl2Representation::usage="Exact bounded polynomial highest-weight sl2 representation.";
 Sl2TensorDecomposition::usage="Exact highest-weight lowering towers in a bounded tensor product.";
 CliffordProduct::usage="Exact ordered-blade Clifford product, reversion and Euclidean Pauli representation certificate.";
+CliffordRotor::usage="Exact bounded signed Cl(3,0) rotor sandwich, inverse and composition.";
 Begin["`Private`"];
 valid[x_,lo_,hi_]:=IntegerQ[x]&&lo<=x<=hi;
 vec[a_,n_,lo_,hi_]:=ListQ[a]&&Length[a]==n&&AllTrue[a,valid[#,lo,hi]&];
@@ -42,4 +43,27 @@ CliffordProduct[sig_,a_,b_]:=Module[{d,p,A,B,R,X,Y,Z,Q,pauliRep=Null},
  If[sig==={1,1,1},X=pauliMap[a];Y=pauliMap[b];Z=pauliMap[p];Q=X.Y;If[Z=!=Q,Return[$Failed]];
   pauliRep=<|"left"->pairs[X],"right"->pairs[Y],"product"->pairs[Z],"matrixProduct"->pairs[Q]|>];
  <|"product"->p,"reverseA"->A,"reverseB"->B,"reverseProduct"->R,"normA"->gp[a,A,sig],"normB"->gp[b,B,sig],"pauliRepresentation"->pauliRep|>];
+
+CliffordRotor[raw_,v_,after_:Null]:=Module[{sig={1,1,1},embed,extract,ck,tag=Unique[],evaluate,r,t,u,first,second,combined,composition=Null},
+ If[!vec[raw,4,-16,16]||!vec[v,3,-16,16]||!(after===Null||vec[after,4,-16,16]),Return[$Failed]];
+ embed[q_]:={q[[1]],0,0,-q[[4]],0,q[[3]],-q[[2]],0};
+ extract[q_]:={q[[1]],-q[[7]],q[[6]],-q[[4]]};
+ ck[x_]:=If[!TrueQ[x],Throw[$Failed,tag]];
+ evaluate[q_]:=Module[{s=q.q,rr=rev[q],act,m,mt,basis=IdentityMatrix[3],action},
+  ck[0<s<=1048576&&gp[q,rr,sig]==={s,0,0,0,0,0,0,0}];
+  act[w_,p_,z_]:=Module[{x=gp[gp[p,{0,w[[1]],w[[2]],0,w[[3]],0,0,0},sig],z,sig]},
+    ck[x[[{1,4,6,7,8}]]===ConstantArray[0,5]];x[[{2,3,5}]]];
+  m=Transpose[(act[#,q,rr]&)/@basis];mt=Transpose[m];
+  ck[mt.m===s^2 IdentityMatrix[3]&&Det[m]===s^3];
+  ck[Transpose[(act[#,rr,q]&)/@basis]===mt];
+  action=act[v,q,rr];ck[action===m.v];
+  <|"raw"->extract[q],"denominator"->s,"matrixNumerator"->m,"actionNumerator"->action,"inverseRaw"->extract[rr],"inverseMatrixNumerator"->mt|>
+ ];
+ Catch[r=embed[raw];first=evaluate[r];
+ If[after=!=Null,t=embed[after];second=evaluate[t];u=gp[t,r,sig];
+ ck[u[[{2,3,5,8}]]===ConstantArray[0,4]];combined=evaluate[u];
+ ck[combined["denominator"]===first["denominator"] second["denominator"]&&combined["matrixNumerator"]===second["matrixNumerator"].first["matrixNumerator"]];
+ composition=<|"after"->second,"combined"->combined|>];
+ <|"first"->first,"composition"->composition|>,tag]
+];
 End[];EndPackage[];

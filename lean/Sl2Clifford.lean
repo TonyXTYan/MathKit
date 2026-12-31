@@ -448,4 +448,296 @@ def revSign3 (a : Nat) : Int := if (grade3 a*(grade3 a-1)/2)%2=0 then 1 else -1
 theorem pauli_blade_reversion :
     ∀ a : Fin 8, adjoint (pauliBlade a.val)=matScale (revSign3 a.val) (pauliBlade a.val) := by decide
 
+
+-- The even Cl(3,0) coordinates R=a-b e23+c e13-d e12.
+-- This is a finite coefficient specification of the implementation's sandwich.
+abbrev Rotor := Int × Int × Int × Int
+def rnorm (q : Rotor) : Int :=
+  let (a,b,c,d) := q
+  a*a+b*b+c*c+d*d
+def rrev (q : Rotor) : Rotor :=
+  let (a,b,c,d) := q
+  (a,-b,-c,-d)
+def rneg (q : Rotor) : Rotor :=
+  let (a,b,c,d) := q
+  (-a,-b,-c,-d)
+def rprod (p q : Rotor) : Rotor :=
+  let (a,b,c,d) := p
+  let (e,f,g,h) := q
+  (a*e-b*f-c*g-d*h,a*f+b*e+c*h-d*g,a*g-b*h+c*e+d*f,a*h+b*g-c*f+d*e)
+def rblade (q : Rotor) (i : Nat) : Int :=
+  let (a,b,c,d) := q
+  if i=0 then a else if i=3 then -d else if i=5 then c else if i=6 then -b else 0
+def rrow0 (q : Rotor) : Int × Int × Int :=
+  let (a,b,c,d) := q
+  (a*a+b*b-c*c-d*d,2*(b*c-a*d),2*(b*d+a*c))
+def rrow1 (q : Rotor) : Int × Int × Int :=
+  let (a,b,c,d) := q
+  (2*(b*c+a*d),a*a-b*b+c*c-d*d,2*(c*d-a*b))
+def rrow2 (q : Rotor) : Int × Int × Int :=
+  let (a,b,c,d) := q
+  (2*(b*d-a*c),2*(c*d+a*b),a*a-b*b-c*c+d*d)
+def rdot (x y : Int × Int × Int) : Int :=
+  let (a,b,c) := x
+  let (e,f,g) := y
+  a*e+b*f+c*g
+def raction (q : Rotor) (v : Int × Int × Int) : Int × Int × Int :=
+  (rdot (rrow0 q) v,rdot (rrow1 q) v,rdot (rrow2 q) v)
+theorem rnorm_rev (a b c d : Int) : rnorm (rrev (a,b,c,d))=rnorm (a,b,c,d) := by
+  simp [rnorm,rrev]; grind
+theorem rnorm_product (a b c d e f g h : Int) :
+    rnorm (rprod (a,b,c,d) (e,f,g,h))=rnorm (a,b,c,d)*rnorm (e,f,g,h) := by
+  simp [rnorm,rprod]; grind
+theorem rprod_reverse (a b c d : Int) :
+    rprod (a,b,c,d) (rrev (a,b,c,d))=(rnorm (a,b,c,d),0,0,0) := by
+  simp [rprod,rrev,rnorm]; grind
+theorem rrows_sign (a b c d : Int) :
+    rrow0 (rneg (a,b,c,d))=rrow0 (a,b,c,d) ∧
+    rrow1 (rneg (a,b,c,d))=rrow1 (a,b,c,d) ∧
+    rrow2 (rneg (a,b,c,d))=rrow2 (a,b,c,d) := by
+  simp [rrow0,rrow1,rrow2,rneg]; grind
+theorem rrow0_norm (a b c d : Int) :
+    rdot (rrow0 (a,b,c,d)) (rrow0 (a,b,c,d))=rnorm (a,b,c,d)^2 := by
+  simp [rdot,rrow0,rnorm]; grind
+theorem rrow1_norm (a b c d : Int) :
+    rdot (rrow1 (a,b,c,d)) (rrow1 (a,b,c,d))=rnorm (a,b,c,d)^2 := by
+  simp [rdot,rrow1,rnorm]; grind
+theorem rrow2_norm (a b c d : Int) :
+    rdot (rrow2 (a,b,c,d)) (rrow2 (a,b,c,d))=rnorm (a,b,c,d)^2 := by
+  simp [rdot,rrow2,rnorm]; grind
+theorem rrows01_orthogonal (a b c d : Int) :
+    rdot (rrow0 (a,b,c,d)) (rrow1 (a,b,c,d))=0 := by
+  simp [rdot,rrow0,rrow1]; grind
+theorem rrows02_orthogonal (a b c d : Int) :
+    rdot (rrow0 (a,b,c,d)) (rrow2 (a,b,c,d))=0 := by
+  simp [rdot,rrow0,rrow2]; grind
+theorem rrows12_orthogonal (a b c d : Int) :
+    rdot (rrow1 (a,b,c,d)) (rrow2 (a,b,c,d))=0 := by
+  simp [rdot,rrow1,rrow2]; grind
+def rdet (q : Rotor) : Int :=
+  let (a,b,c) := rrow0 q
+  let (d,e,f) := rrow1 q
+  let (g,h,i) := rrow2 q
+  a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g)
+theorem rdet_norm (a b c d : Int) : rdet (a,b,c,d)=rnorm (a,b,c,d)^3 := by
+  simp [rdet,rrow0,rrow1,rrow2,rnorm]; grind
+theorem raction_composition (a b c d e f g h x y z : Int) :
+    raction (rprod (a,b,c,d) (e,f,g,h)) (x,y,z)=
+      raction (a,b,c,d) (raction (e,f,g,h) (x,y,z)) := by
+  simp [raction,rprod,rrow0,rrow1,rrow2,rdot]; grind
+theorem raction_sign (a b c d x y z : Int) :
+    raction (rneg (a,b,c,d)) (x,y,z)=raction (a,b,c,d) (x,y,z) := by
+  obtain ⟨h0,h1,h2⟩ := rrows_sign a b c d
+  simp only [raction,h0,h1,h2]
+theorem raction_inverse (a b c d x y z : Int) :
+    raction (rrev (a,b,c,d)) (raction (a,b,c,d) (x,y,z)) =
+      (rnorm (a,b,c,d)^2*x,rnorm (a,b,c,d)^2*y,rnorm (a,b,c,d)^2*z) := by
+  simp [raction,rrev,rrow0,rrow1,rrow2,rnorm,rdot]; grind
+
+-- Closed eight-mask coefficient reduction from the inherited kernel.
+-- Kernel reduction in each change fixes the literal XOR index and sign;
+-- only zero terms of the two exact finite sums are subsequently removed.
+theorem productCoeff3_0 (f g : Nat → Int) :
+    productCoeff f g 0 3 0 = (1:Int)*f 0*g 0+(1:Int)*f 1*g 1+(1:Int)*f 2*g 2+(-1:Int)*f 3*g 3+(1:Int)*f 4*g 4+(-1:Int)*f 5*g 5+(-1:Int)*f 6*g 6+(-1:Int)*f 7*g 7 := by
+  change (((((((((0:Int)+(((((((((0:Int)+((1:Int)*f 0*g 0))+(0))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+((1:Int)*f 1*g 1))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+((1:Int)*f 2*g 2))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+((-1:Int)*f 3*g 3))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+((1:Int)*f 4*g 4))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 5*g 5))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 6*g 6))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 7*g 7))) = _
+  simp only [Int.zero_add,Int.add_zero]
+theorem productCoeff3_1 (f g : Nat → Int) :
+    productCoeff f g 0 3 1 = (1:Int)*f 0*g 1+(1:Int)*f 1*g 0+(-1:Int)*f 2*g 3+(1:Int)*f 3*g 2+(-1:Int)*f 4*g 5+(1:Int)*f 5*g 4+(-1:Int)*f 6*g 7+(-1:Int)*f 7*g 6 := by
+  change (((((((((0:Int)+(((((((((0:Int)+(0))+((1:Int)*f 0*g 1))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+((1:Int)*f 1*g 0))+(0))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+((-1:Int)*f 2*g 3))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+((1:Int)*f 3*g 2))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 4*g 5))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+((1:Int)*f 5*g 4))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 6*g 7)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 7*g 6))+(0))) = _
+  simp only [Int.zero_add,Int.add_zero]
+theorem productCoeff3_2 (f g : Nat → Int) :
+    productCoeff f g 0 3 2 = (1:Int)*f 0*g 2+(1:Int)*f 1*g 3+(1:Int)*f 2*g 0+(-1:Int)*f 3*g 1+(-1:Int)*f 4*g 6+(1:Int)*f 5*g 7+(1:Int)*f 6*g 4+(1:Int)*f 7*g 5 := by
+  change (((((((((0:Int)+(((((((((0:Int)+(0))+(0))+((1:Int)*f 0*g 2))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+((1:Int)*f 1*g 3))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+((1:Int)*f 2*g 0))+(0))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+((-1:Int)*f 3*g 1))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 4*g 6))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 5*g 7)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+((1:Int)*f 6*g 4))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 7*g 5))+(0))+(0))) = _
+  simp only [Int.zero_add,Int.add_zero]
+theorem productCoeff3_3 (f g : Nat → Int) :
+    productCoeff f g 0 3 3 = (1:Int)*f 0*g 3+(1:Int)*f 1*g 2+(-1:Int)*f 2*g 1+(1:Int)*f 3*g 0+(1:Int)*f 4*g 7+(-1:Int)*f 5*g 6+(1:Int)*f 6*g 5+(1:Int)*f 7*g 4 := by
+  change (((((((((0:Int)+(((((((((0:Int)+(0))+(0))+(0))+((1:Int)*f 0*g 3))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+((1:Int)*f 1*g 2))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+((-1:Int)*f 2*g 1))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+((1:Int)*f 3*g 0))+(0))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 4*g 7)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 5*g 6))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 6*g 5))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+((1:Int)*f 7*g 4))+(0))+(0))+(0))) = _
+  simp only [Int.zero_add,Int.add_zero]
+theorem productCoeff3_4 (f g : Nat → Int) :
+    productCoeff f g 0 3 4 = (1:Int)*f 0*g 4+(1:Int)*f 1*g 5+(1:Int)*f 2*g 6+(-1:Int)*f 3*g 7+(1:Int)*f 4*g 0+(-1:Int)*f 5*g 1+(-1:Int)*f 6*g 2+(-1:Int)*f 7*g 3 := by
+  change (((((((((0:Int)+(((((((((0:Int)+(0))+(0))+(0))+(0))+((1:Int)*f 0*g 4))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 1*g 5))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 2*g 6))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 3*g 7)))+(((((((((0:Int)+((1:Int)*f 4*g 0))+(0))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+((-1:Int)*f 5*g 1))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+((-1:Int)*f 6*g 2))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+((-1:Int)*f 7*g 3))+(0))+(0))+(0))+(0))) = _
+  simp only [Int.zero_add,Int.add_zero]
+theorem productCoeff3_5 (f g : Nat → Int) :
+    productCoeff f g 0 3 5 = (1:Int)*f 0*g 5+(1:Int)*f 1*g 4+(-1:Int)*f 2*g 7+(1:Int)*f 3*g 6+(-1:Int)*f 4*g 1+(1:Int)*f 5*g 0+(-1:Int)*f 6*g 3+(-1:Int)*f 7*g 2 := by
+  change (((((((((0:Int)+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 0*g 5))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+((1:Int)*f 1*g 4))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 2*g 7)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 3*g 6))+(0)))+(((((((((0:Int)+(0))+((-1:Int)*f 4*g 1))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+((1:Int)*f 5*g 0))+(0))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+((-1:Int)*f 6*g 3))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+((-1:Int)*f 7*g 2))+(0))+(0))+(0))+(0))+(0))) = _
+  simp only [Int.zero_add,Int.add_zero]
+theorem productCoeff3_6 (f g : Nat → Int) :
+    productCoeff f g 0 3 6 = (1:Int)*f 0*g 6+(1:Int)*f 1*g 7+(1:Int)*f 2*g 4+(-1:Int)*f 3*g 5+(-1:Int)*f 4*g 2+(1:Int)*f 5*g 3+(1:Int)*f 6*g 0+(1:Int)*f 7*g 1 := by
+  change (((((((((0:Int)+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 0*g 6))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 1*g 7)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+((1:Int)*f 2*g 4))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 3*g 5))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+((-1:Int)*f 4*g 2))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+((1:Int)*f 5*g 3))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+((1:Int)*f 6*g 0))+(0))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+((1:Int)*f 7*g 1))+(0))+(0))+(0))+(0))+(0))+(0))) = _
+  simp only [Int.zero_add,Int.add_zero]
+theorem productCoeff3_7 (f g : Nat → Int) :
+    productCoeff f g 0 3 7 = (1:Int)*f 0*g 7+(1:Int)*f 1*g 6+(-1:Int)*f 2*g 5+(1:Int)*f 3*g 4+(1:Int)*f 4*g 3+(-1:Int)*f 5*g 2+(1:Int)*f 6*g 1+(1:Int)*f 7*g 0 := by
+  change (((((((((0:Int)+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 0*g 7)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+(0))+((1:Int)*f 1*g 6))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+(0))+((-1:Int)*f 2*g 5))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+(0))+((1:Int)*f 3*g 4))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+(0))+((1:Int)*f 4*g 3))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+(0))+((-1:Int)*f 5*g 2))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+(0))+((1:Int)*f 6*g 1))+(0))+(0))+(0))+(0))+(0))+(0)))+(((((((((0:Int)+((1:Int)*f 7*g 0))+(0))+(0))+(0))+(0))+(0))+(0))+(0))) = _
+  simp only [Int.zero_add,Int.add_zero]
+
+def rvector (v : Int × Int × Int) (i : Nat) : Int :=
+  let (x,y,z) := v
+  if i=1 then x else if i=2 then y else if i=4 then z else 0
+def rleft (q : Rotor) (v : Int × Int × Int) (i : Nat) : Int :=
+  let (a,b,c,d) := q
+  let (x,y,z) := v
+  if i=1 then a*x-d*y+c*z else
+  if i=2 then a*y+d*x-b*z else
+  if i=4 then a*z-c*x+b*y else
+  if i=7 then -d*z-c*y-b*x else 0
+theorem rprod_coeff0 (a b c d e f g h : Int) :
+    productCoeff (rblade (a,b,c,d)) (rblade (e,f,g,h)) 0 3 0 =
+      rblade (rprod (a,b,c,d) (e,f,g,h)) 0 := by
+  rw [productCoeff3_0]
+  simp [rblade,rprod] <;> grind
+theorem rleft_coeff0 (a b c d x y z : Int) :
+    productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 0 =
+      rleft (a,b,c,d) (x,y,z) 0 := by
+  rw [productCoeff3_0]
+  simp [rblade,rvector,rleft] <;> grind
+theorem rprod_coeff1 (a b c d e f g h : Int) :
+    productCoeff (rblade (a,b,c,d)) (rblade (e,f,g,h)) 0 3 1 =
+      rblade (rprod (a,b,c,d) (e,f,g,h)) 1 := by
+  rw [productCoeff3_1]
+  simp [rblade,rprod] <;> grind
+theorem rleft_coeff1 (a b c d x y z : Int) :
+    productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 1 =
+      rleft (a,b,c,d) (x,y,z) 1 := by
+  rw [productCoeff3_1]
+  simp [rblade,rvector,rleft] <;> grind
+theorem rprod_coeff2 (a b c d e f g h : Int) :
+    productCoeff (rblade (a,b,c,d)) (rblade (e,f,g,h)) 0 3 2 =
+      rblade (rprod (a,b,c,d) (e,f,g,h)) 2 := by
+  rw [productCoeff3_2]
+  simp [rblade,rprod] <;> grind
+theorem rleft_coeff2 (a b c d x y z : Int) :
+    productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 2 =
+      rleft (a,b,c,d) (x,y,z) 2 := by
+  rw [productCoeff3_2]
+  simp [rblade,rvector,rleft] <;> grind
+theorem rprod_coeff3 (a b c d e f g h : Int) :
+    productCoeff (rblade (a,b,c,d)) (rblade (e,f,g,h)) 0 3 3 =
+      rblade (rprod (a,b,c,d) (e,f,g,h)) 3 := by
+  rw [productCoeff3_3]
+  simp [rblade,rprod] <;> grind
+theorem rleft_coeff3 (a b c d x y z : Int) :
+    productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 3 =
+      rleft (a,b,c,d) (x,y,z) 3 := by
+  rw [productCoeff3_3]
+  simp [rblade,rvector,rleft] <;> grind
+theorem rprod_coeff4 (a b c d e f g h : Int) :
+    productCoeff (rblade (a,b,c,d)) (rblade (e,f,g,h)) 0 3 4 =
+      rblade (rprod (a,b,c,d) (e,f,g,h)) 4 := by
+  rw [productCoeff3_4]
+  simp [rblade,rprod] <;> grind
+theorem rleft_coeff4 (a b c d x y z : Int) :
+    productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 4 =
+      rleft (a,b,c,d) (x,y,z) 4 := by
+  rw [productCoeff3_4]
+  simp [rblade,rvector,rleft] <;> grind
+theorem rprod_coeff5 (a b c d e f g h : Int) :
+    productCoeff (rblade (a,b,c,d)) (rblade (e,f,g,h)) 0 3 5 =
+      rblade (rprod (a,b,c,d) (e,f,g,h)) 5 := by
+  rw [productCoeff3_5]
+  simp [rblade,rprod] <;> grind
+theorem rleft_coeff5 (a b c d x y z : Int) :
+    productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 5 =
+      rleft (a,b,c,d) (x,y,z) 5 := by
+  rw [productCoeff3_5]
+  simp [rblade,rvector,rleft] <;> grind
+theorem rprod_coeff6 (a b c d e f g h : Int) :
+    productCoeff (rblade (a,b,c,d)) (rblade (e,f,g,h)) 0 3 6 =
+      rblade (rprod (a,b,c,d) (e,f,g,h)) 6 := by
+  rw [productCoeff3_6]
+  simp [rblade,rprod] <;> grind
+theorem rleft_coeff6 (a b c d x y z : Int) :
+    productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 6 =
+      rleft (a,b,c,d) (x,y,z) 6 := by
+  rw [productCoeff3_6]
+  simp [rblade,rvector,rleft] <;> grind
+theorem rprod_coeff7 (a b c d e f g h : Int) :
+    productCoeff (rblade (a,b,c,d)) (rblade (e,f,g,h)) 0 3 7 =
+      rblade (rprod (a,b,c,d) (e,f,g,h)) 7 := by
+  rw [productCoeff3_7]
+  simp [rblade,rprod] <;> grind
+theorem rleft_coeff7 (a b c d x y z : Int) :
+    productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 7 =
+      rleft (a,b,c,d) (x,y,z) 7 := by
+  rw [productCoeff3_7]
+  simp [rblade,rvector,rleft] <;> grind
+theorem rsandwich_coeff0 (a b c d x y z : Int) :
+    productCoeff (fun i => productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 i)
+       (rblade (rrev (a,b,c,d))) 0 3 0 =
+       rvector (raction (a,b,c,d) (x,y,z)) 0 := by
+  rw [productCoeff3_0]
+  simp only [rleft_coeff0,rleft_coeff1,rleft_coeff2,rleft_coeff3,rleft_coeff4,rleft_coeff5,rleft_coeff6,rleft_coeff7]
+  simp [rleft,rblade,rrev,rvector,raction,rdot,rrow0,rrow1,rrow2] <;> grind
+theorem rsandwich_coeff1 (a b c d x y z : Int) :
+    productCoeff (fun i => productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 i)
+       (rblade (rrev (a,b,c,d))) 0 3 1 =
+       rvector (raction (a,b,c,d) (x,y,z)) 1 := by
+  rw [productCoeff3_1]
+  simp only [rleft_coeff0,rleft_coeff1,rleft_coeff2,rleft_coeff3,rleft_coeff4,rleft_coeff5,rleft_coeff6,rleft_coeff7]
+  simp [rleft,rblade,rrev,rvector,raction,rdot,rrow0,rrow1,rrow2] <;> grind
+theorem rsandwich_coeff2 (a b c d x y z : Int) :
+    productCoeff (fun i => productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 i)
+       (rblade (rrev (a,b,c,d))) 0 3 2 =
+       rvector (raction (a,b,c,d) (x,y,z)) 2 := by
+  rw [productCoeff3_2]
+  simp only [rleft_coeff0,rleft_coeff1,rleft_coeff2,rleft_coeff3,rleft_coeff4,rleft_coeff5,rleft_coeff6,rleft_coeff7]
+  simp [rleft,rblade,rrev,rvector,raction,rdot,rrow0,rrow1,rrow2] <;> grind
+theorem rsandwich_coeff3 (a b c d x y z : Int) :
+    productCoeff (fun i => productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 i)
+       (rblade (rrev (a,b,c,d))) 0 3 3 =
+       rvector (raction (a,b,c,d) (x,y,z)) 3 := by
+  rw [productCoeff3_3]
+  simp only [rleft_coeff0,rleft_coeff1,rleft_coeff2,rleft_coeff3,rleft_coeff4,rleft_coeff5,rleft_coeff6,rleft_coeff7]
+  simp [rleft,rblade,rrev,rvector,raction,rdot,rrow0,rrow1,rrow2] <;> grind
+theorem rsandwich_coeff4 (a b c d x y z : Int) :
+    productCoeff (fun i => productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 i)
+       (rblade (rrev (a,b,c,d))) 0 3 4 =
+       rvector (raction (a,b,c,d) (x,y,z)) 4 := by
+  rw [productCoeff3_4]
+  simp only [rleft_coeff0,rleft_coeff1,rleft_coeff2,rleft_coeff3,rleft_coeff4,rleft_coeff5,rleft_coeff6,rleft_coeff7]
+  simp [rleft,rblade,rrev,rvector,raction,rdot,rrow0,rrow1,rrow2] <;> grind
+theorem rsandwich_coeff5 (a b c d x y z : Int) :
+    productCoeff (fun i => productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 i)
+       (rblade (rrev (a,b,c,d))) 0 3 5 =
+       rvector (raction (a,b,c,d) (x,y,z)) 5 := by
+  rw [productCoeff3_5]
+  simp only [rleft_coeff0,rleft_coeff1,rleft_coeff2,rleft_coeff3,rleft_coeff4,rleft_coeff5,rleft_coeff6,rleft_coeff7]
+  simp [rleft,rblade,rrev,rvector,raction,rdot,rrow0,rrow1,rrow2] <;> grind
+theorem rsandwich_coeff6 (a b c d x y z : Int) :
+    productCoeff (fun i => productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 i)
+       (rblade (rrev (a,b,c,d))) 0 3 6 =
+       rvector (raction (a,b,c,d) (x,y,z)) 6 := by
+  rw [productCoeff3_6]
+  simp only [rleft_coeff0,rleft_coeff1,rleft_coeff2,rleft_coeff3,rleft_coeff4,rleft_coeff5,rleft_coeff6,rleft_coeff7]
+  simp [rleft,rblade,rrev,rvector,raction,rdot,rrow0,rrow1,rrow2] <;> grind
+theorem rsandwich_coeff7 (a b c d x y z : Int) :
+    productCoeff (fun i => productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 i)
+       (rblade (rrev (a,b,c,d))) 0 3 7 =
+       rvector (raction (a,b,c,d) (x,y,z)) 7 := by
+  rw [productCoeff3_7]
+  simp only [rleft_coeff0,rleft_coeff1,rleft_coeff2,rleft_coeff3,rleft_coeff4,rleft_coeff5,rleft_coeff6,rleft_coeff7]
+  simp [rleft,rblade,rrev,rvector,raction,rdot,rrow0,rrow1,rrow2] <;> grind
+theorem rprod_all_coefficients (a b c d e f g u : Int) (k : Fin 8) :
+    productCoeff (rblade (a,b,c,d)) (rblade (e,f,g,u)) 0 3 k.val = rblade (rprod (a,b,c,d) (e,f,g,u)) k.val := by
+  have hk : k.val=0 ∨ k.val=1 ∨ k.val=2 ∨ k.val=3 ∨ k.val=4 ∨ k.val=5 ∨ k.val=6 ∨ k.val=7 := by omega
+  rcases hk with h|h|h|h|h|h|h|h <;> rw [h] <;> first
+    | exact rprod_coeff0 a b c d e f g u
+    | exact rprod_coeff1 a b c d e f g u
+    | exact rprod_coeff2 a b c d e f g u
+    | exact rprod_coeff3 a b c d e f g u
+    | exact rprod_coeff4 a b c d e f g u
+    | exact rprod_coeff5 a b c d e f g u
+    | exact rprod_coeff6 a b c d e f g u
+    | exact rprod_coeff7 a b c d e f g u
+theorem rsandwich_all_coefficients (a b c d x y z : Int) (k : Fin 8) :
+    productCoeff (fun i => productCoeff (rblade (a,b,c,d)) (rvector (x,y,z)) 0 3 i) (rblade (rrev (a,b,c,d))) 0 3 k.val = rvector (raction (a,b,c,d) (x,y,z)) k.val := by
+  have hk : k.val=0 ∨ k.val=1 ∨ k.val=2 ∨ k.val=3 ∨ k.val=4 ∨ k.val=5 ∨ k.val=6 ∨ k.val=7 := by omega
+  rcases hk with h|h|h|h|h|h|h|h <;> rw [h] <;> first
+    | exact rsandwich_coeff0 a b c d x y z
+    | exact rsandwich_coeff1 a b c d x y z
+    | exact rsandwich_coeff2 a b c d x y z
+    | exact rsandwich_coeff3 a b c d x y z
+    | exact rsandwich_coeff4 a b c d x y z
+    | exact rsandwich_coeff5 a b c d x y z
+    | exact rsandwich_coeff6 a b c d x y z
+    | exact rsandwich_coeff7 a b c d x y z
 end MathKit.Sl2Clifford
