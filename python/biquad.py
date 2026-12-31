@@ -27,7 +27,9 @@ def biquad(kind,f0,q):
     rho=sqrt(a2) if delta<0 else (abs(a1)+sqrt(delta))/2
     if not 0<=rho: raise ValueError('Unresolved pole stability')
     if not rho+1e-12<1: raise ValueError('Unresolved pole stability')
-    return dict(kind=kind,f0=f0,q=q,b=b,a1=a1,a2=a2,rho=rho)
+    rho_bound=max(rho,(abs(a1)+sqrt(max(0.,delta+64*2**-52)))/2)+1e-12
+    if not rho_bound<1: raise ValueError('Unresolved pole bound')
+    return dict(kind=kind,f0=f0,q=q,b=b,a1=a1,a2=a2,rho=rho,rhoBound=rho_bound)
 def section(spec):
     if not isinstance(spec,(list,tuple)) or len(spec)!=3: raise ValueError('Expected [kind,f0,Q]')
     return biquad(*spec)
@@ -69,12 +71,12 @@ def cascade_response(specs,f):
     return dict(re=re,im=im,magnitude=mag,phase=atan2(im,re) if defined else None,groupDelay=delay if defined else None)
 def biquad_metrics(kind,f0,q,n=8192,tolerance=1e-6):
     c=biquad(kind,f0,q);count(n,3,LENGTH);bound(tolerance,1e-12,1)
-    h=_run([1.]+[0.]*n,c);energy=fsum(x*x for x in h[:n]);rho=c['rho']+1e-12
+    h=_run([1.]+[0.]*n,c);energy=fsum(x*x for x in h[:n]);rho=c['rhoBound']
     k=abs(h[n])+rho*abs(h[n-1]);r=rho*rho;l1=k/(1-rho)**2;l2=k*k*(1+r)/(1-r)**3
     return dict(impulse=h[:n],noiseGain=energy,noiseGainUpper=energy+l2,tailL1=l1,tailEnergy=l2,
                 settled=l1<=tolerance,enbwUnitCycles=energy/2,enbwUnitCyclesUpper=(energy+l2)/2)
 def filtered_lock_in(x,f,phase,specs):
-    cs=sections(specs)
+    cs=sections(specs);f=bound(f,-.5,.5)
     if f==0 or abs(f)==.5: raise ValueError('Quadrature calibration excludes DC/Nyquist')
     if any(c['kind']!='lowpass' for c in cs): raise ValueError('Lock-in requires unit-DC low-pass sections')
     r=lock_in(x,f,phase,1);a,b=r['mixedX'],r['mixedY']

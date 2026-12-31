@@ -17,7 +17,9 @@ export function biquad(kind,f0,q){
   const delta=a1*a1-4*a2;
   const rho=delta<0?Math.sqrt(a2):(Math.abs(a1)+Math.sqrt(delta))/2;
   if(!(rho>=0&&rho+1e-12<1))throw new RangeError('Unresolved pole stability');
-  return {kind,f0,q,b,a1,a2,rho};
+  const rhoBound=Math.max(rho, (Math.abs(a1)+Math.sqrt(Math.max(0,delta+64*Number.EPSILON)))/2)+1e-12;
+  if(!(rhoBound<1))throw new RangeError('Unresolved pole bound');
+  return {kind,f0,q,b,a1,a2,rho,rhoBound};
 }
 function section(spec){if(!Array.isArray(spec)||spec.length!==3)throw new RangeError('Expected [kind,f0,Q]');return biquad(...spec);}
 function run(x,c){
@@ -62,7 +64,7 @@ export function biquadMetrics(kind,f0,q,n=8192,tolerance=1e-6){
   const c=biquad(kind,f0,q);count(n,3,LENGTH);bound(tolerance,1e-12,1);
   const input=Array(n+1).fill(0);input[0]=1;const h=run(input,c),energy=sum(h.slice(0,n).map(x=>x*x));
   // Bound remaining exact recurrence given these stored tail states.
-  const rho=c.rho+1e-12,k=Math.abs(h[n])+rho*Math.abs(h[n-1]),r=rho*rho;
+  const rho=c.rhoBound,k=Math.abs(h[n])+rho*Math.abs(h[n-1]),r=rho*rho;
   const l1Tail=k/(1-rho)**2,l2Tail=k*k*(1+r)/(1-r)**3;
   return {impulse:h.slice(0,n),noiseGain:energy,noiseGainUpper:energy+l2Tail,
     tailL1:l1Tail,tailEnergy:l2Tail,settled:l1Tail<=tolerance,
