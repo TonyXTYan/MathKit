@@ -21,7 +21,7 @@ test('exact Taylor and independent symmetric eigen references',()=>{
 test('stored-product cancellation and guarded domain',()=>{
  const b=1+2*Number.EPSILON,r=lanczos([[1,b],[b,b*b]],[b,-1],2)
  assert.equal(r.stopReason,'near-breakdown');assert(r.residualNormsScaled[0]>0);assert(Math.abs(r.residualNormsScaled[0]/2.693852775507012e-17-1)<1e-12)
- const e=lanczos([[1,1e-100],[1e-100,1]],[1,0],2);assert.equal(e.residualNormsScaled[0],1e-100)
+ const e=lanczos([[1,1e-100],[1e-100,1]],[1,0],2);assert.equal(e.residualNormsScaled[0],1e-100);assert.throws(()=>lanczos([[1,1e-100],[1e-100,1]],[1,1e-100],2),/tiny Krylov product/)
  assert.equal(lanczos([[2,0],[0,3]],[1,0],2).stopReason,'computed-zero-residual')
  for(const args of [[[[1]],1,1,3],[[[1]],1,3,3],[[[1]],0,2,13],[[[true]],0,2,1],[Array(1),0,2,1]])assert.throws(()=>exp(...args))
  for(const args of [[[[1,2],[3,1]],[1,0],2],[[[1]],[0],1],[[[1]],[1],2],[[[1,0],[0,1e-101]],[1,0],2],[[[1]],[true],1]])assert.throws(()=>lanczos(...args))

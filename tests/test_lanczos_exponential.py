@@ -29,6 +29,7 @@ class MatrixDepthTest(unittest.TestCase):
         b=1+2*sys.float_info.epsilon;r=lanczos([[1,b],[b,b*b]],[b,-1],2)
         self.assertEqual(r['stopReason'],'near-breakdown');self.assertGreater(r['residualNormsScaled'][0],0);self.assertAlmostEqual(r['residualNormsScaled'][0]/2.693852775507012e-17,1,12)
         self.assertEqual(lanczos([[1,1e-100],[1e-100,1]],[1,0],2)['residualNormsScaled'][0],1e-100)
+        with self.assertRaisesRegex(ValueError,'tiny Krylov product'):lanczos([[1,1e-100],[1e-100,1]],[1,1e-100],2)
         self.assertEqual(lanczos([[2,0],[0,3]],[1,0],2)['stopReason'],'computed-zero-residual')
         for args in [([[1]],1,1,3),([[1]],1,3,3),([[1]],0,2,13),([[True]],0,2,1)]:
             with self.assertRaises(ValueError):exp(*args)

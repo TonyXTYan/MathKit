@@ -105,6 +105,7 @@ mod tests {
   let b=1.+2.*f64::EPSILON;let r=symmetric_lanczos(&vec![vec![1.,b],vec![b,b*b]],&[b,-1.],2).unwrap();
   assert_eq!(r.stop_reason,"near-breakdown");assert!((r.residual_norms_scaled[0]/2.693852775507012e-17-1.).abs()<1e-12);
   assert_eq!(symmetric_lanczos(&vec![vec![1.,1e-100],vec![1e-100,1.]],&[1.,0.],2).unwrap().residual_norms_scaled[0],1e-100);
+  assert_eq!(symmetric_lanczos(&vec![vec![1.,1e-100],vec![1e-100,1.]],&[1.,1e-100],2).unwrap_err(),"unresolved tiny Krylov product");
   assert_eq!(symmetric_lanczos(&vec![vec![2.,0.],vec![0.,3.]],&[1.,0.],2).unwrap().stop_reason,"computed-zero-residual");
   assert!(matrix_exp_taylor(&[vec![1]],1,1,3).is_err());assert!(matrix_exp_taylor(&[vec![1]],1,3,3).is_err());assert!(matrix_exp_taylor(&[vec![1]],0,2,13).is_err());assert!(matrix_exp_taylor(&[vec![i64::MIN]],0,2,1).is_err());
   assert!(symmetric_lanczos(&vec![vec![1.,2.],vec![3.,1.]],&[1.,0.],2).is_err());assert!(symmetric_lanczos(&vec![vec![1.]],&[0.],1).is_err());

@@ -29,10 +29,69 @@ theorem total_shift (f : Nat → Rat) (n : Nat) :
   induction n with
   | zero => simp [total]; grind
   | succ n ih => rw [total,ih,total]; grind
+theorem total_congr (f g : Nat → Rat) (n : Nat) (h : ∀ i<n,f i=g i) :
+    total f n=total g n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [total,total,ih (fun i hi=>h i (by omega)),h n (by omega)]
+theorem total_zero (n : Nat) : total (fun _=>0) n=0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [total,ih]
+theorem total_swap (f : Nat → Nat → Rat) (n m : Nat) :
+    total (fun i=>total (f i) m) n=total (fun j=>total (fun i=>f i j) n) m := by
+  induction n with
+  | zero => simp [total,total_zero]
+  | succ n ih =>
+    rw [total,ih]
+    have he : (fun j=>total (fun i=>f i j) (n+1))=(fun j=>total (fun i=>f i j) n+f n j) := by funext j; rfl
+    rw [he,total_add]
+theorem abs_add_le (a b : Rat) : (a+b).abs≤a.abs+b.abs := by
+  by_cases ha : 0≤a <;> by_cases hb : 0≤b <;> by_cases hc : 0≤a+b
+  all_goals first | rw [Rat.abs_of_nonneg ha] | rw [Rat.abs_of_nonpos (show a≤0 by grind)]
+  all_goals first | rw [Rat.abs_of_nonneg hb] | rw [Rat.abs_of_nonpos (show b≤0 by grind)]
+  all_goals first | rw [Rat.abs_of_nonneg hc] | rw [Rat.abs_of_nonpos (show a+b≤0 by grind)]
+  all_goals grind
+theorem abs_mul_eq (a b : Rat) : (a*b).abs=a.abs*b.abs := by
+  by_cases ha : 0≤a <;> by_cases hb : 0≤b
+  all_goals first | rw [Rat.abs_of_nonneg ha] | rw [Rat.abs_of_nonpos (show a≤0 by grind)]
+  all_goals first | rw [Rat.abs_of_nonneg hb] | rw [Rat.abs_of_nonpos (show b≤0 by grind)]
+  all_goals first | rw [Rat.abs_of_nonneg (show 0≤a*b by grind [Rat.mul_nonneg])] | rw [Rat.abs_of_nonpos (show a*b≤0 by grind [Rat.mul_nonneg])]
+  all_goals grind
+theorem total_abs_le (f : Nat → Rat) (n : Nat) :
+    (total f n).abs≤total (fun i=>(f i).abs) n := by
+  induction n with
+  | zero => simp [total,Rat.abs_zero]
+  | succ n ih =>
+    rw [total,total]
+    have h := abs_add_le (total f n) (f n)
+    grind
 abbrev Mat := Nat → Nat → Rat
 abbrev Vec := Nat → Rat
 def identity : Mat := fun i j => if i=j then 1 else 0
 def mm (n : Nat) (A B : Mat) : Mat := fun i j => total (fun k => A i k*B k j) n
+def rowAbs (n : Nat) (A : Mat) (i : Nat) := total (fun j=>(A i j).abs) n
+theorem row_product_bound (n : Nat) (A B : Mat) (alpha beta : Rat) (i : Nat)
+    (ha : rowAbs n A i≤alpha) (hb : ∀ k<n,rowAbs n B k≤beta) (hbeta : 0≤beta) :
+    rowAbs n (mm n A B) i≤alpha*beta := by
+  unfold rowAbs mm
+  have h1 := total_le (fun j=>(total (fun k=>A i k*B k j) n).abs)
+    (fun j=>total (fun k=>(A i k*B k j).abs) n) n
+    (by intro j _; exact total_abs_le _ _)
+  have h2 : total (fun j=>total (fun k=>(A i k*B k j).abs) n) n =
+      total (fun k=>(A i k).abs*rowAbs n B k) n := by
+    rw [total_swap]
+    apply total_congr
+    intro k _
+    have he : (fun j=>(A i k*B k j).abs)=(fun j=>(A i k).abs*(B k j).abs) := by funext j; exact abs_mul_eq _ _
+    rw [he,total_scale]
+    rfl
+  have h3 := total_le (fun k=>(A i k).abs*rowAbs n B k) (fun k=>beta*(A i k).abs) n
+    (by intro k hk; have hp := Rat.mul_le_mul_of_nonneg_left (hb k hk) (Rat.abs_nonneg (x:=A i k)); grind)
+  rw [total_scale] at h3
+  have h4 := Rat.mul_le_mul_of_nonneg_right ha hbeta
+  unfold rowAbs at h4
+  grind
 def mpow (n : Nat) (A : Mat) : Nat → Mat
   | 0 => identity
   | j+1 => mm n (mpow n A j) A

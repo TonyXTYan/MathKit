@@ -34,6 +34,7 @@ norm2(v)=foldl(hypot,v;init=0.)
     @test r.stopReason=="near-breakdown"
     @test abs(r.residualNormsScaled[1]/2.693852775507012e-17-1)<1e-12
     @test symmetric_lanczos([1. 1e-100;1e-100 1.],[1.,0.],2).residualNormsScaled[1]==1e-100
+    @test_throws ArgumentError symmetric_lanczos([1. 1e-100;1e-100 1.],[1.,1e-100],2)
     @test symmetric_lanczos([2. 0.;0. 3.],[1.,0.],2).stopReason=="computed-zero-residual"
     @test matrix_exp_taylor(Int8[0 1;0 0],UInt8(1),Int16(2),UInt8(4)).matrix==["1" "1/2";"0" "1"]
     for args in ((ones(Int,1,1),1,1,3),(ones(Int,1,1),1,3,3),(ones(Int,1,1),0,2,13),(reshape([true],1,1),0,2,1),(reshape([typemin(Int)],1,1),0,2,1),(reshape([typemax(UInt)],1,1),0,2,1))

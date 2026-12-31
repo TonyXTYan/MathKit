@@ -21,5 +21,6 @@ report=TestReport[Join[Map[VerificationTest[leFixture[#],True]&,lines],
  {VerificationTest[AssociationQ[r]&&r["stopReason"]=="near-breakdown"&&Abs[r["residualNormsScaled"][[1]]/(2.693852775507012*^-17)-1]<10^-12,True],
  VerificationTest[Abs[SymmetricLanczos[{{1.,1.*^-100},{1.*^-100,1.}},{1.,0.},2]["residualNormsScaled"][[1]]/(1.*^-100)-1]<10^-12,True],
  VerificationTest[SymmetricLanczos[{{2.,0.},{0.,3.}},{1.,0.},2]["stopReason"],"computed-zero-residual"],
+ VerificationTest[SymmetricLanczos[{{1.,1.*^-100},{1.*^-100,1.}},{1.,1.*^-100},2],$Failed],
  VerificationTest[MatrixExpTaylor[{{1}},1,3,3],$Failed],VerificationTest[MatrixExpTaylor[{{1}},1,1,3],$Failed],VerificationTest[SymmetricLanczos[{{1,2},{3,1}},{1,0},2],$Failed]}]];
 Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
