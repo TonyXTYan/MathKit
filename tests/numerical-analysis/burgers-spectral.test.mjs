@@ -26,3 +26,9 @@ test('atomic practical refusal, exact supported tiny parameters, zero FFT path',
  assert.throws(()=>rhs(0,[[1e-101,0]],8,0));assert.throws(()=>rhs(0,Array(3),16,0));assert.throws(()=>rhs(0,Array.from({length:3},()=>[0,0]),8,0));
  const tiny=solve(1,[[1e-100,0]],8,0,.001,1);assert.equal(tiny.resolved,true);assert.ok(tiny.fluctuation.some(x=>x!==0));assert.equal(tiny.sampleVisibility,1);assert.ok(tiny.values.every(x=>x===1));
 });
+test('decayed mode preserves representable dissipation and scale-free tail',()=>{
+ const c=Array.from({length:16},(_,i)=>[i===15?1e-100:0,0]),z=solve(0,c,64,1,.001953125,286,286);
+ assert.equal(z.resolved,true);assert.equal(z.fluctuationEnergy,0);assert.equal(z.energyUnderflow,true);assert.equal(z.tailFraction,1);
+ assert.equal(z.dissipation,3.95e-322);assert.equal(z.energyDerivative,-z.dissipation);assert.equal(z.energyBalanceResidual,0);assert.equal(z.frames.at(-1).energyUnderflow,true);
+ near(z.modes.at(-1),[8.811771854856349e-163,0],8.811771854856349e-163,2e-12);
+});

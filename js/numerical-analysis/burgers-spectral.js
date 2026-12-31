@@ -34,16 +34,23 @@ function flux(c,g,n){
  }
  return {convolution,directComponents};
 }
-function energy(c,nu){const e=[],d=[],tail=[];for(let k=1;k<=c.length;k++){
- const [x,y]=c[k-1],terms=[...prod(x,x),...prod(y,y)];e.push(...terms);if(k>Math.floor(2*c.length/3))tail.push(...terms);
- for(const t of terms)d.push(...prod(2*nu*k*k,t));
- }const E=sum(e);return {fluctuationEnergy:E,dissipation:sum(d),tailFraction:E===0?0:sum(tail)/E};
+function energy(c,nu){
+ const scale=maxabs(c.flat());if(scale===0)return {fluctuationEnergy:0,dissipation:0,tailFraction:0,energyUnderflow:false};
+ const q=c.map(p=>p.map(x=>x/scale)),squares=q.map(([x,y])=>sum([...prod(x,x),...prod(y,y)])),en=sum(squares),dn=sum(squares.flatMap((v,i)=>prod((i+1)**2,v)));
+ const fluctuationEnergy=(en*scale)*scale,dissipation=((2*nu*dn)*scale)*scale,tail=c.slice(Math.floor(2*c.length/3)),ts=maxabs(tail.flat());
+ const ratio=ts/scale,tn=ts===0?0:sum(tail.flatMap(p=>p.flatMap(v=>prod(v/ts,v/ts)))),tailFraction=(tn/en*ratio)*ratio;
+ return {fluctuationEnergy,dissipation,tailFraction,energyUnderflow:fluctuationEnergy===0||(nu>0&&dissipation===0)||(ts>0&&tailFraction===0)};
+}
+function energyDerivative(c,d){
+ const scale=maxabs(c.flat()),ds=maxabs(d.flat());if(scale===0||ds===0)return 0;
+ if(scale<1e-150||ds<1e-150){const n=sum(c.flatMap(([x,y],i)=>[...prod(x/scale,d[i][0]/ds),...prod(y/scale,d[i][1]/ds)]));return ((2*n)*scale)*ds;}
+ return sum(c.flatMap(([x,y],i)=>[...prod(2*x,d[i][0]),...prod(2*y,d[i][1])]));
 }
 function state(mean,c,n,nu){
  const g=inverse(c,n),f=flux(c,g,n),peak=maxabs(g.fluctuation),derivative=c.map(([x,y],i)=>{
  const k=i+1,[a,b]=f.convolution[i];return [sum([...prod(mean,k).flatMap(v=>prod(v,y)),...prod(.5*k,b),...prod(nu,-k*k).flatMap(v=>prod(v,x))]),sum([...prod(mean,-k).flatMap(v=>prod(v,x)),...prod(-.5*k,a),...prod(nu,-k*k).flatMap(v=>prod(v,y))])];
  });
- const E=energy(c,nu),actual=sum(c.flatMap(([x,y],i)=>[...prod(2*x,derivative[i][0]),...prod(2*y,derivative[i][1])]));
+ const E=energy(c,nu),actual=energyDerivative(c,derivative);
  return {fftCalls:g.scale===0?0:2,derivative,convolution:f.convolution,directComponents:f.directComponents,fluctuation:g.fluctuation,imaginaryResidual:g.imaginaryResidual,peakFluctuation:peak,...E,energyDerivative:actual,energyBalanceResidual:sum([actual,E.dissipation])};
 }
 export function spectralBurgersRhs(mean,modes,n,nu=0){const z=checked(mean,modes,n,nu);return state(z.mean,z.c,z.n,z.nu);}
@@ -54,7 +61,7 @@ function samples(mean,fluctuation){const values=fluctuation.map(v=>sum([mean,v])
 export function spectralBurgersSolve(mean,modes,n,nu,dt,steps,recordEvery=1){
  const z=checked(mean,modes,n,nu);dt=real(dt,1e-12,.1);steps=integer(steps,0,512);recordEvery=integer(recordEvery,1,512);
  let c=z.c,s=state(mean,c,n,nu),accepted=0,reason=null,frames=[],transforms=s.fftCalls,directComponents=s.directComponents;
- const frame=(k,q,r)=>({step:k,time:k*dt,modes:q,fluctuationEnergy:r.fluctuationEnergy,dissipation:r.dissipation,tailFraction:r.tailFraction,energyBalanceResidual:r.energyBalanceResidual,peakFluctuation:r.peakFluctuation});
+ const frame=(k,q,r)=>({step:k,time:k*dt,modes:q,fluctuationEnergy:r.fluctuationEnergy,dissipation:r.dissipation,tailFraction:r.tailFraction,energyUnderflow:r.energyUnderflow,energyBalanceResidual:r.energyBalanceResidual,peakFluctuation:r.peakFluctuation});
  frames.push(frame(0,c,s));
  for(let i=0;i<steps;i++){
   if(!stepAllowed(c,z,dt,s)){reason='practical step/scale limit';break;}

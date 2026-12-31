@@ -43,3 +43,7 @@ end
  @test spectral_burgers_rhs(0,[(0.,0.)],UInt8(8),0).fftCalls==0
  tiny=spectral_burgers_solve(1,[(1e-100,0.)],8,0,.001,Int8(1));@test tiny.resolved;@test tiny.sampleVisibility==1;@test tiny.values==ones(8)
 end
+
+@testset "decayed mode preserves representable diagnostics" begin
+ c=[(i==16 ? 1e-100 : 0.,0.) for i in 1:16];z=spectral_burgers_solve(0,c,64,1,.001953125,286,286);@test z.resolved;@test z.fluctuationEnergy==0;@test z.energyUnderflow;@test z.tailFraction==1;@test z.dissipation==3.95e-322;@test z.energyDerivative== -z.dissipation;@test z.energyBalanceResidual==0;@test z.frames[end].energyUnderflow;@test abs(z.modes[end][1]/8.811771854856349e-163-1)<2e-12
+end

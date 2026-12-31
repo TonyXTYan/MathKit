@@ -37,4 +37,7 @@ class BurgersTests(unittest.TestCase):
   for c,n in [([[1e-101,0]],8),([[0,0]]*3,8),([[0,0]],8.)]:
    with self.assertRaises(ValueError):rhs(0,c,n,0)
   tiny=solve(1,[[1e-100,0]],8,0,.001,1);self.assertTrue(tiny['resolved']);self.assertEqual(tiny['sampleVisibility'],1);self.assertEqual(tiny['values'],[1]*8)
+ def test_decayed_mode(self):
+  c=[[0,0]]*15+[[1e-100,0]];z=solve(0,c,64,1,.001953125,286,286)
+  self.assertTrue(z['resolved']);self.assertEqual(z['fluctuationEnergy'],0);self.assertTrue(z['energyUnderflow']);self.assertEqual(z['tailFraction'],1);self.assertEqual(z['dissipation'],3.95e-322);self.assertEqual(z['energyDerivative'],-z['dissipation']);self.assertEqual(z['energyBalanceResidual'],0);self.assertTrue(z['frames'][-1]['energyUnderflow']);self.near(z['modes'][-1],[8.811771854856349e-163,0],8.811771854856349e-163,2e-12)
 if __name__=='__main__':unittest.main()

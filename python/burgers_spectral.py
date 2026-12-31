@@ -60,18 +60,22 @@ def flux(c,normal,scale,n):
         convolution.append([exact[0] if need_a else (a*scale)*scale,exact[1] if need_b else (b*scale)*scale])
     return convolution,count
 def energy(c,nu):
-    e=[];d=[];tail=[]
-    for k,(x,y) in enumerate(c,1):
-        t=prod(x,x)+prod(y,y);e.extend(t)
-        if k>2*len(c)//3:tail.extend(t)
-        for v in t:d.extend(prod(2*nu*k*k,v))
-    E=summ(e)
-    return dict(fluctuationEnergy=E,dissipation=summ(d),tailFraction=0. if E==0 else summ(tail)/E)
+    scale=maxabs(v for p in c for v in p)
+    if scale==0:return dict(fluctuationEnergy=0.,dissipation=0.,tailFraction=0.,energyUnderflow=False)
+    q=[[x/scale for x in p] for p in c];sq=[summ(prod(x,x)+prod(y,y)) for x,y in q];en=summ(sq);dn=summ(t for k,v in enumerate(sq,1) for t in prod(k*k,v))
+    E=(en*scale)*scale;D=((2*nu*dn)*scale)*scale;tail=c[2*len(c)//3:];ts=maxabs(v for p in tail for v in p);ratio=ts/scale;tn=0. if ts==0 else summ(t for p in tail for v in p for t in prod(v/ts,v/ts));tf=(tn/en*ratio)*ratio
+    return dict(fluctuationEnergy=E,dissipation=D,tailFraction=tf,energyUnderflow=E==0 or (nu>0 and D==0) or (ts>0 and tf==0))
+def energy_derivative(c,d):
+    scale=maxabs(v for p in c for v in p);ds=maxabs(v for p in d for v in p)
+    if scale==0 or ds==0:return 0.
+    if scale<1e-150 or ds<1e-150:
+        n=summ(v for (x,y),(a,b) in zip(c,d) for v in prod(x/scale,a/ds)+prod(y/scale,b/ds));return ((2*n)*scale)*ds
+    return summ(v for (x,y),(a,b) in zip(c,d) for v in prod(2*x,a)+prod(2*y,b))
 def state(mean,c,n,nu):
     fluct,normal,scale,imag=inverse(c,n);conv,count=flux(c,normal,scale,n);der=[]
     for k,((x,y),(a,b)) in enumerate(zip(c,conv),1):
         der.append([summ([v for w in prod(mean,k) for v in prod(w,y)]+prod(.5*k,b)+[v for w in prod(nu,-k*k) for v in prod(w,x)]),summ([v for w in prod(mean,-k) for v in prod(w,x)]+prod(-.5*k,a)+[v for w in prod(nu,-k*k) for v in prod(w,y)])])
-    E=energy(c,nu);actual=summ(v for (x,y),(a,b) in zip(c,der) for v in prod(2*x,a)+prod(2*y,b))
+    E=energy(c,nu);actual=energy_derivative(c,der)
     return dict(fftCalls=0 if scale==0 else 2,derivative=der,convolution=conv,directComponents=count,fluctuation=fluct,imaginaryResidual=imag,peakFluctuation=maxabs(fluct),**E,energyDerivative=actual,energyBalanceResidual=summ([actual,E['dissipation']]))
 def spectral_burgers_rhs(mean,modes,n,nu=0):
     m,c,n,nu,K=checked(mean,modes,n,nu)
@@ -88,7 +92,7 @@ def samples(mean,fluctuation):
 def spectral_burgers_solve(mean,modes,n,nu,dt,steps,record_every=1):
     z=checked(mean,modes,n,nu);mean,c,n,nu,K=z;dt=real(dt,1e-12,.1);steps=integer(steps,0,512);record_every=integer(record_every,1,512)
     s=state(mean,c,n,nu);accepted=0;reason=None;frames=[];transforms=s['fftCalls'];count=s['directComponents']
-    def frame(k,q,r):return dict(step=k,time=k*dt,modes=q,**{key:r[key] for key in ('fluctuationEnergy','dissipation','tailFraction','energyBalanceResidual','peakFluctuation')})
+    def frame(k,q,r):return dict(step=k,time=k*dt,modes=q,**{key:r[key] for key in ('fluctuationEnergy','dissipation','tailFraction','energyUnderflow','energyBalanceResidual','peakFluctuation')})
     frames.append(frame(0,c,s))
     for i in range(steps):
         if not allowed(c,z,dt,s):reason='practical step/scale limit';break

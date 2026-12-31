@@ -64,12 +64,17 @@ function flux(c,normal,scale,n)
  conv,count
 end
 function energy(c,nu)
- e=Float64[];d=Float64[];tail=Float64[]
- for (k,(x,y)) in enumerate(c)
-  t=[prod2(x,x)...,prod2(y,y)...];append!(e,t);k>div(2*length(c),3)&&append!(tail,t)
-  for v in t;append!(d,prod2(2*nu*k*k,v));end
+ scale=maxabs(Iterators.flatten(c));scale==0&&return (fluctuationEnergy=0.,dissipation=0.,tailFraction=0.,energyUnderflow=false)
+ q=[(x/scale,y/scale) for (x,y) in c];sq=[summ((prod2(x,x)...,prod2(y,y)...)) for (x,y) in q];en=summ(sq);dn=summ(t for (k,v) in enumerate(sq) for t in prod2(k*k,v))
+ E=(en*scale)*scale;D=((2*nu*dn)*scale)*scale;tail=c[div(2*length(c),3)+1:end];ts=maxabs(Iterators.flatten(tail));ratio=ts/scale;tn=ts==0 ? 0. : summ(t for p in tail for v in p for t in prod2(v/ts,v/ts));tf=(tn/en*ratio)*ratio
+ (fluctuationEnergy=E,dissipation=D,tailFraction=tf,energyUnderflow=(E==0||(nu>0&&D==0)||(ts>0&&tf==0)))
+end
+function energy_derivative(c,d)
+ scale=maxabs(Iterators.flatten(c));ds=maxabs(Iterators.flatten(d));(scale==0||ds==0)&&return 0.
+ if scale<1e-150||ds<1e-150
+  n=summ(v for ((x,y),(a,b)) in zip(c,d) for v in (prod2(x/scale,a/ds)...,prod2(y/scale,b/ds)...));return ((2*n)*scale)*ds
  end
- E=summ(e);(fluctuationEnergy=E,dissipation=summ(d),tailFraction=E==0 ? 0. : summ(tail)/E)
+ summ(v for ((x,y),(a,b)) in zip(c,d) for v in (prod2(2*x,a)...,prod2(2*y,b)...))
 end
 function state(mean,c,n,nu)
  fluct,normal,scale,imag=inverse(c,n);conv,count=flux(c,normal,scale,n);der=NTuple{2,Float64}[]
@@ -78,7 +83,7 @@ function state(mean,c,n,nu)
   im=[Float64[v for w in prod2(mean,-k) for v in prod2(w,x)];collect(prod2(-.5*k,a));Float64[v for w in prod2(nu,-k*k) for v in prod2(w,y)]]
   push!(der,(summ(re),summ(im)))
  end
- E=energy(c,nu);actual=summ(v for ((x,y),(a,b)) in zip(c,der) for v in (prod2(2*x,a)...,prod2(2*y,b)...))
+ E=energy(c,nu);actual=energy_derivative(c,der)
  (;fftCalls=scale==0 ? 0 : 2,derivative=der,convolution=conv,directComponents=count,fluctuation=fluct,imaginaryResidual=imag,peakFluctuation=maxabs(fluct),E...,energyDerivative=actual,energyBalanceResidual=summ([actual,E.dissipation]))
 end
 function spectral_burgers_rhs(mean,modes,n,nu=0)
@@ -91,7 +96,7 @@ function samples(mean,fluct)
  values=[summ([mean,v]) for v in fluct];s=maxabs(fluct);vis=s==0 ? 0. : maxabs(summ([v,-mean,-f]) for (v,f) in zip(values,fluct))/s
  (;values,sampleVisibility=vis)
 end
-frame(k,c,r,dt)=(step=k,time=k*dt,modes=c,fluctuationEnergy=r.fluctuationEnergy,dissipation=r.dissipation,tailFraction=r.tailFraction,energyBalanceResidual=r.energyBalanceResidual,peakFluctuation=r.peakFluctuation)
+frame(k,c,r,dt)=(step=k,time=k*dt,modes=c,fluctuationEnergy=r.fluctuationEnergy,dissipation=r.dissipation,tailFraction=r.tailFraction,energyUnderflow=r.energyUnderflow,energyBalanceResidual=r.energyBalanceResidual,peakFluctuation=r.peakFluctuation)
 function spectral_burgers_solve(mean,modes,n,nu,dt,steps,recordEvery=1)
  z=checked(mean,modes,n,nu);mean=z.mean;c=z.c;n=z.n;nu=z.nu;dt=realnum(dt,1e-12,.1);steps=integer(steps,0,512);recordEvery=integer(recordEvery,1,512)
  s=state(mean,c,n,nu);accepted=0;reason=nothing;frames=[frame(0,c,s,dt)];transforms=s.fftCalls;count=s.directComponents

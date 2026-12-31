@@ -22,6 +22,7 @@ tests=Join[{VerificationTest[Length[rows],96]},Table[VerificationTest[rowTest[ro
  VerificationTest[near[Last[SpectralBurgersRhs[1.*^-100,Join[ConstantArray[{0,0},127],{{.1,0}}],512,1.*^-100]["derivative"]],{-1.6384*^-97,-1.28*^-99},1.6384*^-97,2 10^-15],True],
  VerificationTest[SpectralBurgersRhs[0,{{1.*^-101,0}},8,0],$Failed],
  VerificationTest[SpectralBurgersRhs[0,ConstantArray[{0,0},3],8,0],$Failed],
- VerificationTest[Module[{z=SpectralBurgersSolve[1,{{1.*^-100,0}},8,0,.001,1]},z["resolved"]&&z["sampleVisibility"]===1.&&z["values"]===ConstantArray[1.,8]],True]
+ VerificationTest[Module[{z=SpectralBurgersSolve[1,{{1.*^-100,0}},8,0,.001,1]},z["resolved"]&&z["sampleVisibility"]===1.&&z["values"]===ConstantArray[1.,8]],True],
+ VerificationTest[Module[{c=Join[ConstantArray[{0,0},15],{{1.*^-100,0}}],z},z=SpectralBurgersSolve[0,c,64,1,.001953125,286,286];z["resolved"]&&stored[z["fluctuationEnergy"]]==0&&TrueQ[z["energyUnderflow"]]&&z["tailFraction"]===1.&&stored[z["dissipation"]]==80 2^-1074&&stored[z["energyDerivative"]]==-stored[z["dissipation"]]&&stored[z["energyBalanceResidual"]]==0],True]
 }];
 report=TestReport[tests];Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
