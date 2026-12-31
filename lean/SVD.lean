@@ -749,4 +749,48 @@ theorem economy_example_tail : frobeniusSq (fun i j=>wideA i j-svdEntries wideBa
   rw [certified_tail 2 3 2 1 _ _ _ _ economy_example (by decide)]
   simp [total,wideSigma] <;> grind
 
+
+-- A genuine ordered nonnegative spectrum checker over exact rationals,
+-- not only an orthogonal signed diagonal factorization.
+def orderedSpectrumCheck (p : Nat) (sigma : Nat→Rat) : Bool :=
+  (List.range p).all (fun i=>decide (0≤sigma i) &&
+    (List.range p).all (fun j=>decide (i≤j → sigma j≤sigma i)))
+def economySpectralCheck (m n p : Nat) (a u v : MatrixRef Rat) (sigma : Nat→Rat) : Bool :=
+  economyCheck m n p a u v sigma && orderedSpectrumCheck p sigma
+theorem ordered_spectrum_sound (p : Nat) (sigma : Nat→Rat)
+    (h:orderedSpectrumCheck p sigma=true) (i j : Nat) (hi:i<p) (hj:j<p) :
+    0≤sigma i ∧ (i≤j→sigma j≤sigma i) := by
+  unfold orderedSpectrumCheck at h;rw [List.all_eq_true] at h
+  have hh:=h i (List.mem_range.mpr hi);simp only [Bool.and_eq_true] at hh
+  have hh2:=hh.2;rw [List.all_eq_true] at hh2
+  exact ⟨of_decide_eq_true hh.1,of_decide_eq_true (hh2 j (List.mem_range.mpr hj))⟩
+theorem spectral_checker_sound (m n p : Nat) (a u v : MatrixRef Rat) (sigma : Nat→Rat)
+    (h:economySpectralCheck m n p a u v sigma=true) :
+    p=min m n ∧ orthonormal u p m ∧ orthonormal v p n ∧
+    (∀ i<m,∀ j<n,a i j=svdEntries u v sigma p i j) ∧
+    (∀ i<p,∀ j<p,0≤sigma i ∧ (i≤j→sigma j≤sigma i)) := by
+  unfold economySpectralCheck at h;simp only [Bool.and_eq_true] at h
+  have hc:=economy_checker_sound _ _ _ _ _ _ _ h.1
+  exact ⟨hc.1,hc.2.1,hc.2.2.1,hc.2.2.2,fun i hi j hj=>ordered_spectrum_sound _ _ h.2 i j hi hj⟩
+theorem spectral_example : economySpectralCheck 2 3 2 wideA wideBasis wideBasis wideSigma=true := by
+  simp [economySpectralCheck,economy_example,orderedSpectrumCheck,wideSigma,List.range_succ] <;> grind
+def candidatePairs : Nat→Nat
+  | 0=>0
+  | n+1=>candidatePairs n+n
+theorem candidate_pair_count (n : Nat) : 2*candidatePairs n+n=n*n := by
+  induction n with
+  | zero=>decide
+  | succ n ih=>simp only [candidatePairs,Nat.succ_mul,Nat.mul_succ,Nat.mul_add];omega
+theorem candidate_sweep_cap (n sweeps : Nat) (hn:n≤16) (hs:sweeps≤64) :
+    sweeps*candidatePairs n≤7680 := by
+  have hp:=candidate_pair_count n
+  have hpair:candidatePairs n≤120 := by
+    by_cases h:n≤15
+    · have hnn:n*n≤15*15 := Nat.mul_le_mul h h
+      omega
+    · have he:n=16:=by omega
+      subst n;decide
+  exact Nat.mul_le_mul hs hpair
+theorem completion_cap (r p : Nat) (hr:r≤p) (hp:p≤16) : p-r≤16 ∧ r+(p-r)=p := by omega
+
 end MathKit.SVD

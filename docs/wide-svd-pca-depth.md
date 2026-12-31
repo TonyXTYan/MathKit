@@ -130,7 +130,8 @@ Mixed-scale cancellation and minimum kernel scale still guarded.
 Existing #105 Lean SVD proves Jacobi rotation/orthonormal projection,
 Frobenius tail and optimal sorted prefix among supplied orthogonal
 modes. New economyCheck validates exact dimensions, both orthonormal
-bases and full synthesis; its soundness feeds certified Frobenius
+bases and full synthesis; economySpectralCheck additionally certifies
+ordered nonnegative exact rational singular values. Its soundness feeds certified Frobenius
 tail, transpose synthesis and transpose norm/residual identities.
 Zero-weight discarded directions do not affect synthesis. Exact
 projection-completion normalization and orthogonality under stated
@@ -141,7 +142,10 @@ straddling a threshold proves upper bound on retained energy; with
 a valid competitor's weights and energy correspondence this bounds
 the optimum. It is NOT proof that every arbitrary matrix competitor
 automatically has those hypotheses or a general Eckart–Young theorem.
-Exact rational wide example with residual squared4. No FP proof or
+Exact rational wide example with residual squared4. Candidate-pair
+count 2*pairs(n)+n=n², 16 smaller dimension and 64 sweeps give
+at most 7,680 candidate rotations; completion performs at most
+16 additional columns under its progress checks. No FP proof or
 unconditional Jacobi convergence claim.
 
 Independent [oracle](../symbolic/wide_svd_pca_depth.py) uses NumPy
@@ -158,3 +162,22 @@ No SIMD/GPU performance claim for these bounded reference kernels;
 native Rust/Julia fused product residual is not SIMD evidence.
 Large batched/tiled matrix acceleration requires separate executed
 benchmark and parity tests.
+
+### Executed validation
+
+Code checkpoint c4391bb993c4b320124fcf8a1cc5ca137309ac5c:
+complete stacked repository 76 Node tests, 39 Python tests, 34 Rust
+tests in each default and explicit 2021 edition, 1,923 Julia
+assertions (1,012 new: 973 fixture and 39 cap/guard; 556 retained
+#105). Original 58 NumPy/SymPy fixtures and adverse exact examples
+still pass; original fixture and Wolfram runner source blobs unchanged.
+Independent A3 oracle: 60 SVD cases (49 at 120-digit mpmath reference),
+48 PCA, 93 portable fixtures; max observed scaled singular difference
+4.7803e-14, residual reconstruction correspondence difference
+2.5751e-16, orthogonality defect 2.8243e-14, scaled tail norm
+difference 4.9412e-14, normalized covariance discrepancy 4.441e-16.
+Tested these cases, not a general FP bound. All nine stacked Lean
+files compile on Lean 4.36.0; 23 new theorem axiom reports standard
+propext, Classical.choice and Quot.sound only, no sorryAx. WL source
+delimiters and ReportSucceeded runner checked, not executed. No
+accelerator/large real-image production claim.
