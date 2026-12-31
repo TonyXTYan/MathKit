@@ -24,7 +24,7 @@ function mhPrepare(target,proposal){const w=weights(target),n=w.length,p=dist(w)
    let rejected=0;if(delta<=0){A[i][j]=1;K[i][j]=q;}else{A[i][j]=Math.min(1,rev[0]/f[0]);K[i][j]=Math.min(q,rev[0]/p[i]);rejected=delta/p[i];}
    rej.push(rejected);ac[i][j]=gridThreshold(A[i][j]);if(nearGrid(A[i][j]))nearAcceptanceGridBoundaries++;const qp=rows[i].counts[j]/M,ap=ac[i][j]/M;G[i][j]=qp*ap;gridRej.push(qp*(1-ap));if(A[i][j]>0&&ac[i][j]===0)lostAcceptanceBins++;if(rejected>0&&ac[i][j]===M)lostRejectionBins++;
   }
-  K[i][i]=sum(rej);G[i][i]=sum(gridRej);
+  K[i][i]=Math.min(1,sum(rej));G[i][i]=sum(gridRej);
  }
  return {p,rows,A,ac,public:{...inspect(p,K,G),proposal:Q,proposalGridCounts:rows.map(r=>r.counts),acceptance:A,acceptGridCounts:ac,nearBalancePairs,lostProposalBins,lostAcceptanceBins,lostRejectionBins,nearProposalGridBoundaries:rows.reduce((a,r)=>a+r.nearGridBoundaries,0),nearAcceptanceGridBoundaries}};
 }

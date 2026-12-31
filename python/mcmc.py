@@ -32,7 +32,7 @@ def _choose(edges,seed):
         if seed<e:return i
     raise ValueError("grid partition unresolved")
 def _class(p,K):
-    s=[i for i,v in enumerate(p) if v>0];return classify_markov([[K[i][j] for j in s] for i in s])
+    s=[i for i,v in enumerate(p) if v>0];a,b,c=classify_markov([[K[i][j] for j in s] for i in s]);return dict(irreducible=a,period=b,aperiodic=c)
 def _residuals(p,K):
     db=st=row=0.
     for i in range(len(p)):
@@ -71,7 +71,7 @@ def _mh(target,proposal):
             if delta<=0:A[i][j]=1.;K[i][j]=q
             else:A[i][j]=min(1.,rev[0]/f[0]);K[i][j]=min(q,rev[0]/p[i]);rejected=delta/p[i]
             rej.append(rejected);ac[i][j]=_threshold(A[i][j]);ng+=int(_near_grid(A[i][j]));qp=rows[i][2][j]/M;ap=ac[i][j]/M;G[i][j]=qp*ap;grej.append(qp*(1-ap));la+=int(A[i][j]>0 and ac[i][j]==0);lr+=int(rejected>0 and ac[i][j]==M)
-        K[i][i]=math.fsum(rej);G[i][i]=math.fsum(grej)
+        K[i][i]=min(1.,math.fsum(rej));G[i][i]=math.fsum(grej)
     public=dict(**_inspect(p,K,G),proposal=Q,proposalGridCounts=[r[2] for r in rows],acceptance=A,acceptGridCounts=ac,nearBalancePairs=nb,lostProposalBins=lp,lostAcceptanceBins=la,lostRejectionBins=lr,nearProposalGridBoundaries=sum(r[3] for r in rows),nearAcceptanceGridBoundaries=ng)
     return p,rows,ac,public
 def mh_kernel(target,proposal):return _mh(target,proposal)[3]
