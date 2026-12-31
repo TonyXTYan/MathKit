@@ -7,7 +7,7 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { astray, changed } from '../tools/pages/take.mjs';
 import { wrong } from '../tools/pages/site.mjs';
-import { areaOf, guides, html } from '../tools/docs.mjs';
+import { areaOf, faults, guides, html } from '../tools/docs.mjs';
 import { KIT, pictures, root, write } from '../tools/site.mjs';
 
 test('the shared pages are as they were taken, and the README opens with the words of the front page', () => {
@@ -76,6 +76,13 @@ test('formulas in LaTeX become mathematics, in a line and in a block', { skip: !
   }
   assert.match(page, /<code>\$Failed<\/code>/);
   assert.match(page, /<pre class="js">/);
+});
+
+test('a formula that GitHub would show wrongly is found', { skip: !pandoc && 'needs pandoc' }, () => {
+  assert.deepEqual(faults('Take $k_1$, ($h k_1$) and $\\lvert x_i\\rvert$, not `$Failed`.\n\n```math\n\\begin{aligned}\na &= b\n\\\\ c &= d\\,e\n\\end{aligned}\n```\n\n```sh\necho $A$B\n```\n\n$$\na_1 = b\n$$\n\n    echo $A$B\n    echo $C\n\n```sh\r\necho $D$E\r\n```\r\n'), []);
+  for (const wrong of ['$a\\,b$', '$\\{a\\}$', '$(a)_1 + (b)_2$', '$a * b * c$', '$n$th', '2$n$', '($f(x)$)', '$a +\nb$', '$ a$', '$$a\\,b$$', '- one\n\n  ```math\n  a\n  ```', '- ```math\n  a\n  ```', '> ```math\n> a\n> ```',
+    '```math\na \\\\\nb\n```', '```math\r\na \\\\\r\nb\r\n```\r\n', '```math\na\n````\n\nNow $b\\,c$.\n\n```js\nd\n```', '| a |\n| --- |\n| $b\\,c$ |'])
+    assert.ok(faults(`${wrong}\n`).length, wrong);
 });
 
 test('a guide stands under its subject in the map', () => {
