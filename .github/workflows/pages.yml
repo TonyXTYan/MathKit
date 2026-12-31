@@ -1,0 +1,73 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      index_sha: ${{ steps.site.outputs.index_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the whole history, without its files, says when each lab was last changed
+          filter: blob:none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Check the pages # all other tests have run on the pull request
+        run: node --test tests/site.test.mjs
+      - name: Build the site
+        id: site
+        run: |
+          node tools/site.mjs site
+          echo "index_sha=$(sha256sum site/index.html | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Say when Pages is off
+        if: ${{ !github.event.repository.has_pages }}
+        run: echo "::warning::The site is built but not published. Set Settings > Pages > Source to GitHub Actions, then run this workflow again."
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.event.repository.has_pages # off in the settings, there is nowhere to publish: the build says so and stays green
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: See that the new front page is there
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          INDEX_SHA: ${{ needs.build.outputs.index_sha }}
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsSL --max-time 15 "${PAGE_URL%/}/?rev=$GITHUB_SHA" -o index.html &&
+               echo "$INDEX_SHA  index.html" | sha256sum --check; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
