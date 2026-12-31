@@ -1,0 +1,3 @@
+# Exact directed shortest-path certificate backend (#80)
+
+Draft only, partial backend. Bounded nonnegative integer weighted graphs, deterministic Dijkstra with parallel arcs/zero weights and unreachable vertices; independent potential/predecessor-chain verifier establishing exact optimality and unreachability. Actual JS, Rust, Python, Julia, independent symbolic/exact fixtures, Lean finite algorithm/checker and conditional soundness; source-only Wolfram unless runtime available. No production UI or merge. Distinct from #135 capacity-specific residual BFS and #188 planar geometry; no unmerged dependency. Main base 8305d4b12411369bdd72d2cf9403cb0dc15796db.
