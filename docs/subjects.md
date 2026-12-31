@@ -41,5 +41,6 @@ things and says nothing about what comes next.
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 | [Finite simplicial homology and circle degree](../js/topology/simplicial-homology.js) | Geometry and topology | [Exact F2 and signed integer topological certificates](simplicial-homology-degree.md) |
+| [Persistent GF(2) homology](../js/topology/persistent-homology.js) | Geometry and topology | [Exact filtration barcodes and chain witnesses](persistent-homology.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
