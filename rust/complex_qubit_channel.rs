@@ -61,3 +61,26 @@ pub fn qubit_channel_exact(a:&Matrix,k:&[Matrix],scale:i64,other:Option<&Matrix>
  let fid=if let Some(ref b)=second{Some(ChannelFidelity{input:fidelity(&first.input_numerator,first.input_denominator,&b.input_numerator,b.input_denominator)?,output:fidelity(&first.output_numerator,first.output_denominator,&b.output_numerator,b.output_denominator)?})}else{None};
  Ok(Channel{completeness,choi_columns:columns,choi_numerator:choi,choi_denominator:scale,choi_trace_out_numerator:ptr,first,second,fidelity:fid})
 }
+
+#[cfg(test)]mod tests{
+ use super::*;
+ fn parse(x:&str)->Matrix{x.split(';').map(|r|r.split(',').map(|z|{let v:Vec<i64>=z.split(':').map(|v|v.parse().unwrap()).collect();[v[0],v[1]]}).collect()).collect()}
+ fn row(r:&[C])->String{r.iter().map(|z|format!("{}:{}",z[0],z[1])).collect::<Vec<_>>().join(",")}
+ fn mat(a:&Matrix)->String{a.iter().map(|r|row(r)).collect::<Vec<_>>().join(";")}
+ fn mats(a:&[Matrix])->String{a.iter().map(mat).collect::<Vec<_>>().join("!")}
+ fn par(x:Option<bool>)->String{match x{None=>"-",Some(true)=>"1",Some(false)=>"0"}.into()}
+ fn st(q:Option<&State>)->Vec<String>{match q{None=>vec!["-".into()],Some(q)=>vec![mat(&q.input_numerator),q.input_denominator.to_string(),mats(&q.kraus_factors),mat(&q.output_numerator),q.output_denominator.to_string(),mat(&q.choi_action_numerator),par(q.real_parent_parity)]}}
+ fn fid(v:&Fidelity)->Vec<String>{vec![v.overlap.clone(),v.determinant_product.clone(),par(Some(v.exact_zero)),par(Some(v.exact_one))]}
+ fn encode(q:&Channel)->String{let mut out=vec![mat(&q.completeness),mat(&q.choi_columns),mat(&q.choi_numerator),q.choi_denominator.to_string(),mat(&q.choi_trace_out_numerator)];out.extend(st(Some(&q.first)));out.extend(st(q.second.as_ref()));if let Some(f)=q.fidelity.as_ref(){out.extend(fid(&f.input));out.extend(fid(&f.output));}else{out.push("-".into());}out.join("|")}
+ fn value(x:&str)->f64{let mut q=x.split('/');let n=q.next().unwrap().parse::<f64>().unwrap();let d=q.next().unwrap_or("1").parse::<f64>().unwrap();n/d}
+ #[test]fn independent_fixtures(){let lines=include_str!("../tests/fixtures/complex-qubit-channel.tsv");assert_eq!(lines.lines().count(),98);
+  for l in lines.lines(){let v:Vec<_>=l.split('\t').collect();let a=parse(v[1]);let k:Vec<_>=v[2].split('!').map(parse).collect();let b=if v[3]=="-"{None}else{Some(parse(v[3]))};let q=qubit_channel_exact(&a,&k,v[0].parse().unwrap(),b.as_ref()).unwrap();assert_eq!(encode(&q),v[4]);
+   if let Some(f)=q.fidelity{for x in [&f.input,&f.output]{assert!((x.squared_fidelity-value(&x.overlap)-2.0*value(&x.determinant_product).sqrt()).abs()<1e-14);}}
+  }
+ }
+ #[test]fn guards(){let p=parse("1:0;0:0");let i=parse("1:0,0:0;0:0,1:0");assert!(qubit_channel_exact(&p,&[i.clone()],1,Some(&p)).unwrap().fidelity.unwrap().input.exact_one);
+  assert!(qubit_channel_exact(&vec![],&[i.clone()],1,None).is_err());assert!(qubit_channel_exact(&p,&[],1,None).is_err());
+  assert!(qubit_channel_exact(&p,&[i.clone()],2,None).is_err());assert!(qubit_channel_exact(&p,&[i.clone()],0,None).is_err());assert!(qubit_channel_exact(&p,&[i.clone()],401,None).is_err());
+  assert!(qubit_channel_exact(&parse("0:0;0:0"),&[i.clone()],1,None).is_err());assert!(qubit_channel_exact(&parse("6:0;0:0"),&[i.clone()],1,None).is_err());assert!(qubit_channel_exact(&vec![vec![[i64::MIN,0]],vec![[0,0]]],&[i.clone()],1,None).is_err());assert!(qubit_channel_exact(&p,&[i.clone()],1,Some(&parse("0:0;0:0"))).is_err());assert!(qubit_channel_exact(&p,&vec![i;5],5,None).is_err());
+ }
+}
