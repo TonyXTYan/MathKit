@@ -1,0 +1,21 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","ExactQP.wl"}]];
+v[s_]:=StringSplit[s,","];
+int[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+ints[s_]:=int/@v[s];
+mat[s_]:=ints/@StringSplit[s,";"];
+lines=Flatten[Table[Import[FileNameJoin[{DirectoryName[$InputFileName],"numerical-analysis","exact-qp-fixtures-"<>ToString[k]<>".txt"}],"Lines"],{k,2}]];
+tests=Table[Module[{f=StringSplit[line,"|"],kind,q,b,r,x,common,extra},
+ kind=f[[1]];q=mat[f[[2]]];b=ints[f[[3]]];r=If[kind=="b",BoxQuadraticProgram[q,b,ints[f[[4]]],ints[f[[5]]]],SimplexQuadraticProgram[q,b,int[f[[4]]]]];
+ common=r["status"]==f[[6]]&&r["convexityMargin"]==int[f[[7]]]&&TrueQ[r["certificateValid"]];
+ If[f[[6]]=="infeasible",extra=If[kind=="b",r["index"]==int[f[[19]]],True],
+  common=common&&{r["x"],r["gradient"],r["activeState"],r["objective"],r["quadraticEnergy"],r["linearEnergy"],r["patternsChecked"],r["systemsSolved"]}=={v[f[[8]]],v[f[[9]]],v[f[[12]]],f[[13]],f[[14]],f[[15]],int[f[[16]]],int[f[[17]]]};
+  extra=If[kind=="b",{r["lowerMultipliers"],r["upperMultipliers"],r["searchPattern"]}=={v[f[[10]]],v[f[[11]]],v[f[[18]]]}&&TrueQ[BoxQuadraticCertificate[q,b,ints[f[[4]]],ints[f[[5]]],r["x"]]["certificateValid"]],
+   {r["lambda"],r["nonnegativeMultipliers"],r["searchSupport"]}=={f[[10]],v[f[[11]]],If[f[[18]]=="_",{},ints[f[[18]]]]}&&TrueQ[SimplexQuadraticCertificate[q,b,int[f[[4]]],r["x"],r["lambda"]]["certificateValid"]]]];
+ VerificationTest[TrueQ[common&&extra],True]],{line,lines}];
+report=TestReport[Join[tests,{
+ VerificationTest[SimplexQuadraticCertificate[IdentityMatrix[2],{0,0},1,{"1/2","1/2"},"-1/2"]["certificateValid"],True],
+ VerificationTest[SimplexQuadraticCertificate[IdentityMatrix[2],{0,0},1,{"1/2","1/2"},"0"]["certificateValid"],False],
+ VerificationTest[SimplexQuadraticCertificate[IdentityMatrix[2],{0,0},1,{"2/4","1/2"}],$Failed],
+ VerificationTest[SimplexQuadraticCertificate[IdentityMatrix[2],{0,0},1,{"1/999999937","1/999999929"}],$Failed],
+ VerificationTest[SimplexQuadraticProgram[{{0}},{0},1],$Failed]}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];

@@ -79,3 +79,25 @@ pub fn simplex_quadratic_program(a:&[Vec<i64>],b:&[i64],mass:i64)->R<SimplexProg
  Err("no KKT candidate")
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn examples(){let a=vec![vec![2,1],vec![1,2]];match box_quadratic_program(&a,&[-5,1],&[0,0],&[1,4]).unwrap(){BoxProgram::Optimal{result,..}=>assert_eq!(result.certificate.x,vec!["1","0"]),_=>panic!()};match simplex_quadratic_program(&a,&[-5,1],2).unwrap(){SimplexProgram::Optimal{result,..}=>assert_eq!(result.lambda,"1"),_=>panic!()};}}
+#[cfg(test)]mod oracle_tests{
+ use super::*;
+ fn vals(s:&str)->Vec<i64>{s.split(',').map(|v|v.parse().unwrap()).collect()}
+ fn strings(s:&str)->Vec<String>{s.split(',').map(str::to_owned).collect()}
+ fn cert(c:&Certificate,f:&[&str]){assert!(c.certificate_valid&&c.feasible&&c.stationary);assert_eq!(c.convexity_margin,f[6].parse::<i64>().unwrap());assert_eq!(c.x,strings(f[7]));assert_eq!(c.gradient,strings(f[8]));assert_eq!(c.active_state,strings(f[11]));assert_eq!(c.objective,f[12]);assert_eq!(c.quadratic_energy,f[13]);assert_eq!(c.linear_energy,f[14]);}
+ #[test]fn references(){for s in [include_str!("../tests/numerical-analysis/exact-qp-fixtures-1.txt"),include_str!("../tests/numerical-analysis/exact-qp-fixtures-2.txt")].iter(){for line in s.lines(){
+ let f:Vec<_>=line.split('|').collect();let a:Vec<Vec<i64>>=f[1].split(';').map(vals).collect();let b=vals(f[2]);
+ if f[0]=="b"{let l=vals(f[3]);let h=vals(f[4]);match box_quadratic_program(&a,&b,&l,&h).unwrap(){
+ BoxProgram::Infeasible{index,convexity_margin,certificate_valid}=>{assert_eq!(f[5],"infeasible");assert_eq!(index,f[18].parse::<usize>().unwrap());assert_eq!(convexity_margin,f[6].parse::<i64>().unwrap());assert!(certificate_valid)},
+ BoxProgram::Optimal{patterns_checked,systems_solved,search_pattern,result}=>{assert_eq!(f[5],"optimal");cert(&result.certificate,&f);assert_eq!(result.lower_multipliers,strings(f[9]));assert_eq!(result.upper_multipliers,strings(f[10]));assert_eq!(patterns_checked,f[15].parse::<usize>().unwrap());assert_eq!(systems_solved,f[16].parse::<usize>().unwrap());assert_eq!(search_pattern,strings(f[17]));let x:Vec<_>=result.certificate.x.iter().map(String::as_str).collect();assert!(box_quadratic_certificate(&a,&b,&l,&h,&x).unwrap().certificate.certificate_valid);}
+ }}
+ else{let mass=f[3].parse::<i64>().unwrap();match simplex_quadratic_program(&a,&b,mass).unwrap(){
+ SimplexProgram::Infeasible{convexity_margin,certificate_valid}=>{assert_eq!(f[5],"infeasible");assert_eq!(convexity_margin,f[6].parse::<i64>().unwrap());assert!(certificate_valid)},
+ SimplexProgram::Optimal{patterns_checked,systems_solved,search_support,result}=>{assert_eq!(f[5],"optimal");cert(&result.certificate,&f);assert_eq!(result.lambda,f[9]);assert_eq!(result.nonnegative_multipliers,strings(f[10]));assert_eq!(patterns_checked,f[15].parse::<usize>().unwrap());assert_eq!(systems_solved,f[16].parse::<usize>().unwrap());assert_eq!(search_support,if f[17]=="_"{vec![]}else{vals(f[17]).iter().map(|&v|v as usize).collect()});let x:Vec<_>=result.certificate.x.iter().map(String::as_str).collect();assert!(simplex_quadratic_certificate(&a,&b,mass,&x,Some(&result.lambda)).unwrap().certificate.certificate_valid);}
+ }}
+ }}}
+ #[test]fn guards(){let a=vec![vec![1,0],vec![0,1]];let b=[0,0];assert!(simplex_quadratic_certificate(&a,&b,1,&["1/2","1/2"],Some("-1/2")).unwrap().certificate.certificate_valid);for x in [["-1","2"],["1","1"],["0","1"]].iter(){assert!(!simplex_quadratic_certificate(&a,&b,1,x,None).unwrap().certificate.certificate_valid)}
+ assert!(!simplex_quadratic_certificate(&a,&b,1,&["1/2","1/2"],Some("0")).unwrap().certificate.certificate_valid);
+ for x in [["2/4","1/2"],["-0","1"],["65","0"],["1/999999937","1/999999929"]].iter(){assert!(simplex_quadratic_certificate(&a,&b,1,x,None).is_err())}
+ assert!(simplex_quadratic_certificate(&a,&b,1,&["1/2","1/2"],Some("10001")).is_err());assert!(simplex_quadratic_certificate(&a,&b,1,&["1/999999937","0"],Some("1/999999929")).is_err());
+ assert!(simplex_quadratic_program(&[vec![i64::MIN]],&[0],1).is_err());assert!(simplex_quadratic_program(&[vec![0]],&[0],1).is_err());}
+}
