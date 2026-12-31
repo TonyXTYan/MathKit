@@ -54,7 +54,7 @@ function evaluate(p,theta){
  const cgf=theta*mean+centeredCgf,
   tiltedMean=theta!==0&&Math.abs(anchorOffset)<.25*p.range?anchor+anchorOffset:mean+meanShift,
   rate=sum(ws.map((w,i)=>w*klFactor(logRatios[i])))/total;
- const logProbabilities=ws.map((w,i)=>Math.log(w/total)+logRatios[i]);
+ const logProbabilities=ws.map((w,i)=>probabilities[i]>=.5?-Math.log1p(sum(normalized.filter((_,j)=>j!==i))/normalized[i]):Math.log(w/total)+logRatios[i]);
  if(![centeredCgf,cgf,meanShift,tiltedMean,variance,rate,...probabilities,...logProbabilities].every(Number.isFinite)||centeredCgf<0||variance<0||rate<0)throw new RangeError("numerical tilt unresolved");
  // Practical cancellation masks for ordinary mean and uncentered log moment.
  const cgfRelativeResolved=Math.abs(cgf)>1024*EPS*(Math.abs(theta*mean)+centeredCgf);
