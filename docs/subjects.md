@@ -43,3 +43,4 @@ things and says nothing about what comes next.
 | [Radix-2 FFT and native SIMD](../js/analysis/radix2-fft.js) | Numerical computing | [FFT normalization, SIMD benchmark and exact proof model](radix2-fft.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
+| [Euclidean parallel-beam filtered backprojection](euclidean-fbp.md) | Analysis | Analytic disk projections, sampling, FFT ramp and finite inverse reference |
