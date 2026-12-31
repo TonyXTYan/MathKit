@@ -2,10 +2,12 @@
 //
 //     npm install --prefix PACKAGES @napi-rs/canvas
 //     node record.mjs MATHKIT PACKAGES diffusion OUT
+//     node record.mjs MATHKIT PACKAGES tomography OUT
 //
 // It writes OUT/<name>.mp4 and OUT/<name>.webp, drawn by the lab's own code in MATHKIT, a clone of main. The still is the first picture of
 // the clip, so nothing jumps when it begins, and the end fades into the beginning. It needs ffmpeg with libx264 and libwebp, and the words
 // of the diffusion lab need Arial, Helvetica or Liberation Sans in bold.
+import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -16,6 +18,29 @@ const [WIDTH, HEIGHT, FPS, SCALE, FADE] = [640, 400, 30, 1.5, 21]; // points, pi
 
 /** Each gives the seconds it lasts, how hard it is squeezed (x264's crf), and `next(c)`, which draws the picture and goes on by one. */
 const labs = {
+  // A half turn of the detector. Every column, graph and image comes from the lab.
+  async tomography() {
+    const from = name => import(pathToFileURL(join(kit, 'labs/tomography', name + '.js')));
+    const { defaults, scan } = await from('scan'), { drawings } = await from('draw');
+    const data = scan(defaults), draw = drawings(data, createCanvas);
+    let frame = 0;
+    const seconds = 8;
+    return { seconds, crf: 21, next(c) {
+      const t = Math.min(1, Math.max(0, (frame++ - 14) / (seconds * FPS - 46)));
+      const k = Math.min(defaults.angles - 1, Math.floor(t * defaults.angles));
+      const selected = t === 0 ? defaults.angle : k;
+      const count = t === 0 ? defaults.angles : k + 1;
+      const detector = Math.round(defaults.detector + 14 * Math.sin(4 * Math.PI * t));
+      c.fillStyle = '#213448'; c.fillRect(0, 0, WIDTH, HEIGHT);
+      const tile = (x, y, w, h, paint) => {
+        c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); paint(); c.restore();
+      };
+      tile(0, 0, 319, 319, () => draw.object(c, 319, selected, detector));
+      tile(321, 0, 319, 319, () => draw.reconstruction(c, 319, count));
+      tile(0, 321, 319, 79, () => draw.sinogram(c, 319, 79, selected, detector, count));
+      tile(321, 321, 319, 79, () => draw.profile(c, 319, 79, selected, detector));
+    } };
+  },
   // The page itself, with a stand-in for the browser: its two words spread, steps beyond the limit cover them with a checkerboard, and shorter
   // ones wipe it away again. The clip begins under the checkerboard.
   async diffusion() {
