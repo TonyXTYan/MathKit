@@ -76,18 +76,18 @@ def _scaled_solve(f,b):
 def _condition(A,f):
     n=len(A);cols=[_scaled_solve(f,[float(i==j) for i in range(n)]) for j in range(n)]
     return _matrix_norm([[x/f["scale"] for x in r] for r in A])*_matrix_norm(list(zip(*cols)))
-def _affine(N,left,right):
-    delta=_two(right,-left);mass=_norm(delta);lift=[];err=0.
-    for i in range(N+1):
-        w=0. if i==0 else 1. if i==N else math.sin(math.pi*i/(2*N))**2
-        terms=[a for x in delta for a in _prod(w,x)];g=left if i==0 else right if i==N else math.fsum([left,*terms]);lift.append(g)
-        if mass:err=max(err,abs(math.fsum([g,-left,*(-x for x in terms)]))/mass)
+def _affine(nodes,left,right):
+    delta=_two(right,-left);mid=_two(left,right);mass=_norm(delta);lift=[];err=0.
+    for x in nodes:
+        terms=[a for v in mid for a in _prod(.5,v)]+[a for v in delta for a in _prod(.5*x,v)]
+        g=left if x==-1 else right if x==1 else math.fsum(terms);lift.append(g)
+        if mass:err=max(err,abs(math.fsum([g,*(-v for v in terms)]))/mass)
     return lift,err
 def _k_product(k,x):return [a for b in _prod(k,k) for a in _prod(b,x)]
 def chebyshev_dirichlet_bvp(forcing,left,right,kappa=0):
     if not isinstance(forcing,(list,tuple)):raise ValueError("value shape")
     N=_integer(len(forcing)-1,2,64);f=_values(forcing,N+1);left=_amplitude(left);right=_amplitude(right);kappa=_parameter(kappa);g=_grid(N);D2=g["D2"];n=N-1;ksq=_prod(kappa,kappa);scale=max(_norm(f),abs(left),abs(right)) or 1.
-    lift,lv=_affine(N,left,right)
+    lift,lv=_affine(g["nodes"],left,right)
     if lv>1e-6:return _failure("boundary lift reconstruction unresolved")
     A=[[math.fsum([-D2[i+1][j+1],*(ksq if i==j else ())]) for j in range(n)] for i in range(n)]
     rhs=[math.fsum([f[i+1],*(-x for x in _k_product(kappa,lift[i+1]))])/scale for i in range(n)]
@@ -105,16 +105,20 @@ def dirichlet_green(x,s,kappa=0):
     if a==0 or b==0:return 0.
     if kappa==0:return .5*a*b
     return .5*math.exp(-kappa*abs(x-s))*(-math.expm1(-2*kappa*a))*(-math.expm1(-2*kappa*b))/(kappa*(-math.expm1(-4*kappa)))
-def _sinh_ratio(a,k):
-    if a==0:return 0.
-    if a==2:return 1.
-    if k==0:return a/2
-    return math.exp(k*(a-2))*(-math.expm1(-2*k*a))/(-math.expm1(-4*k))
+def _sinhc(x):
+    a=abs(x)
+    if a<1e-4:
+        q=a*a;return 1+q/6+q*q/120
+    return math.sinh(a)/a
 def dirichlet_homogeneous_lift(x,left,right,kappa=0):
     x=_real(x,-1,1);left=_amplitude(left);right=_amplitude(right);kappa=_parameter(kappa)
     if x==-1:return left
     if x==1:return right
-    return math.fsum([*_prod(left,_sinh_ratio(1-x,kappa)),*_prod(right,_sinh_ratio(x+1,kappa))])
+    er=1. if kappa==0 else math.cosh(kappa*x)/math.cosh(kappa);odd_factor=1. if kappa==0 else _sinhc(kappa*x)/_sinhc(kappa)
+    even=[z for v in _two(left,right) for z in _prod(.5*er,v)];odd=[z for v in _two(right,-left) for w in _prod(v,x) for z in _prod(.5*odd_factor,w)]
+    e=math.fsum(even);o=math.fsum(odd);v=math.fsum([*even,*odd])
+    if kappa and e and o and (e>0)!=(o>0) and abs(v)<=64*EPS*(abs(e)+abs(o)):raise ValueError("homogeneous lift cancellation unresolved")
+    return v
 def green_derivative_jump(source,kappa=0):
     source=_real(source,-1,1);kappa=_parameter(kappa)
     if source in (-1,1):raise ValueError("source must be interior")
