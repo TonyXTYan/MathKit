@@ -33,7 +33,14 @@ theorem riccati_nonnegative (a b q r p : Rat) (hq : 0≤q) (hr : 0<r) (hp : 0≤
     0≤riccati a b q r p := by
   have hd := denominator_positive b r p hr hp
   have h1 := Rat.mul_nonneg (Rat.mul_nonneg (square_nonnegative a) (show 0≤r by grind)) hp
-  have h2 : 0≤a*a*r*p/denominator b r p := by exact Rat.div_nonneg h1 (show 0≤denominator b r p by grind)
+  have hn : denominator b r p≠0 := by grind
+  have he : (a*a*r*p/denominator b r p)*denominator b r p=a*a*r*p := by grind
+  have h2 : 0≤a*a*r*p/denominator b r p := by
+    by_cases hh : 0≤a*a*r*p/denominator b r p
+    · exact hh
+    · have ht : a*a*r*p/denominator b r p<0 := by grind
+      have hl := Rat.mul_lt_mul_of_pos_right ht hd
+      grind
   unfold riccati
   grind
 theorem value_nonnegative (a b q r p : Rat) (n : Nat) (hq : 0≤q) (hr : 0<r) (hp : 0≤p) :
@@ -70,7 +77,7 @@ theorem cost_lower (a b q r p x : Rat) (us : List Rat)
     (hq : 0≤q) (hr : 0<r) (hp : 0≤p) :
     value a b q r p us.length*x*x≤cost a b q r p x us := by
   induction us generalizing x with
-  | nil => rfl
+  | nil => exact Rat.le_refl
   | cons u us ih =>
     have hn := value_nonnegative a b q r p us.length hq hr hp
     have hl := bellman_minimum a b q r (value a b q r p us.length) x u hr hn
@@ -103,7 +110,7 @@ def total (f : Nat → Rat) : Nat → Rat
 theorem total_nonnegative (f : Nat → Rat) (n : Nat) (h : ∀ i<n,0≤f i) :
     0≤total f n := by
   induction n with
-  | zero => simp [total]; grind
+  | zero => simp [total] <;> grind
   | succ n ih =>
     have hl := ih (fun i hi=>h i (by omega))
     have hh := h n (by omega)
