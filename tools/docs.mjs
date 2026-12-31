@@ -38,26 +38,41 @@ export function guides(root) {
 
 const pandoc = (input, ...more) => execFileSync('pandoc', ['--fail-if-warnings', ...more], { encoding: 'utf8', input });
 
-/** A guide in HTML. Pandoc before 3.1.12 reads a math block as code, so its tree is mended between reading and writing, wherever the block stands. */
-export const html = markdown => {
-  const tree = JSON.parse(pandoc(markdown, '--from=gfm+tex_math_dollars-raw_html', '--to=json'), (_, it) =>
-    it?.t === 'CodeBlock' && it.c[0][1][0] === 'math' ? { t: 'Para', c: [{ t: 'Math', c: [{ t: 'DisplayMath' }, it.c[1]] }] } : it);
-  return pandoc(JSON.stringify(tree), '--from=json', '--to=html5', '--mathml', '--wrap=none', '--no-highlight');
+let reader;
+/** Pandoc's tree of a guide, with a math block as code whatever the version, since 3.1.12 and later would read it as a formula. */
+const treeOf = markdown => {
+  reader ??= 'gfm+tex_math_dollars-raw_html' + (/tex_math_gfm/.test(pandoc('', '--list-extensions=gfm')) ? '-tex_math_gfm' : '');
+  return JSON.parse(pandoc(markdown, `--from=${reader}`, '--to=json'));
 };
+const isMaths = it => it?.t === 'CodeBlock' && it.c[0][1][0] === 'math';
+
+/** A guide in HTML. A math block becomes a formula wherever it stands. */
+export const html = markdown => pandoc(JSON.stringify(treeOf(markdown), (_, it) => isMaths(it) ? { t: 'Para', c: [{ t: 'Math', c: [{ t: 'DisplayMath' }, it.c[1]] }] } : it),
+  '--from=json', '--to=html5', '--mathml', '--wrap=none', '--no-highlight');
 
 /** The formulas of a guide that GitHub would show wrongly, though the site shows them right. QMKit found the rules by looking. In $…$ its Markdown comes
  * first: it takes the backslash from \, and \{, and reads _ after a bracket, or two *, as slanted words. A letter or a digit that touches a dollar, or a second
- * bracket behind one, hides the formula. A math block in a list or a quote stays code, and one with \\ at the end of a line gets another backslash. */
+ * bracket behind one, hides the formula. A math block in a list or a quote stays code, and one with \\ at the end of a line gets another backslash.
+ * Two dollars left in the words are a formula that neither shows. */
 export function faults(markdown) {
-  const found = [], words = markdown.replace(/^([ >]*)(`{3,})(.*)\n([\s\S]*?)^[ >]*\2 *$/gm, (_, before, ticks, language, text) => {
-    if (language.trim() === 'math' && (before || /\\\\ *$/m.test(text))) found.push(text.trim());
-    return '';
-  }).replace(/(^|\n[ \t]*\n)(?: {4}.*(?:\n|$))+/g, '$1').replace(/`[^`\n]+`/g, '`');
-  for (const { 0: all, 1: sign, 2: maths, index } of words.matchAll(/(\$\$?)([^$]*)\1/g)) {
-    const [before, after] = [words[index - 1] ?? ' ', words[index + all.length] ?? ' '], block = sign === '$$';
-    if (!maths.trim() || /\\[^A-Za-z\s]|[^\p{L}\p{N}\s\\]_|\*[^]*\*/u.test(maths) || /[\p{L}\p{N}]/u.test(before + after)
-      || (!block && (maths !== maths.trim() || maths.includes('\n') || (maths.endsWith(')') && after === ')')))) found.push(all);
-  }
+  const found = [];
+  const walk = (it, inside) => {
+    if (Array.isArray(it)) {
+      const words = it.map(one => one?.t === 'Str' ? one.c : ' ').join('');
+      if (/\$[^]*\$/.test(words)) found.push(words);
+      return it.forEach((one, i) => {
+        if (one?.t === 'Math') {
+          const [{ t: kind }, maths] = one.c, line = kind === 'InlineMath', sign = line ? '$' : '$$', before = it[i - 1]?.t === 'Str' ? it[i - 1].c : '', after = it[i + 1]?.t === 'Str' ? it[i + 1].c : '';
+          if (/\\[^A-Za-z\s]|[^\p{L}\p{N}\s\\]_|\*[^]*\*/u.test(maths) || /[\p{L}\p{N}]$/u.test(before) || /^[\p{L}\p{N}]/u.test(after)
+            || (line && (maths.includes('\n') || (maths.endsWith(')') && after.startsWith(')'))))) found.push(sign + maths + sign);
+        }
+        walk(one, inside);
+      });
+    }
+    if (isMaths(it) && (inside || /\\\\ *$/m.test(it.c[1]))) found.push(it.c[1]);
+    if (it?.t && it.t !== 'Math' && typeof it.c === 'object') walk(it.c, inside || ['BulletList', 'OrderedList', 'BlockQuote'].includes(it.t));
+  };
+  walk(treeOf(markdown).blocks, false);
   return found;
 }
 
