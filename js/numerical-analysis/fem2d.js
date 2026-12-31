@@ -39,7 +39,7 @@ export function fem2dAssemble(nx,ny,Lx,Ly,tensor,source,orientation=0){
 }
 function action(K,u){return K.map((r,i)=>sum(r.flatMap((v,j)=>j===i||v===0?[]:two(u[j],-u[i]).flatMap(q=>prod(v,q)))));}
 function affine(g,b){const [a,p,q]=vec(b,3,amp),m=Math.max(Math.abs(p),Math.abs(q)),l=[],err=[];
- for(let k=0;k<g.n;k++){const i=k%(g.nx+1),j=Math.floor(k/(g.nx+1)),d=g.nx*g.ny,t=[...prod(a,d),...prod(p,i*g.ny),...prod(q,j*g.nx)],v=sum(t)/d;l.push(v);err.push(m===0?0:Math.abs(sum([...prod(v,d),...t.map(x=>-x)]))/d/m);}
+ for(let k=0;k<g.n;k++){const i=k%(g.nx+1),j=Math.floor(k/(g.nx+1)),d=g.nx*g.ny,t=[...prod(a,d),...prod(p,i*g.ny),...prod(q,j*g.nx)],v=m===0?a:(i===0||i===g.nx)&&(j===0||j===g.ny)?sum([a,i===0?0:p,j===0?0:q]):sum(t)/d;l.push(v);err.push(m===0?0:Math.abs(sum([...prod(v,d),...t.map(x=>-x)]))/d/m);}
  return {l,visibility:norm(err)};
 }
 function factorSolve(f,b){const n=b.length,y=[];for(let i=0;i<n;i++)y.push(sum([b[f.permutation[i]],...f.L[i].slice(0,i).flatMap((v,j)=>prod(-v,y[j]))]));let x=Array(n).fill(0);for(let i=n-1;i>=0;i--)x[i]=sum([y[i],...f.U[i].slice(i+1).flatMap((v,j)=>prod(-v,x[i+1+j]))])/f.U[i][i];return x;}

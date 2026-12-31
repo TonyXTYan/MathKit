@@ -70,7 +70,7 @@ def action(K,u):
 def affine(g,b):
     a,p,q=vec(b,3,amp);m=max(abs(p),abs(q));l=[];err=[];d=g['nx']*g['ny']
     for k in range(g['n']):
-        i=k%(g['nx']+1);j=k//(g['nx']+1);t=prod(a,d)+prod(p,i*g['ny'])+prod(q,j*g['nx']);v=summ(t)/d;l.append(v);err.append(0. if m==0 else abs(summ(prod(v,d)+[-u for u in t]))/d/m)
+        i=k%(g['nx']+1);j=k//(g['nx']+1);t=prod(a,d)+prod(p,i*g['ny'])+prod(q,j*g['nx']);v=a if m==0 else summ([a,0 if i==0 else p,0 if j==0 else q]) if i in (0,g['nx']) and j in (0,g['ny']) else summ(t)/d;l.append(v);err.append(0. if m==0 else abs(summ(prod(v,d)+[-u for u in t]))/d/m)
     return l,norm(err)
 def factor_solve(f,b):
     n=len(b);y=[]
