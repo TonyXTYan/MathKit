@@ -2,13 +2,13 @@
  "_": "What MathKit says about itself: its own pages and https://tonyxtyan.github.io/PhysicsKits/ are made from it. What each key means is in the README of tools/pages/.",
  "name": "MathKit",
  "line": "Mathematics filed by its own subjects, beginning with what physics uses.",
- "can": "MathKit is for mathematics, filed by its own subjects, and begins with the mathematics that physics uses. It solves differential equations step by step and measures the error, and it finds how fast nearby paths drift apart and where motion repeats. It also has elliptic integrals, Fourier curves and rotations.",
- "use": "Try it in {labs} that run in your browser, or use the library, in JavaScript and for the most part in Python, Rust, Julia and the Wolfram Language.",
+ "can": "MathKit is mathematics, digitised: written as code, backed by Lean proofs, and filed by mathematical subject. It begins with the mathematics that physics uses.",
+ "use": "Use the library, in JavaScript and for the most part in Python, Rust, Julia and the Wolfram Language, or try it in {labs} that run in your browser.",
  "checks": [
   {"n": 79, "what": "theorems proved in Lean", "at": "tree/main/lean"},
   {"n": 8, "what": "topics worked out again in SymPy", "at": "tree/main/symbolic"}
  ],
- "pictures": {"*": "labs/*/picture"},
+ "pictures": {"*": "media/labs/*"},
  "areas": {
   "Linear algebra": "Vectors, matrices, and what a linear map does to space.",
   "Algebra and number theory": "Groups, rings, fields and whole numbers.",

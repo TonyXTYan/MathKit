@@ -11,3 +11,6 @@ __pycache__/
 # Agents' local files
 .claude/worktrees/
 .claude/settings.local.json
+
+# Pictures of the labs, taken from the branch assets-only by tools/site.mjs
+/labs/*/picture.webp
