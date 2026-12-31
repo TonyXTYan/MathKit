@@ -36,6 +36,10 @@ export function guides(root) {
     .map(name => ({ name, title: plain(/^# (.+)$/m.exec(read(`docs/${name}.md`))?.[1] ?? name), area: 'More guides', use: '', ...rows[name] }));
 }
 
+/** A guide in HTML. Pandoc before 3.1.12 takes a math block for code, so it gets it as $$…$$. */
+export const html = markdown => execFileSync('pandoc', ['--from=gfm+tex_math_dollars-raw_html', '--to=html5', '--mathml', '--fail-if-warnings', '--wrap=none', '--no-highlight'],
+  { encoding: 'utf8', input: markdown.replace(/^```math\n([\s\S]*?)\n```$/gm, (_, maths) => `$$${maths}$$`) });
+
 /** Writes OUT/docs/ and gives the names of its pages. `repo` is the address of the code, and `labs` are the names of the labs that the site has. */
 export function writeDocs({ kit, root, out, repo, labs }) {
   const all = guides(root), pages = [...all.map(it => it.name), 'subjects'];
@@ -49,13 +53,12 @@ export function writeDocs({ kit, root, out, repo, labs }) {
     if (labs.includes(lab)) return `../lab/${lab}/`;
     return `${repo}/${statSync(join(root, file)).isDirectory() ? 'tree' : 'blob'}/main/${file}${end}`;
   };
-  const text = name => execFileSync('pandoc', ['--from=gfm+tex_math_dollars-raw_html', '--to=html5', '--mathml', '--fail-if-warnings', '--wrap=none', '--no-highlight', join(root, 'docs', `${name}.md`)], { encoding: 'utf8' })
-    .replace(/href="([^"]+)"/g, (_, to) => `href="${lead(name, to)}"`);
+  const text = name => html(readFileSync(join(root, 'docs', `${name}.md`), 'utf8')).replace(/href="([^"]+)"/g, (_, to) => `href="${lead(name, to)}"`);
 
   const areas = [...Object.keys(JSON.parse(readFileSync(join(root, 'kit.json'), 'utf8')).areas), 'More guides'].map(area => [area, all.filter(it => it.area === area)]).filter(([, its]) => its.length);
   const menu = [['Start here', [['', 'All guides'], ['subjects.html', 'Subject map']]], ...areas.map(([area, its]) => [area, its.map(it => [`${it.name}.html`, it.title])])];
   const put = (name, title, body, more = {}) => writeFileSync(join(out, 'docs', `${name || 'index'}.html`), docPage({
-    kit, title, here: name && `${name}.html`, menu, body, code: repo, links: [['', 'Documentation'], ['subjects.html', 'Subjects'], [repo, 'Code']], head: '<link rel="icon" href="data:,">\n', ...more }));
+    kit, title, here: name && `${name}.html`, menu, body, code: repo, links: [['./', 'Documentation'], ['subjects.html', 'Subjects'], [repo, 'Code']], head: '<link rel="icon" href="data:,">\n', ...more }));
 
   mkdirSync(join(out, 'docs'), { recursive: true });
   writeFileSync(join(out, 'docs/docs.css'), docsCss());

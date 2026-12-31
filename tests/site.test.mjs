@@ -7,7 +7,7 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { astray, changed } from '../tools/pages/take.mjs';
 import { wrong } from '../tools/pages/site.mjs';
-import { areaOf, guides } from '../tools/docs.mjs';
+import { areaOf, guides, html } from '../tools/docs.mjs';
 import { KIT, pictures, root, write } from '../tools/site.mjs';
 
 test('the shared pages are as they were taken, and the README opens with the words of the front page', () => {
@@ -50,6 +50,7 @@ test('every guide is a page of the site, and every link inside the site leads so
     const text = Object.fromEntries(['index.html', ...labs, ...docs].map(file => [file, readFileSync(join(out, file), 'utf8')]));
     for (const [file, page] of Object.entries(text)) {
       assert.doesNotMatch(page, /github\.com\/TonyXTYan\/MathKit\/(tree|blob)\/main\/docs(\/(?!contributing)[\w-]+\.md)?"(?!>This page)/, file); // the documentation is here
+      assert.doesNotMatch(page, /(?:href|src)=""/, file);
       for (const [, to] of page.matchAll(/(?:href|src)="([^"]+)"/g)) {
         if (/^(https?:|data:|mailto:)/.test(to)) continue;
         const { pathname, hash } = new URL(to, `https://kit/${file}`), at = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
@@ -62,6 +63,14 @@ test('every guide is a page of the site, and every link inside the site leads so
   } finally {
     rmSync(out, { recursive: true });
   }
+});
+
+test('formulas in LaTeX become mathematics, in a line and in a block', { skip: !pandoc && 'needs pandoc' }, () => {
+  const page = html('Euler has $e^{i\\pi} = -1$, and `$Failed` is code.\n\n```math\n\\int_0^1 x\\,dx = \\tfrac12\n```\n\n```js\nconst a = 1;\n```\n');
+  assert.equal(page.match(/<math /g).length, 2);
+  assert.match(page, /<math display="block"/);
+  assert.match(page, /<code>\$Failed<\/code>/);
+  assert.match(page, /<pre class="js">/);
 });
 
 test('a guide stands under its subject in the map', () => {
