@@ -74,3 +74,39 @@ pub fn symmetric_lanczos(a:&Matrix,start:&[f64],k:usize)->Result<Lanczos,&'stati
  if values.iter().zip(&ritz).any(|(&x,&r)|!x.is_finite()||(r!=0.&&x.abs()<f64::MIN_POSITIVE))||near.iter().any(|x|!x.is_finite()){return Err("unresolved physical Ritz value")}
  Ok(Lanczos{scale,basis_dimension:m,basis,projected:h,betas,terminal_beta:beta,breakdown_threshold:threshold,stop_reason:stop,basis_orthogonality:oo,projected_asymmetry:asym,tridiagonal_defect:defect,values,values_scaled:ritz,ritz_vectors:transpose(&qy),ritz_orthogonality:ro,ritz_vector_norms:rn,residual_norms_scaled:residual,spectral_neighborhood_scaled:near})
 }
+#[cfg(test)]
+mod tests {
+ use super::*;
+ fn nums(s:&str)->Vec<f64>{s.split(',').map(|x|x.parse().unwrap()).collect()}
+ fn mat(v:Vec<f64>,n:usize)->Matrix{v.chunks(n).map(|r|r.to_vec()).collect()}
+ fn near(x:f64,y:f64){assert!((x-y).abs()<=1e-11*x.abs().max(y.abs()).max(1.),"{} vs {}",x,y)}
+ #[test]fn fixtures(){
+  for l in include_str!("../tests/fixtures/lanczos-exponential.tsv").lines(){
+   let v:Vec<_>=l.split('|').collect();let n:usize=v[1].parse().unwrap();
+   if v[0]=="E"{
+    let a:Vec<i64>=v[5].split(',').map(|s|s.parse().unwrap()).collect();let a:Vec<Vec<_>>=a.chunks(n).map(|r|r.to_vec()).collect();
+    let r=matrix_exp_taylor(&a,v[2].parse().unwrap(),v[3].parse().unwrap(),v[4].parse().unwrap()).unwrap();
+    assert_eq!(r.argument_norm_infinity,v[6]);assert_eq!(r.tail_bound,v[7]);assert_eq!(r.matrix.iter().flat_map(|r|r.iter().cloned()).collect::<Vec<_>>().join(","),v[8]);continue
+   }
+   let a=mat(nums(v[3]),n);let g=symmetric_lanczos(&a,&nums(v[4]),v[2].parse().unwrap()).unwrap();let e=nums(v[6]);let m=g.basis_dimension;let s:Matrix=a.iter().map(|r|r.iter().map(|x|x/g.scale).collect()).collect();
+   assert_eq!(g.scale,v[5].parse::<f64>().unwrap());assert!(m<=v[2].parse().unwrap());assert!(g.basis_orthogonality<1e-11&&g.ritz_orthogonality<1e-11&&g.projected_asymmetry<1e-11);
+   for j in 0..m{
+    let q:Vec<_>=g.ritz_vectors.iter().map(|r|r[j]).collect();let theta=g.values_scaled[j];
+    let res=norm(&s.iter().enumerate().map(|(i,r)|r.iter().zip(&q).map(|(x,y)|x*y).sum::<f64>()-theta*q[i]).collect::<Vec<_>>());near(res,g.residual_norms_scaled[j]);
+    assert!(e.iter().map(|x|(theta-x).abs()).fold(f64::INFINITY,f64::min)<=g.spectral_neighborhood_scaled[j]+1e-11);
+    for i in 0..m{let qi:Vec<_>=g.basis.iter().map(|r|r[i]).collect();let qj:Vec<_>=g.basis.iter().map(|r|r[j]).collect();
+     near(g.projected[i][j],qi.iter().zip(&s).map(|(x,r)|x*r.iter().zip(&qj).map(|(a,b)|a*b).sum::<f64>()).sum());
+    }
+   }
+   if m==n{for (&x,&y) in g.values_scaled.iter().zip(&e){near(x,y)}}
+  }
+ }
+ #[test]fn guards(){
+  let b=1.+2.*f64::EPSILON;let r=symmetric_lanczos(&vec![vec![1.,b],vec![b,b*b]],&[b,-1.],2).unwrap();
+  assert_eq!(r.stop_reason,"near-breakdown");assert!((r.residual_norms_scaled[0]/2.693852775507012e-17-1.).abs()<1e-12);
+  assert_eq!(symmetric_lanczos(&vec![vec![1.,1e-100],vec![1e-100,1.]],&[1.,0.],2).unwrap().residual_norms_scaled[0],1e-100);
+  assert_eq!(symmetric_lanczos(&vec![vec![2.,0.],vec![0.,3.]],&[1.,0.],2).unwrap().stop_reason,"computed-zero-residual");
+  assert!(matrix_exp_taylor(&[vec![1]],1,1,3).is_err());assert!(matrix_exp_taylor(&[vec![1]],1,3,3).is_err());assert!(matrix_exp_taylor(&[vec![1]],0,2,13).is_err());assert!(matrix_exp_taylor(&[vec![i64::MIN]],0,2,1).is_err());
+  assert!(symmetric_lanczos(&vec![vec![1.,2.],vec![3.,1.]],&[1.,0.],2).is_err());assert!(symmetric_lanczos(&vec![vec![1.]],&[0.],1).is_err());
+ }
+}
