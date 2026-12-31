@@ -41,5 +41,6 @@ things and says nothing about what comes next.
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Finite probability and Markov chains](../js/probability/finite.js) | Probability and statistics | [Finite distributions, sampling and transition analysis](finite-probability.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
+| [Continuous uniform and finite LLN/CLT references](../js/probability/uniform-convergence.js) | Probability and statistics | [Exact finite mean distributions and deterministic experiments](uniform-convergence.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
