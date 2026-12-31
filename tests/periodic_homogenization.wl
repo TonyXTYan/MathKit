@@ -1,0 +1,12 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"../wolfram/PeriodicHomogenization.wl"}]];
+ints[s_]:=ToExpression/@StringSplit[s,","];rat[s_]:=StringSplit[s,"/"];qs[s_]:=rat/@StringSplit[s,","];
+keys={"effectiveConductivity","totalResistance","firstResistanceMoment","reciprocalContrast","initialFlux","effectiveInitialFlux","initialFluxDifference","initialFluxDifferenceBound","uniformErrorBound","maxSampleError"};
+sk={"x","value","effectiveValue","error","flux","resistancePrimitive"};
+lineTest[a_]:=Module[{r,i,v,s,x,ok=True},
+ r=PeriodicLayeredHomogenization[ints[a[[1]]],ints[a[[2]]],Sequence@@(ToExpression/@a[[3;;6]])];
+ If[Lookup[r,keys]=!=qs[a[[7]]]||Length[r["samples"]]!=ToExpression[a[[8]]]||Length[r["segments"]]!=ToExpression[a[[9]]],Return[False]];
+ Do[{i,v}=StringSplit[item,":"];s=r["samples"][[ToExpression[i]+1]];If[Lookup[s,sk]=!=qs[v],ok=False],{item,StringSplit[a[[10]],";"]}];
+ Do[{i,v}=StringSplit[item,":"];x=StringSplit[v,","];s=r["segments"][[ToExpression[i]+1]];If[Lookup[s,{"period","phase","start","end","conductivity"}]=!=(ToExpression/@x[[1;;5]])||Lookup[s,{"gradientStart","gradientEnd","fluxBalanceResidual"}]=!=(rat/@x[[6;;8]]),ok=False],{item,StringSplit[a[[11]],";"]}];ok&&TrueQ[r["certificateValid"]]];
+lines=Flatten[Table[Import[FileNameJoin[{DirectoryName[$InputFileName],"periodic-homogenization-"<>ToString[k]<>".txt"}],"Lines"],{k,3}]];
+report=TestReport[{VerificationTest[And@@(lineTest[StringSplit[#,"|"]]&/@lines),True],VerificationTest[PeriodicLayeredHomogenization[{1,2},{0,3},1,0,1,0],$Failed],VerificationTest[PeriodicLayeredHomogenization[{1,2},{2,3},65,0,1,0],$Failed],VerificationTest[PeriodicLayeredHomogenization[{1,2,3},{5,5,5},64,-1000,1000,1000]["maxSampleError"],{"0","1"}]}];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
