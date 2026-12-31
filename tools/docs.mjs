@@ -36,9 +36,14 @@ export function guides(root) {
     .map(name => ({ name, title: plain(/^# (.+)$/m.exec(read(`docs/${name}.md`))?.[1] ?? name), area: 'More guides', use: '', ...rows[name] }));
 }
 
-/** A guide in HTML. Pandoc before 3.1.12 takes a math block for code, so it gets it as $$…$$. */
-export const html = markdown => execFileSync('pandoc', ['--from=gfm+tex_math_dollars-raw_html', '--to=html5', '--mathml', '--fail-if-warnings', '--wrap=none', '--no-highlight'],
-  { encoding: 'utf8', input: markdown.replace(/^```math\n([\s\S]*?)\n```$/gm, (_, maths) => `$$${maths}$$`) });
+const pandoc = (input, ...more) => execFileSync('pandoc', ['--fail-if-warnings', ...more], { encoding: 'utf8', input });
+
+/** A guide in HTML. Pandoc before 3.1.12 reads a math block as code, so its tree is mended between reading and writing, wherever the block stands. */
+export const html = markdown => {
+  const tree = JSON.parse(pandoc(markdown, '--from=gfm+tex_math_dollars-raw_html', '--to=json'), (_, it) =>
+    it?.t === 'CodeBlock' && it.c[0][1][0] === 'math' ? { t: 'Para', c: [{ t: 'Math', c: [{ t: 'DisplayMath' }, it.c[1]] }] } : it);
+  return pandoc(JSON.stringify(tree), '--from=json', '--to=html5', '--mathml', '--wrap=none', '--no-highlight');
+};
 
 /** Writes OUT/docs/ and gives the names of its pages. `repo` is the address of the code, and `labs` are the names of the labs that the site has. */
 export function writeDocs({ kit, root, out, repo, labs }) {

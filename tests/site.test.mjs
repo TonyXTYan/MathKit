@@ -69,6 +69,11 @@ test('formulas in LaTeX become mathematics, in a line and in a block', { skip: !
   const page = html('Euler has $e^{i\\pi} = -1$, and `$Failed` is code.\n\n```math\n\\int_0^1 x\\,dx = \\tfrac12\n```\n\n```js\nconst a = 1;\n```\n');
   assert.equal(page.match(/<math /g).length, 2);
   assert.match(page, /<math display="block"/);
+  const odd = html('- in a list\n\n  ```math\n  a\n  ```\n\n> ```math\n> b\n> ```\n\n```math\nc\n\n+ d\n```\n');
+  for (const it of [odd, html('```math\r\na\r\n```\r\n\r\n```math\r\nb\r\n```\r\n\r\n```math\r\nc\r\n```\r\n')]) {
+    assert.equal(it.match(/<math display="block"/g)?.length, 3);
+    assert.doesNotMatch(it, /<pre/);
+  }
   assert.match(page, /<code>\$Failed<\/code>/);
   assert.match(page, /<pre class="js">/);
 });
