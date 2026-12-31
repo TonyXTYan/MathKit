@@ -6,6 +6,7 @@
 // pictures, still and moving, and the film beside the name are on the branch assets-only, at the commit in assets-only.lock. The film is
 // temporary, until MathKit has one of its own.
 
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +23,18 @@ const FILM = {
   label: 'A cube turning about its long diagonal, without sound. After each third of a turn its three axes, red, green and blue, have changed places and the cube looks as it did.',
 };
 
+/** Fetches the commit in assets-only.lock where this clone hasn't it. take() would fetch it with --depth=1, which marks the whole clone as shallow, and then the labs lose their dates. */
+function assets() {
+  const commit = readFileSync(join(root, 'assets-only.lock'), 'utf8').trim(), git = (...what) => execFileSync('git', ['-C', root, ...what], { stdio: ['ignore', 'pipe', 'pipe'] });
+  if (!/^[0-9a-f]{40}$/.test(commit)) return; // take() says what is wrong with it
+  try { git('cat-file', '-e', `${commit}^{commit}`); } catch { git('fetch', '--quiet', '--no-tags', 'origin', commit); }
+}
+
 /** Puts the picture of each lab where the pages look for it, labs/<name>/picture.webp, which git ignores. A clone needs the network for it once. */
-export const pictures = () => take({ root, out: root, files: labsOf(KIT, root).map(name => [`media/labs/${name}.webp`, `labs/${name}/picture.webp`]) });
+export function pictures() {
+  assets();
+  take({ root, out: root, files: labsOf(KIT, root).map(name => [`media/labs/${name}.webp`, `labs/${name}/picture.webp`]) });
+}
 
 /** Puts a clip over the still of each lab's card on the front page, and a button that pauses them all, as the other kits have them. */
 function moving(out, names) {

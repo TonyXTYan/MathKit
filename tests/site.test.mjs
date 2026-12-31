@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { astray, changed } from '../tools/pages/take.mjs';
 import { wrong } from '../tools/pages/site.mjs';
 import { KIT, pictures, root, write } from '../tools/site.mjs';
@@ -35,6 +36,35 @@ test('the site is built, with a page for each lab', () => {
     if (!names.length) assert.match(front, /The first labs are on the way/);
   } finally {
     rmSync(out, { recursive: true });
+  }
+});
+
+test('taking the pictures leaves a whole clone whole, so that the labs keep their dates', () => {
+  const at = mkdtempSync(join(tmpdir(), 'clone-')), git = (...what) => execFileSync('git', what, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const [from, clone] = [join(at, 'from'), join(at, 'clone')], as = ['-C', from, '-c', 'user.name=t', '-c', 'user.email=t@t'];
+  try {
+    git('init', '-q', '-b', 'main', from);
+    cpSync(join(root, 'tools'), join(from, 'tools'), { recursive: true });
+    for (const file of ['kit.json', 'package.json']) cpSync(join(root, file), join(from, file));
+    git(...as, 'checkout', '-q', '--orphan', 'assets-only');
+    mkdirSync(join(from, 'media/labs'), { recursive: true });
+    mkdirSync(join(from, 'labs/diffusion'), { recursive: true });
+    writeFileSync(join(from, 'media/labs/diffusion.webp'), 'a picture');
+    git(...as, 'add', 'media');
+    git(...as, 'commit', '-q', '-m', 'one');
+    git(...as, 'commit', '-q', '--allow-empty', '-m', 'two');
+    writeFileSync(join(from, 'assets-only.lock'), git('-C', from, 'rev-parse', 'HEAD'));
+    writeFileSync(join(from, 'labs/diffusion/lab.js'), '');
+    git(...as, 'checkout', '-q', '--orphan', 'main');
+    git(...as, 'rm', '-q', '-r', '--cached', 'media');
+    git(...as, 'add', 'tools', 'kit.json', 'package.json', 'labs', 'assets-only.lock');
+    git(...as, 'commit', '-q', '-m', 'main');
+    git('clone', '-q', '--single-branch', '-b', 'main', `file://${from}`, clone);
+    execFileSync(process.execPath, ['-e', `import(${JSON.stringify(pathToFileURL(join(clone, 'tools/site.mjs')).href)}).then(it => it.pictures())`], { stdio: ['ignore', 'pipe', 'pipe'] });
+    assert.equal(readFileSync(join(clone, 'labs/diffusion/picture.webp'), 'utf8'), 'a picture');
+    assert.equal(git('-C', clone, 'rev-parse', '--is-shallow-repository'), 'false');
+  } finally {
+    rmSync(at, { recursive: true });
   }
 });
 
