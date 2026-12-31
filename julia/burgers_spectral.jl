@@ -84,7 +84,7 @@ end
 function spectral_burgers_rhs(mean,modes,n,nu=0)
  z=checked(mean,modes,n,nu);state(z.mean,z.c,z.n,z.nu)
 end
-allowed(c,z,dt,s)=all(x->isfinite(x)&&abs(x)<=16,Iterators.flatten(c))&&s.peakFluctuation<=128&&dt*z.K*(abs(z.mean)+s.peakFluctuation)<=.25&&dt*z.nu*z.K*z.K<=.5
+allowed(c,z,dt,s)=all(x->isfinite(x)&&abs(x)<=16,Iterators.flatten(c))&&s.peakFluctuation<=128&&summ([-.25;[x for v in prod2(dt,z.K) for x in (prod2(v,abs(z.mean))...,prod2(v,s.peakFluctuation)...) ]])<=0&&summ([-.5;[x for v in prod2(dt,z.nu) for x in prod2(v,z.K*z.K)]])<=0
 add(c,d,h)=[ntuple(j->summ([p[j],prod2(h,d[i][j])...]),2) for (i,p) in enumerate(c)]
 finalstep(c,a,b,d,e,dt)=[ntuple(j->summ([p[j];[w for (k,q) in enumerate((a,b,d,e)) for w in prod2(dt*(k in (2,3) ? 1/3 : 1/6),q[i][j])]]),2) for (i,p) in enumerate(c)]
 function samples(mean,fluct)

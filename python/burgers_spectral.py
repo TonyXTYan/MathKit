@@ -78,7 +78,7 @@ def spectral_burgers_rhs(mean,modes,n,nu=0):
     return state(m,c,n,nu)
 def allowed(c,z,dt,s):
     m,_,n,nu,K=z
-    return all(math.isfinite(x) and abs(x)<=16 for p in c for x in p) and s['peakFluctuation']<=128 and dt*K*(abs(m)+s['peakFluctuation'])<=.25 and dt*nu*K*K<=.5
+    return all(math.isfinite(x) and abs(x)<=16 for p in c for x in p) and s['peakFluctuation']<=128 and summ([-.25]+[x for v in prod(dt,K) for x in prod(v,abs(m))+prod(v,s['peakFluctuation'])])<=0 and summ([-.5]+[x for v in prod(dt,nu) for x in prod(v,K*K)])<=0
 def add(c,d,h):return [[summ([v]+prod(h,d[i][j])) for j,v in enumerate(p)] for i,p in enumerate(c)]
 def final_step(c,a,b,d,e,dt):
     return [[summ([v]+[w for k,q in enumerate([a,b,d,e]) for w in prod(dt*(1/3 if k in (1,2) else 1/6),q[i][j])]) for j,v in enumerate(p)] for i,p in enumerate(c)]

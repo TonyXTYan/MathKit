@@ -47,7 +47,7 @@ function state(mean,c,n,nu){
  return {fftCalls:g.scale===0?0:2,derivative,convolution:f.convolution,directComponents:f.directComponents,fluctuation:g.fluctuation,imaginaryResidual:g.imaginaryResidual,peakFluctuation:peak,...E,energyDerivative:actual,energyBalanceResidual:sum([actual,E.dissipation])};
 }
 export function spectralBurgersRhs(mean,modes,n,nu=0){const z=checked(mean,modes,n,nu);return state(z.mean,z.c,z.n,z.nu);}
-function stepAllowed(c,z,dt,s){return c.every(p=>p.every(x=>Number.isFinite(x)&&Math.abs(x)<=16))&&s.peakFluctuation<=128&&dt*z.K*(Math.abs(z.mean)+s.peakFluctuation)<=.25&&dt*z.nu*z.K*z.K<=.5;}
+function stepAllowed(c,z,dt,s){return c.every(p=>p.every(x=>Number.isFinite(x)&&Math.abs(x)<=16))&&s.peakFluctuation<=128&&sum([-.25,...prod(dt,z.K).flatMap(v=>[...prod(v,Math.abs(z.mean)),...prod(v,s.peakFluctuation)])])<=0&&sum([-.5,...prod(dt,z.nu).flatMap(v=>prod(v,z.K*z.K))])<=0;}
 function add(c,d,h){return c.map((p,i)=>p.map((v,j)=>sum([v,...prod(h,d[i][j])])));}
 function finalStep(c,a,b,d,e,dt){return c.map((p,i)=>p.map((v,j)=>sum([v,...[a,b,d,e].flatMap((q,k)=>prod(dt*(k===1||k===2?1/3:1/6),q[i][j]))])));}
 function samples(mean,fluctuation){const values=fluctuation.map(v=>sum([mean,v])),scale=maxabs(fluctuation),visibility=scale===0?0:maxabs(values.map((v,i)=>sum([v,-mean,-fluctuation[i]])))/scale;return {values,sampleVisibility:visibility};}
