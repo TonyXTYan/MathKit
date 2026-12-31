@@ -1,0 +1,77 @@
+<style>
+.tomography { --beam: #92f5df; --space: #091622; --hot: #ff9d56; --cold: #5cb4ff; }
+.tomography .stage, .tomography .panel { min-width: 0; }
+.tomography .stage { width: min(100%, max(600px, 100vh - 110px)); justify-self: center; }
+.tomography .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.4vw, 18px); }
+.tomography .pair + .pair { margin-top: 14px; }
+.tomography .pair h2 { font: 600 1rem/1.3 var(--sans); margin: 0 0 6px; }
+.tomography .pair h2 span { float: right; font-weight: 400; font-size: .89em; color: var(--soft); }
+.tomography canvas { background: var(--space); border-radius: var(--corner); aspect-ratio: 1; user-select: none; }
+.tomography #sinogram, .tomography #profile { aspect-ratio: 2.35; }
+.tomography #sinogram, .tomography #profile, .tomography #phantom { cursor: crosshair; touch-action: pan-y; }
+.tomography :is(.row, .key) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tomography .row { margin-top: 14px; }
+.tomography .key { margin-top: 10px; font-size: .85rem; gap: 6px 14px; color: var(--soft); }
+.tomography .key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--hot); border: 1px solid #0004; }
+.tomography .key i.minus { background: var(--cold); }
+.tomography .key i.beam { background: var(--beam); border-radius: 0; height: 4px; width: 14px; vertical-align: middle; }
+.tomography .control { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin-top: 10px; align-items: baseline; }
+.tomography input { width: 100%; min-width: 0; min-height: 34px; margin: 0; grid-column: 1 / -1; accent-color: var(--accent); }
+.tomography output { color: var(--accent); }
+.tomography :is(output, h2 span, #measurement) { font-variant-numeric: tabular-nums; }
+.tomography button, .tomography select { padding: 7px 13px; min-height: 44px; }
+.tomography #play { background: var(--accent); color: var(--paper); border-color: var(--accent); min-width: 6em; font-weight: 600; }
+.tomography button:enabled:hover { border-color: var(--accent); }
+.tomography button:disabled { opacity: .54; cursor: default; }
+.tomography button:focus-visible, .tomography input:focus-visible, .tomography select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tomography .panel h2 { font-size: 1.28rem; margin: 0; }
+.tomography .panel p { margin: 6px 0; color: var(--soft); font-size: .95rem; }
+.tomography .panel section + section { margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--line); }
+.tomography #measurement { color: var(--ink); }
+.tomography #measurement output { font-size: 1.25rem; }
+@media (max-width: 760px) {
+  .tomography .pair h2 { font-size: .92rem; }
+  .tomography .pair h2 span { float: none; display: block; font-size: .84rem; margin-top: 2px; }
+  .tomography .row button { padding-inline: 10px; }
+  .tomography .row { gap: 6px; }
+  .tomography .key { font-size: .79rem; gap: 4px 10px; }
+}
+@media (max-width: 28em) {
+  .tomography .stage .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tomography .stage .row button { min-width: 0; }
+}
+</style>
+<section class="demo tomography" aria-label="Parallel-beam tomography">
+  <div class="stage">
+    <div class="pair">
+      <div><h2>Object <span id="direction"></span></h2><canvas id="phantom" role="img" aria-label="Five discs crossed by parallel rays" aria-describedby="measurement"></canvas></div>
+      <div><h2>Reconstruction <span id="progress"></span></h2><canvas id="reconstruction" role="img" aria-label="Image reconstructed from the projections" aria-describedby="effect"></canvas></div>
+    </div>
+    <div class="pair">
+      <div><h2>Sinogram <span id="span-label"></span></h2><canvas id="sinogram" role="img" aria-label="The angle runs to the right and the detector position increases upwards. A cross marks the selected ray."></canvas></div>
+      <div><h2>Projection <span id="integral"></span></h2><canvas id="profile" role="img" aria-label="Line integrals from left to right across the detector" aria-describedby="measurement"></canvas></div>
+    </div>
+    <div class="key"><span><i></i>Positive</span><span><i class="minus"></i>Negative</span><span><i class="beam"></i>Selected ray<span id="outside" hidden> outside view</span></span></div>
+    <div class="row">
+      <button id="play" type="button">Play scan</button><button id="step" type="button">Step</button><button id="complete" type="button">Show all</button>
+      <button id="again" type="button">Start over</button>
+    </div>
+  </div>
+  <div class="panel">
+    <section>
+      <h2>Follow a ray</h2>
+      <p>Pick a point in the sinogram. Its column is one projection. The same ray is marked in the object and on the graph.</p>
+      <div class="control"><label for="selected">Projection angle</label><output for="selected" id="selected-out"></output><input id="selected" type="range" min="0" max="47" value="12"></div>
+      <div class="control"><label for="detector">Detector position</label><output for="detector" id="detector-out"></output><input id="detector" type="range" min="0" max="127" value="64"></div>
+      <p id="measurement">Line integral <output for="detector selected" id="reading"></output></p>
+    </section>
+    <section>
+      <h2>Build the image</h2>
+      <div class="control"><label for="angles">Projections</label><output for="angles" id="angles-out"></output><input id="angles" type="range" min="12" max="96" step="4" value="48"></div>
+      <div class="control"><label for="coverage">Angular range</label><output for="coverage" id="coverage-out"></output><input id="coverage" type="range" min="15" max="180" step="5" value="180"></div>
+      <div class="control"><label for="filter">Filter</label><select id="filter"><option value="ramp">Ramp</option><option value="hann">Hann</option></select></div>
+      <div class="row"><button id="limited" type="button">Try 90°</button><button id="sparse" type="button">Try 12 views</button></div>
+      <p id="effect" role="status"></p>
+    </section>
+  </div>
+</section>

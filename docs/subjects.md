@@ -40,7 +40,8 @@ things and says nothing about what comes next.
 | [Gradients, Jacobians, Hessians, Newton and implicit steps](../js/numerical-analysis/implicit.js) | Numerical analysis | [Differentiation, root finding and stiff systems](implicit.md) |
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
-| [Radix-2 FFT and native SIMD](../js/analysis/radix2-fft.js) | Numerical computing | [FFT normalization, SIMD benchmark and exact proof model](radix2-fft.md) |
+| [Radix-2 Fourier transform](radix2-fft.md) | Harmonic analysis | Fast spectral analysis of uniformly spaced samples |
+| [Filtered backprojection](euclidean-fbp.md) | Analysis | Line integrals, frequency filters and image reconstruction |
+| [Tomography lab](tomography.md) | Analysis | Following one ray from a synthetic object to its reconstructed image |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
-| [Euclidean parallel-beam filtered backprojection](euclidean-fbp.md) | Analysis | Analytic disk projections, sampling, FFT ramp and finite inverse reference |

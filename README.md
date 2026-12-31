@@ -3,11 +3,12 @@
 MathKit is mathematics, digitised: written as code, backed by Lean proofs, and filed by mathematical
 subject. It begins with the mathematics that physics uses.
 
-> **Status:** Early. The JavaScript, Python and Rust versions are tested; the Julia and Wolfram ones have not been run yet. The shared repository, documentation and build architecture of PhysicsKits and PhysLib Extensions is still being reorganized, so other structure waits until the shared conventions settle.
+> **Status:** Early. The JavaScript, Python and Rust versions are tested. All eleven Julia test files passed on Julia 1.5.0 for Linux. The Wolfram Language examples remain untested. Shared documentation and build conventions for PhysicsKits and PhysLib Extensions are still being worked out.
 
 ## Labs
 
-- [When diffusion grows](docs/diffusion.md): paint with heat, push the time step too far and save the picture.
+- In [When diffusion grows](docs/diffusion.md), paint with heat, push the time step too far and save the picture.
+- In [Tomography](docs/tomography.md), trace one ray through five discs and watch a scan build their image.
 
 They run at <https://tonyxtyan.github.io/MathKit/>. To see a change first, build the pages with `node tools/site.mjs OUT`, which
 needs [pandoc](https://pandoc.org/), and serve `OUT/` over HTTP. The [contributor guide](docs/contributing.md#adding-a-lab) explains how to add a lab.

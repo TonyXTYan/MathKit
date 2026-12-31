@@ -57,8 +57,7 @@ since GitHub takes that backslash away. The build stops at a formula that GitHub
   request. He says when it is merged. Keep changes focused and ask before hard-to-reverse choices.
 - Write in British English. Lasting documentation goes in the README or `docs/`. Call an interactive page a lab.
 - What MathKit says about itself is in [`kit.json`](../kit.json), and in no other place. Its own pages are made from it, and so is the
-  [page of all kits](https://tonyxtyan.github.io/PhysicsKits/), which leads to MathKit's code until the address of
-  its site is in `kits.json` on `labs-shared`. PhysicsKits and the kits take that.
+  [page of all kits](https://tonyxtyan.github.io/PhysicsKits/), which links to each kit through the site address in `kits.json` on `labs-shared`.
 - Pages: every change of `main` goes online at <https://tonyxtyan.github.io/MathKit/>, through
   `.github/workflows/pages.yml`. Its look is shared by all the kits and kept on the branch `labs-shared` of
   [TonyXTYan.github.io](https://github.com/TonyXTYan/TonyXTYan.github.io). `tools/pages/` is a copy of it at one commit.

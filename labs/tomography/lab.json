@@ -1,0 +1,4 @@
+{
+  "line": "Follow one ray through five discs, then build the picture from its shadows.",
+  "docs": ["docs/tomography.md", "", "How the rays build a picture"]
+}
