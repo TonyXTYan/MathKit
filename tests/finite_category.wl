@@ -1,0 +1,15 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","FiniteCategory.wl"}]];
+parse[s_]:=If[s==="-",Null,If[StringMatchQ[s,DigitCharacter..],FromDigits[s],$Failed]];
+li[s_]:=If[s==="E",{},parse/@StringSplit[s,","]];
+rows[s_]:=If[s==="E",{},li/@StringSplit[s,";"]];
+csv[a_]:=If[a==={},"E",StringRiffle[If[#===Null,"-",ToString[#]]&/@a,","]];
+enc[a_]:=If[a==={},"E",StringRiffle[csv/@a,";"]];
+readcat[s_]:=Module[{p=StringSplit[s,"~"]},<|"objectCount"->parse[p[[1]]],"arrows"->rows[p[[2]]],"identities"->li[p[[3]]],"composition"->rows[p[[4]]]|>];
+fm[s_]:=Module[{p=StringSplit[s,"~"]},<|"objects"->li[p[[1]]],"arrows"->li[p[[2]]]|>];
+sig[r_]:=If[!AssociationQ[r],"invalid",If[!r["valid"],"bad:"<>r["witness"]["kind"]<>":"<>csv[r["witness"]["indices"]],Which[KeyExistsQ[r,"isNaturalIsomorphism"],"ok:"<>If[r["isNaturalIsomorphism"],"1","0"]<>":"<>If[r["componentInverses"]===Null,"-",csv[r["componentInverses"]]],KeyExistsQ[r,"composite"],"ok:"<>ToString[r["composite"]],KeyExistsQ[r,"mediators"],"ok:"<>enc[r["mediators"]],True,"ok"]]];
+check[line_]:=Module[{a=StringSplit[line,"|"],c,r},c=readcat[a[[2]]];r=Switch[a[[1]],"C",CheckFiniteCategory[c],"F",CheckFiniteFunctor[c,readcat[a[[3]]],fm[a[[4]]]],"N",CheckFiniteNaturality[c,readcat[a[[3]]],fm[a[[4]]],fm[a[[5]]],li[a[[6]]]],"P",CheckParallelPaths[c,parse[a[[3]]],li[a[[4]]],li[a[[5]]]],"U",CheckFiniteProductCone[c,Sequence@@li[a[[3]]]],_,$Failed];sig[r]===Last[a]];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","finite-category.txt"}],"Lines"];
+tests=Map[Function[line,VerificationTest[TrueQ[check[line]],True]],lines];
+c=readcat["2~0,0;1,1;0,1~0,1~0,-,-;-,1,2;2,-,-"];e=readcat["0~E~E~E"];
+report=TestReport[Join[tests,{VerificationTest[sig[CheckFiniteCategory[e]],"ok"],VerificationTest[CheckFiniteCategory[Join[c,<|"objectCount"->9|>]],$Failed],VerificationTest[CheckFiniteProductCone[c,0,1,0,0,3],$Failed]}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
