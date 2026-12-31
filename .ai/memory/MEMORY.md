@@ -8,6 +8,7 @@ Index of active memory files. One line per file.
 
 ## Results (`results/`)
 
+- [Documentation pages](results/2026-12-31-documentation-pages.md): the guides are pages of the site, filed by the subject map (31 Dec 2026, settled).
 - [Public site](results/2026-12-31-public-site.md): every change of `main` goes online, pictures are on `assets-only` (31 Dec 2026, settled).
 - [When diffusion grows](results/2026-12-29-diffusion.md) is the first interactive lab, a game (29 Dec 2026, settled 30 Dec).
 - [Phases II–V](results/2026-12-29-phases-two-to-five.md) cover implicit integration, solver comparisons and dynamical systems (29 Dec 2026, settled).

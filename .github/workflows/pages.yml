@@ -29,6 +29,8 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      - name: Install pandoc, which makes the documentation
+        run: command -v pandoc || { sudo apt-get update && sudo apt-get install -y --no-install-recommends pandoc; }
       - name: Check the pages # all other tests have run on the pull request
         run: node --test tests/site.test.mjs
       - name: Build the site
@@ -66,7 +68,7 @@ jobs:
           for attempt in {1..12}; do
             if curl -fsSL --max-time 15 "${PAGE_URL%/}/?rev=$GITHUB_SHA" -o index.html &&
                echo "$INDEX_SHA  index.html" | sha256sum --check; then
-              exit 0
+              curl -fsSL --max-time 15 "${PAGE_URL%/}/docs/?rev=$GITHUB_SHA" | grep -F '<h1>MathKit documentation</h1>' && exit 0
             fi
             sleep 5
           done

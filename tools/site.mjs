@@ -2,6 +2,7 @@
 //
 //     node tools/site.mjs OUT
 //
+// It needs git, and pandoc for the documentation, which tools/docs.mjs writes.
 // tools/pages/ has the pages that the kits share, and tools/pages/site.mjs says what a lab's folder in labs/ holds. The labs'
 // pictures, still and moving, and the film beside the name are on the branch assets-only, at the commit in assets-only.lock. The film is
 // temporary, until MathKit has one of its own.
@@ -10,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeDocs } from './docs.mjs';
 import { take } from './pages/assets.mjs';
 import { labsOf, write as build } from './pages/site.mjs';
 
@@ -53,10 +55,21 @@ function moving(out, names) {
   writeFileSync(at, page);
 }
 
+/** Leads the pages to the documentation on the site and not to its source on GitHub, where the shared pages send them. */
+function inside(out, names) {
+  const pages = writeDocs({ kit: KIT, root, out, repo: REPO, labs: names });
+  for (const [file, up] of [['index.html', ''], ...names.map(name => [`lab/${name}/index.html`, '../../'])]) {
+    const at = join(out, file);
+    writeFileSync(at, readFileSync(at, 'utf8').replaceAll(`href="${REPO}/tree/main/docs"`, `href="${up}docs/"`)
+      .replace(new RegExp(`href="${CODE}docs/([\\w-]+)\\.md(#[^"]*)?"`, 'g'), (it, name, part = '') => pages.includes(name) ? `href="${up}docs/${name}.html${part}"` : it));
+  }
+}
+
 export function write(out) {
   pictures();
   const names = build({ kit: KIT, root, out, film: FILM, code: CODE, links: [[`${REPO}/tree/main/docs`, 'Documentation'], [`${CODE}docs/subjects.md`, 'Subjects'], [REPO, 'Code']] });
   if (names.length) moving(out, names);
+  inside(out, names);
   take({ root, out, files: [[FILM.film], [FILM.still], ...names.map(name => [`media/labs/${name}.mp4`, `lab/${name}/picture.mp4`])] });
   return names;
 }

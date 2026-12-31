@@ -21,7 +21,7 @@ architecture and no dependency pins beyond this skeleton.
 
 ## Mathematics and tests
 
-- Run `npm test` from the root with Node 22 or later. Keep the tests runnable without sibling checkouts.
+- Run `npm test` from the root with Node 22 or later. The tests of the site also need pandoc, and are skipped without it. Keep the tests runnable without sibling checkouts.
 - Back every number with a derivation or an independent check, such as a closed form or a second method.
   Record the tolerance. Mark a claim that was argued but not tested as inferred.
 - State the definition, normalisation, branch and domain wherever texts differ. Refuse input that a function
@@ -43,6 +43,12 @@ architecture and no dependency pins beyond this skeleton.
 
 The front page, the page around the lab, its links to the documentation and to Lean, and the related labs are built
 from these.
+
+## Adding a guide
+
+Put it in `docs/`, with its title in the one `#` heading, and link it in its row of the second table of the [map](subjects.md).
+The site shows it under that subject, with the last column of that row beside its title. Write a new formula in LaTeX, as `$…$` or in
+a `math` block, which GitHub and the site both show as mathematics. The build stops at a link that leads nowhere.
 
 ## Changes and records
 

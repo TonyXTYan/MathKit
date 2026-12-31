@@ -7,6 +7,7 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { astray, changed } from '../tools/pages/take.mjs';
 import { wrong } from '../tools/pages/site.mjs';
+import { areaOf, guides, html } from '../tools/docs.mjs';
 import { KIT, pictures, root, write } from '../tools/site.mjs';
 
 test('the shared pages are as they were taken, and the README opens with the words of the front page', () => {
@@ -19,7 +20,10 @@ test('every lab has its files and an entry in the shared list, and every entry h
   assert.deepEqual(wrong(KIT, root), []);
 });
 
-test('the site is built, with a page for each lab', () => {
+let pandoc = true;
+try { execFileSync('pandoc', ['--version'], { stdio: 'ignore' }); } catch { pandoc = Boolean(process.env.CI); } // where pull requests are tested it has to be there
+
+test('the site is built, with a page for each lab', { skip: !pandoc && 'needs pandoc' }, () => {
   const out = mkdtempSync(join(tmpdir(), 'site-'));
   try {
     const names = write(out);
@@ -37,6 +41,48 @@ test('the site is built, with a page for each lab', () => {
   } finally {
     rmSync(out, { recursive: true });
   }
+});
+
+test('every guide is a page of the site, and every link inside the site leads somewhere', { skip: !pandoc && 'needs pandoc' }, () => {
+  const out = mkdtempSync(join(tmpdir(), 'site-'));
+  try {
+    const labs = write(out).map(name => `lab/${name}/index.html`), docs = ['index', 'subjects', ...guides(root).map(it => it.name)].map(name => `docs/${name}.html`);
+    const text = Object.fromEntries(['index.html', ...labs, ...docs].map(file => [file, readFileSync(join(out, file), 'utf8')]));
+    for (const [file, page] of Object.entries(text)) {
+      assert.doesNotMatch(page, /github\.com\/TonyXTYan\/MathKit\/(tree|blob)\/main\/docs(\/(?!contributing)[\w-]+\.md)?"(?!>This page)/, file); // the documentation is here
+      assert.doesNotMatch(page, /(?:href|src)=""/, file);
+      for (const [, to] of page.matchAll(/(?:href|src)="([^"]+)"/g)) {
+        if (/^(https?:|data:|mailto:)/.test(to)) continue;
+        const { pathname, hash } = new URL(to, `https://kit/${file}`), at = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
+        assert.ok(existsSync(join(out, at)), `${file} leads to ${to}`);
+        if (hash && text[at]) assert.ok(text[at].includes(`id="${decodeURIComponent(hash.slice(1))}"`), `${file} leads to ${to}`);
+      }
+    }
+    for (const name of docs) assert.equal(text[name].match(/<h1/g)?.length, 1, name);
+    for (const { name, title } of guides(root)) assert.ok(text['docs/index.html'].includes(`<a href="${name}.html">${title}</a>`), name);
+  } finally {
+    rmSync(out, { recursive: true });
+  }
+});
+
+test('formulas in LaTeX become mathematics, in a line and in a block', { skip: !pandoc && 'needs pandoc' }, () => {
+  const page = html('Euler has $e^{i\\pi} = -1$, and `$Failed` is code.\n\n```math\n\\int_0^1 x\\,dx = \\tfrac12\n```\n\n```js\nconst a = 1;\n```\n');
+  assert.equal(page.match(/<math /g).length, 2);
+  assert.match(page, /<math display="block"/);
+  const odd = html('- in a list\n\n  ```math\n  a\n  ```\n\n> ```math\n> b\n> ```\n\n```math\nc\n\n+ d\n```\n');
+  for (const it of [odd, html('```math\r\na\r\n```\r\n\r\n```math\r\nb\r\n```\r\n\r\n```math\r\nc\r\n```\r\n')]) {
+    assert.equal(it.match(/<math display="block"/g)?.length, 3);
+    assert.doesNotMatch(it, /<pre/);
+  }
+  assert.match(page, /<code>\$Failed<\/code>/);
+  assert.match(page, /<pre class="js">/);
+});
+
+test('a guide stands under its subject in the map', () => {
+  const areas = Object.keys(JSON.parse(readFileSync(join(root, 'kit.json'), 'utf8')).areas);
+  assert.deepEqual(['Numerical analysis', 'Harmonic analysis', 'Logic', 'Number theory, linear algebra', 'Cookery'].map(it => areaOf(it, areas)),
+    ['Numerical analysis', 'Analysis', 'Combinatorics, order and logic', 'Algebra and number theory', 'More guides']);
+  assert.equal(guides(root).find(it => it.name === 'elliptic').area, 'Special functions');
 });
 
 test('taking the pictures leaves a whole clone whole, so that the labs keep their dates', () => {
