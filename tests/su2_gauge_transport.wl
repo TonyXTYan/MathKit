@@ -1,0 +1,23 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","SU2GaugeTransport.wl"}]];
+ints[s_]:=Map[If[StringMatchQ[#,RegularExpression["-?[0-9]+"]],If[StringStartsQ[#,"-"],-FromDigits[StringDrop[#,1]],FromDigits[#]],Abort[]]&,StringSplit[s,","]];
+qs[s_]:=If[s=="-",{},ints/@StringSplit[s,";"]];
+parseEdge[s_]:=Module[{r=StringSplit[s,":"]},{First[ints[r[[1]]]],First[ints[r[[2]]]],ints[r[[3]]]}];
+es[s_]:=parseEdge/@StringSplit[s,";"];
+tr[s_]:=If[s=="-",Null,ints[s]];
+check[line_]:=Module[{f=StringSplit[line,"|"],v},
+ Switch[f[[1]],
+ "m",SU2Multiply[ints[f[[2]]],ints[f[[3]]]]===ints[f[[4]]],
+ "i",SU2Inverse[ints[f[[2]]]]===ints[f[[3]]],
+ "c",v=SU2Cocycle[ints[f[[2]]],ints[f[[3]]],ints[f[[4]]]];v["composed"]===ints[f[[5]]]&&v["consistent"]===(f[[6]]=="1"),
+ "t",v=SU2Transport[es[f[[2]]],ints[f[[3]]]];v["transport"]===ints[f[[4]]]&&v["trace"]===tr[f[[5]]]&&v["factors"]===qs[f[[6]]],
+ "g",v=SU2GaugeCertificate[es[f[[2]]],ints[f[[3]]],qs[f[[4]]]];v["original"]["transport"]===ints[f[[5]]]&&v["transformed"]["transport"]===ints[f[[6]]]&&v["expected"]===ints[f[[6]]]&&v["transformedEdges"]===es[f[[7]]]&&v["transformed"]["trace"]===tr[f[[8]]]&&v["transformed"]["factors"]===qs[f[[9]]]&&v["covariance"]===True&&v["traceInvariant"]===If[v["original"]["closed"],True,Null],
+ _,False]];
+rows=StringSplit[Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","su2-gauge-transport.tsv"}],"Text"],"\n"];
+id={1,0,0,0,1};qq={3,4,0,0,5};p=Nest[SU2Multiply[qq,#]&,id,11];
+report=TestReport[Join[Map[VerificationTest[check[#],True]&,rows],{
+ VerificationTest[p[[5]],5^11],VerificationTest[FailureQ[SU2Multiply[qq,p]],True],
+ VerificationTest[FailureQ[SU2Inverse[{1,1,0,0,1}]],True],
+ VerificationTest[FailureQ[SU2Transport[{{0,1,id},{1,0,id}},{0,1}]],True],
+ VerificationTest[SU2Transport[{}, {15}]["trace"],{2,1}]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
