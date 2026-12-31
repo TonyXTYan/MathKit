@@ -158,3 +158,86 @@ export function leastSquaresStep(a,b,beta,learningRate){
   return {gradient,next,loss:dot(residual,residual)/(2*m),nextLoss:dot(nextResidual,nextResidual)/(2*m),
     safeMaxRate,safeStep:safeMaxRate===null||learningRate<=safeMaxRate};
 }
+
+// A3 depth: use the one existing decompose kernel, transposing wide inputs.
+// Old smallSvd and its tall-only semantics remain unchanged.
+function economyMatrix(a){
+  if(!Array.isArray(a)||a.length<1||a.length>128)throw new RangeError('Expected 1–128 rows');
+  const n=a[0]?.length,m=a.length;
+  if(!Number.isInteger(n)||n<1||n>128||Math.min(m,n)>16)throw new RangeError('Expected smaller dimension at most 16');
+  const x=Array.from(a,r=>vector(r,n)),scale=maxabs(x);
+  if(x.flat().some(v=>v!==0&&(Math.abs(v)<1e-200||Math.abs(v/(scale||1))<1e-100)))throw new RangeError('Under-resolved input scale');
+  return x;
+}
+function completeColumns(existing,dim,p){
+  const cs=existing.map(c=>c.slice());
+  while(cs.length<p){
+    let best=null,bn=-1;
+    for(let i=0;i<dim;i++){
+      const u=Array.from({length:dim},(_,j)=>+(i===j));
+      for(let pass=0;pass<2;pass++)for(const c of cs){
+        const d=dot(u,c);for(let j=0;j<dim;j++)u[j]-=d*c[j];
+      }
+      const z=norm(u);if(z>bn){bn=z;best=u;}
+    }
+    if(bn<1e-8)throw new RangeError('Orthogonal completion unresolved');
+    cs.push(best.map(v=>v/bn));
+  }
+  return cs;
+}
+const gapAmbiguous=(values,k,m,n)=>k>0&&k<values.length&&values[k-1]-values[k]<=64*Math.max(m,n)*Number.EPSILON*values[0];
+function economyCore(x,rt){
+  const m=x.length,n=x[0].length,p=Math.min(m,n),wide=m<n;
+  const s=decompose(wide?columns(x):x,rt);
+  const retained=Array.from({length:s.rank},(_,j)=>s.left.map(r=>r[j]));
+  const other=transpose(completeColumns(retained,Math.max(m,n),p));
+  const left=wide?s.right:other,right=wide?other:s.right;
+  const err=Math.max(orthogonality(columns(left)),orthogonality(columns(right)));
+  if(!Number.isFinite(err)||err>1e-10)throw new RangeError('Economy orthogonality unresolved');
+  const singularValues=s.singularValues,effectiveSingularValues=singularValues.map((v,i)=>i<s.rank?v:0),threshold=s.rankThreshold;
+  const rankAmbiguous=threshold!==0&&singularValues.some(v=>v>=threshold/2&&v<=2*threshold);
+  const basisAmbiguous=s.rank<p||singularValues.some((_,i)=>gapAmbiguous(singularValues,i,m,n));
+  return {left,right,singularValues,effectiveSingularValues,rank:s.rank,rankThreshold:threshold,rankAmbiguous,basisAmbiguous,sweeps:s.sweeps,residualNorm:s.residualNorm,relativeResidual:s.relativeResidual,orthogonalityError:err,transposed:wide};
+}
+export function economySvd(a,rankTolerance=1e-12){return economyCore(economyMatrix(a),tolerance(rankTolerance));}
+function tailDiagnostics(x,approx,s,used){
+  const scale=maxabs(x)||1;
+  const residualNorm=finite(norm(x.flatMap((r,i)=>r.map((v,j)=>v-approx[i][j]))));
+  const tailEnergyScaled=sum(s.singularValues.slice(used).map(v=>(v/scale)**2));
+  const residualEnergyScaled=(residualNorm/scale)**2;
+  const totalEnergyScaled=norm(x.flat().map(v=>v/scale))**2;
+  const discrepancy=totalEnergyScaled===0?0:Math.abs(residualEnergyScaled-tailEnergyScaled)/totalEnergyScaled;
+  if(!Number.isFinite(discrepancy)||discrepancy>1e-10)throw new RangeError('Rank-k residual inconsistent with singular tail');
+  return {residualNorm,relativeResidual:totalEnergyScaled===0?0:residualNorm/scale/Math.sqrt(totalEnergyScaled),tailEnergy:tailEnergyScaled*scale*scale,tailEnergyScaled,residualEnergyScaled,energyDiscrepancy:discrepancy};
+}
+export function truncatedEconomySvd(a,k,rankTolerance=1e-12){
+  const x=economyMatrix(a),m=x.length,n=x[0].length;count(k,Math.min(m,n));
+  const s=economyCore(x,tolerance(rankTolerance)),used=Math.min(k,s.rank),approx=reconstruction(s,m,n,used);
+  return {matrix:approx,rank:s.rank,rankAmbiguous:s.rankAmbiguous,selectionAmbiguous:gapAmbiguous(s.singularValues,used,m,n),componentsUsed:used,singularValues:s.singularValues,...tailDiagnostics(x,approx,s,used)};
+}
+export function economyPca(samples,k,standardize=false,rankTolerance=1e-12){
+  const x=economyMatrix(samples),m=x.length,n=x[0].length,p=Math.min(m,n);
+  if(m<2||typeof standardize!=='boolean')throw new RangeError('PCA requires two samples and a Boolean standardize flag');
+  count(k,p);
+  const ref=columns(x).map(anchor),offsets=x.map(r=>r.map((v,j)=>v-ref[j])),oc=columns(offsets),totals=oc.map(expansion);
+  const meanDelta=totals.map(e=>sum(e)/m),mean=ref.map((r,j)=>sum([r,meanDelta[j]]));
+  const centred=offsets.map(r=>r.map((v,j)=>v-meanDelta[j]));
+  const cc=columns(centred),constant=oc.map(c=>c.every(v=>v===c[0]));
+  const std=cc.map((c,j)=>constant[j]?0:finite(norm(c)/Math.sqrt(m-1)));
+  if(std.some((v,j)=>!constant[j]&&v===0))throw new RangeError('Unresolved standard deviation');
+  const divisor=std.map((v,j)=>standardize&&!constant[j]?v:1);
+  const y=centred.map(r=>r.map((v,j)=>constant[j]?0:finite(v/divisor[j])));
+  const s=economyCore(y,tolerance(rankTolerance)),used=Math.min(k,s.rank);
+  const covCols=standardize?columns(y):oc,covTotals=standardize?covCols.map(expansion):totals;
+  const covariance=covCols.map((u,i)=>covCols.map((v,j)=>constant[i]||constant[j]?0:covarianceEntry(u,v,covTotals[i],covTotals[j],m)));
+  const scale=maxabs(y)||1,varianceScaled=s.singularValues.map(v=>(v/scale)**2/(m-1)),total=sum(varianceScaled);
+  const explainedVariance=varianceScaled.map(v=>finite(v*scale*scale));
+  const scores=y.map(r=>Array.from({length:used},(_,j)=>sum(preciseDot(r,s.right.map(c=>c[j])))));
+  const projected=scores.map(r=>Array.from({length:n},(_,j)=>sum(preciseDot(r,s.right[j].slice(0,used)))));
+  const reconstructed=projected.map(r=>r.map((v,j)=>finite(sum(expansion([ref[j],meanDelta[j],v*divisor[j]])))));
+  const diagnostics=tailDiagnostics(y,projected,s,used);
+  return {standardize,mean,standardDeviation:std,constantColumns:constant,covariance,components:s.right,rank:s.rank,rankAmbiguous:s.rankAmbiguous,
+    selectionAmbiguous:gapAmbiguous(s.singularValues,used,m,n),componentsUsed:used,explainedVariance,explainedVarianceRatio:varianceScaled.map(v=>total===0?0:v/total),scores,reconstructed,
+    originalResidualNorm:finite(norm(x.flatMap((r,i)=>r.map((v,j)=>v-reconstructed[i][j])))),
+    zeroVariance:total===0,orthogonalityError:s.orthogonalityError,...diagnostics};
+}

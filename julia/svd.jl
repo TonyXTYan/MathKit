@@ -1,6 +1,6 @@
 """Bounded one-sided Jacobi SVD, PCA and least squares reference."""
 module SmallSVD
-export small_svd,truncated_svd,principal_components,least_squares_fit,least_squares_step
+export small_svd,truncated_svd,principal_components,least_squares_fit,least_squares_step,economy_svd,truncated_economy_svd,economy_pca
 const LIMIT=1e100
 const MIN_SCALE=1e-100
 const ORTH=1e-14
@@ -160,5 +160,69 @@ function least_squares_step(a,b,beta,learning_rate)
     curvature=ksum(v*v for v in x)/m;safe=curvature==0 ? nothing : finite(1/curvature)
     (gradient=gradient,next=next,loss=dotc(residual,residual)/(2*m),nextLoss=dotc(next_r,next_r)/(2*m),
      safeMaxRate=safe,safeStep=safe===nothing||eta<=safe)
+end
+
+# A3 depth: one shared Jacobi kernel.
+function economy_array(a)
+    a isa AbstractMatrix || throw(ArgumentError("Expected matrix"));m,n=size(a)
+    1<=m<=128&&1<=n<=128&&min(m,n)<=16||throw(ArgumentError("Expected smaller dimension at most 16"))
+    all(v->v isa Union{Integer,AbstractFloat} && !(v isa Bool) && (v==0 || abs(value(v))>=1e-200),a)||throw(ArgumentError("Under-resolved input scale"))
+    x=value.(a);scale=maxabs(x);scale=scale==0 ? 1. : scale
+    any(v->v!=0&&abs(v/scale)<1e-100,x)&&throw(ArgumentError("Under-resolved input scale"));x
+end
+function complete_columns(existing,dim,p)
+    cs=copy(existing)
+    while length(cs)<p
+        best=Float64[];bn=-1.
+        for i in 1:dim
+            u=[Float64(i==j) for j in 1:dim]
+            for pass in 1:2,c in cs
+                d=dotc(u,c);u.-=d.*c
+            end
+            z=normc(u);if z>bn;bn=z;best=u;end
+        end
+        bn>=1e-8||throw(ArgumentError("Orthogonal completion unresolved"));push!(cs,best./bn)
+    end
+    cs
+end
+gap_ambiguous(v,k,m,n)=0<k<length(v)&&v[k]-v[k+1]<=64*max(m,n)*eps(Float64)*v[1]
+function economy_core(x,rt)
+    m,n=size(x);p=min(m,n);wide=m<n;s=decompose(wide ? permutedims(x) : x,rt)
+    retained=[s.left[:,j] for j in 1:s.rank];other=hcat(complete_columns(retained,max(m,n),p)...)
+    left,right=wide ? (s.right,other) : (other,s.right)
+    err=max(orth(columns(left)),orth(columns(right)));isfinite(err)&&err<=1e-10||throw(ArgumentError("Economy orthogonality unresolved"))
+    singular=s.singularValues;threshold=s.rankThreshold
+    (left=left,right=right,singularValues=singular,effectiveSingularValues=[i<=s.rank ? v : 0. for (i,v) in enumerate(singular)],rank=s.rank,rankThreshold=threshold,rankAmbiguous=threshold!=0&&any(v->threshold/2<=v<=2*threshold,singular),basisAmbiguous=s.rank<p||any(k->gap_ambiguous(singular,k,m,n),1:p-1),sweeps=s.sweeps,residualNorm=s.residualNorm,relativeResidual=s.relativeResidual,orthogonalityError=err,transposed=wide)
+end
+economy_svd(a,rank_tolerance=1e-12)=economy_core(economy_array(a),tolerance(rank_tolerance))
+function tail_diagnostics(x,approx,s,used)
+    scale=maxabs(x);scale=scale==0 ? 1. : scale;residual=finite(normc(x.-approx))
+    tail=ksum((v/scale)^2 for v in s.singularValues[used+1:end]);energy=(residual/scale)^2;total=normc(x./scale)^2
+    discrepancy=total==0 ? 0. : abs(energy-tail)/total;isfinite(discrepancy)&&discrepancy<=1e-10||throw(ArgumentError("Rank-k residual inconsistent with singular tail"))
+    (residualNorm=residual,relativeResidual=total==0 ? 0. : residual/scale/sqrt(total),tailEnergy=tail*scale*scale,tailEnergyScaled=tail,residualEnergyScaled=energy,energyDiscrepancy=discrepancy)
+end
+function truncated_economy_svd(a,k,rank_tolerance=1e-12)
+    x=economy_array(a);m,n=size(x);count(k,min(m,n));k=Int(k);s=economy_core(x,tolerance(rank_tolerance));used=min(k,s.rank)
+    approx=reconstruct(s,m,n,used)
+    (;matrix=approx,rank=s.rank,rankAmbiguous=s.rankAmbiguous,selectionAmbiguous=gap_ambiguous(s.singularValues,used,m,n),componentsUsed=used,singularValues=s.singularValues,tail_diagnostics(x,approx,s,used)...)
+end
+function economy_pca(samples,k,standardize=false,rank_tolerance=1e-12)
+    x=economy_array(samples);m,n=size(x);count(k,min(m,n));k=Int(k);m>=2&&standardize isa Bool||throw(ArgumentError("PCA requires two samples and a Boolean standardize flag"))
+    ref=anchor.(columns(x));offsets=[x[i,j]-ref[j] for i in 1:m,j in 1:n];oc=columns(offsets);totals=expansion.(oc)
+    delta=[ksum(e)/m for e in totals];mean=[ksum((ref[j],delta[j])) for j in 1:n]
+    centred=[offsets[i,j]-delta[j] for i in 1:m,j in 1:n];cc=columns(centred);constant=[all(v->v==c[1],c) for c in oc]
+    std=[constant[j] ? 0. : finite(normc(c)/sqrt(m-1)) for (j,c) in enumerate(cc)]
+    any(j->!constant[j]&&std[j]==0,1:n)&&throw(ArgumentError("Unresolved standard deviation"))
+    divisor=[standardize&&!constant[j] ? std[j] : 1. for j in 1:n]
+    y=[constant[j] ? 0. : finite(centred[i,j]/divisor[j]) for i in 1:m,j in 1:n]
+    s=economy_core(y,tolerance(rank_tolerance));used=min(k,s.rank)
+    covcols=standardize ? columns(y) : oc;covtotals=standardize ? expansion.(covcols) : totals
+    covariance=[constant[i]||constant[j] ? 0. : covariance_entry(covcols[i],covcols[j],covtotals[i],covtotals[j],m) for i in 1:n,j in 1:n]
+    scale=maxabs(y);scale=scale==0 ? 1. : scale;variance_scaled=[(v/scale)^2/(m-1) for v in s.singularValues];total=ksum(variance_scaled)
+    variance=[finite(v*scale*scale) for v in variance_scaled]
+    scores=[ksum(precise_dot(y[i,:],s.right[:,p])) for i in 1:m,p in 1:used]
+    projected=[ksum(precise_dot(scores[i,:],s.right[j,1:used])) for i in 1:m,j in 1:n]
+    reconstructed=[finite(ksum(expansion((ref[j],delta[j],projected[i,j]*divisor[j])))) for i in 1:m,j in 1:n]
+    (;standardize,mean,standardDeviation=std,constantColumns=constant,covariance,components=s.right,rank=s.rank,rankAmbiguous=s.rankAmbiguous,selectionAmbiguous=gap_ambiguous(s.singularValues,used,m,n),componentsUsed=used,explainedVariance=variance,explainedVarianceRatio=[total==0 ? 0. : v/total for v in variance_scaled],scores,reconstructed,originalResidualNorm=finite(normc(x.-reconstructed)),zeroVariance=total==0,orthogonalityError=s.orthogonalityError,tail_diagnostics(y,projected,s,used)...)
 end
 end

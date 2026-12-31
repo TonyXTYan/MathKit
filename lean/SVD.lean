@@ -595,4 +595,202 @@ theorem gradient_split_residual (A : Nat → Nat → K) (h l : Nat → K) (m j :
   rw [dot_symm h,dot_symm l]
   grind
 
+
+-- Wide economy depth: the existing exact SVD identities extend by transpose.
+abbrev MatrixRef (K : Type) := Nat→Nat→K
+def transposeRef (a : MatrixRef K) : MatrixRef K := fun i j=>a j i
+def svdEntries (u v : MatrixRef K) (sigma : Nat→K) (r : Nat) : MatrixRef K :=
+  fun i j=>synth v (fun k=>sigma k*u k i) r j
+theorem svd_transpose (u v : MatrixRef K) (sigma : Nat→K) (r : Nat) :
+    transposeRef (svdEntries u v sigma r)=svdEntries v u sigma r := by
+  funext i j;unfold transposeRef svdEntries synth
+  apply total_congr;intro k _;grind
+theorem frobenius_transpose (a : MatrixRef K) (m n : Nat) :
+    frobeniusSq (transposeRef a) n m=frobeniusSq a m n := by
+  unfold frobeniusSq transposeRef normSq dotN
+  exact total_swap (fun j i=>a i j*a i j) n m
+def entriesCheck [DecidableEq K] (m n : Nat) (a b : MatrixRef K) : Bool :=
+  (List.range m).all (fun i=>(List.range n).all (fun j=>decide (a i j=b i j)))
+def orthCheck [DecidableEq K] (p n : Nat) (u : MatrixRef K) : Bool :=
+  entriesCheck p p (fun i j=>dotN (u i) (u j) n) (fun i j=>if i=j then 1 else 0)
+def economyCheck [DecidableEq K] (m n p : Nat) (a u v : MatrixRef K) (sigma : Nat→K) : Bool :=
+  decide (p=min m n) && orthCheck p m u && orthCheck p n v &&
+  entriesCheck m n a (svdEntries u v sigma p)
+omit [Field K] in
+theorem entries_check_sound [DecidableEq K] (m n : Nat) (a b : MatrixRef K)
+    (h:entriesCheck m n a b=true) (i j : Nat) (hi:i<m) (hj:j<n) : a i j=b i j := by
+  unfold entriesCheck at h;rw [List.all_eq_true] at h
+  have hh:=h i (List.mem_range.mpr hi);rw [List.all_eq_true] at hh
+  exact of_decide_eq_true (hh j (List.mem_range.mpr hj))
+theorem orth_check_sound [DecidableEq K] (p n : Nat) (u : MatrixRef K)
+    (h:orthCheck p n u=true) : orthonormal u p n := by
+  unfold orthonormal orthCheck at *
+  intro i j hi hj
+  exact entries_check_sound _ _ _ _ h i j hi hj
+theorem economy_checker_sound [DecidableEq K] (m n p : Nat) (a u v : MatrixRef K) (sigma : Nat→K)
+    (h:economyCheck m n p a u v sigma=true) :
+    p=min m n ∧ orthonormal u p m ∧ orthonormal v p n ∧
+    (∀ i<m,∀ j<n,a i j=svdEntries u v sigma p i j) := by
+  unfold economyCheck at h;simp only [Bool.and_eq_true] at h
+  exact ⟨of_decide_eq_true h.1.1.1,orth_check_sound _ _ _ h.1.1.2,
+    orth_check_sound _ _ _ h.1.2,fun i hi j hj=>entries_check_sound _ _ _ _ h.2 i j hi hj⟩
+theorem certified_tail [DecidableEq K] (m n p k : Nat) (a u v : MatrixRef K) (sigma : Nat→K)
+    (h:economyCheck m n p a u v sigma=true) (hk:k≤p) :
+    frobeniusSq (fun i j=>a i j-svdEntries u v sigma k i j) m n=
+      total (fun i=>if i<k then 0 else (sigma i)^2) p := by
+  have hcert:=economy_checker_sound _ _ _ _ _ _ _ h
+  unfold frobeniusSq
+  calc
+    _ = total (fun i=>normSq (fun j=>svdEntries u v sigma p i j-svdEntries u v sigma k i j) n) m := by
+      apply total_congr;intro i hi;unfold normSq dotN;apply total_congr;intro j hj;dsimp only;rw [hcert.2.2.2 i hi j hj]
+    _ = _ := frobenius_tail u v sigma m n p k hk hcert.2.1 hcert.2.2.1
+theorem certified_transposed_tail [DecidableEq K] (m n p k : Nat) (a u v : MatrixRef K) (sigma : Nat→K)
+    (h:economyCheck m n p a u v sigma=true) (hk:k≤p) :
+    frobeniusSq (fun i j=>transposeRef a i j-svdEntries v u sigma k i j) n m=
+      total (fun i=>if i<k then 0 else (sigma i)^2) p := by
+  have he:(fun i j=>transposeRef a i j-svdEntries v u sigma k i j)=
+      transposeRef (fun i j=>a i j-svdEntries u v sigma k i j) := by
+    funext i j;have hh:=congrFun (congrFun (svd_transpose u v sigma k) i) j
+    unfold transposeRef at *;rw [←hh]
+  rw [he,frobenius_transpose,certified_tail _ _ _ _ _ _ _ _ h hk]
+-- A zero-weight discarded direction can be any orthogonal complement.
+theorem zeroed_mode_invariant (u v u' v' : MatrixRef K) (sigma : Nat→K) (p k i j : Nat)
+    (_hk:k≤p) (hz:∀ q, k≤q→q<p→sigma q=0)
+    (hu:∀ q<k,u q i=u' q i) (hv:∀ q<k,v q j=v' q j) :
+    svdEntries u v sigma p i j=svdEntries u' v' sigma p i j := by
+  unfold svdEntries synth;apply total_congr;intro q hq;dsimp only
+  by_cases hh:q<k
+  · rw [hu q hh,hv q hh]
+  · rw [hz q (by omega) hq];grind
+-- The normalized residual of a projection is an orthogonal completion step.
+def completeStep (v : MatrixRef K) (b : Nat→K) (r n : Nat) (s : K) : Nat→K :=
+    fun j=>(b j-projection v b r n j)/s
+theorem completion_orthogonal (v : MatrixRef K) (b : Nat→K) (r n i : Nat) (s : K)
+    (h:orthonormal v r n) (hi:i<r) :
+    dotN (completeStep v b r n s) (v i) n=0 := by
+  have he:completeStep v b r n s=(fun j=>(1/s)*(b j-projection v b r n j)) := by
+    funext j;unfold completeStep;grind
+  rw [he,dot_scale,projection_residual _ _ _ _ _ h hi];grind
+theorem completion_unit (v : MatrixRef K) (b : Nat→K) (r n : Nat) (s : K) (hs:s≠0)
+    (hn:normSq (fun j=>b j-projection v b r n j) n=s*s) :
+    normSq (completeStep v b r n s) n=1 := by
+  have he:completeStep v b r n s=(fun j=>(1/s)*(b j-projection v b r n j)) := by
+    funext j;unfold completeStep;grind
+  unfold normSq at *;rw [he,dot_scale,dot_symm _ (fun j=>(1/s)*(b j-projection v b r n j)),dot_scale,hn];grind
+-- Standardization divides the centered column by its sample standard deviation.
+def standardized [DecidableEq K] (x : Nat→K) (mean sd : K) : Nat→K :=
+    fun i=>if sd=0 then 0 else (x i-mean)/sd
+theorem standardize_constant [DecidableEq K] (x : Nat→K) (mean : K) (i : Nat) :
+    standardized x mean 0 i=0 := by simp [standardized]
+theorem standardize_sample_energy [DecidableEq K] (x : Nat→K) (mean sd : K) (m : Nat)
+    (hs:sd≠0) (h:normSq (fun i=>x i-mean) m=(Nat.cast (m-1):K)*sd*sd) :
+    normSq (standardized x mean sd) m=(Nat.cast (m-1):K) := by
+  have he:standardized x mean sd=(fun i=>(1/sd)*(x i-mean)) := by
+    funext i;unfold standardized;simp [hs];grind
+  unfold normSq at *;rw [he,dot_scale,dot_symm _ (fun i=>(1/sd)*(x i-mean)),dot_scale,h];grind
+-- Conditional best-approximation energy bound: the supplied capture weights
+-- belong to [0,1], have sum ≤ k, and the energies straddle threshold t.
+-- This is the finite spectral weight inequality, not a proof that an
+-- arbitrary matrix competitor automatically supplies the required weights.
+theorem total_le_rat (a b : Nat→Rat) (n : Nat) (h:∀ i<n,a i≤b i) : total a n≤total b n := by
+  induction n with
+  | zero=>simp [total]
+  | succ n ih=>
+    rw [total,total]
+    have ha:=ih (fun i hi=>h i (by omega));have hb:=h n (by omega)
+    exact Rat.le_trans (Rat.add_le_add_right.mpr ha) (Rat.add_le_add_left.mpr hb)
+theorem total_prefix_mask (f : Nat→K) (r k : Nat) (hk:k≤r) :
+    total (fun i=>if i<k then f i else 0) r=total f k := by
+  induction r generalizing k with
+  | zero=>
+    have h:k=0:=by omega
+    subst k;rfl
+  | succ r ih=>
+    by_cases h:k=r+1
+    · subst k;apply total_congr;intro i hi;simp [hi]
+    · have hr:k≤r:=by omega
+      rw [total,ih k hr]
+      have hn:¬r<k:=by omega
+      simp [hn];grind
+theorem weighted_capture_bound (energy weight : Nat→Rat) (r k : Nat) (t : Rat)
+    (hk:k≤r) (ht:0≤t) (hw:total weight r≤(Nat.cast k:Rat))
+    (h01:∀ i<r,0≤weight i ∧ weight i≤1)
+    (he:∀ i<r,if i<k then t≤energy i else energy i≤t) :
+    total (fun i=>energy i*weight i) r≤total energy k := by
+  have hterm:∀ i<r,(energy i-t)*weight i≤if i<k then energy i-t else 0 := by
+    intro i hi;have hwi:=h01 i hi;have hei:=he i hi
+    by_cases h:i<k
+    · simp [h] at hei ⊢
+      have hp:0≤energy i-t:=by grind
+      have hq:0≤1-weight i:=by grind
+      have hh:=Rat.mul_nonneg hp hq
+      grind
+    · simp [h] at hei ⊢
+      have hp:0≤t-energy i:=by grind
+      have hh:=Rat.mul_nonneg hp hwi.1
+      grind
+  have hb:=total_le_rat _ _ r hterm
+  rw [total_prefix_mask _ r k hk] at hb
+  have hl:total (fun i=>(energy i-t)*weight i) r=
+      total (fun i=>energy i*weight i) r-t*total weight r := by
+    rw [←total_scale,←total_sub];apply total_congr;intro i _;grind
+  have hr:total (fun i=>energy i-t) k=total energy k-(Nat.cast k:Rat)*t := by
+    rw [total_sub,total_constant]
+  rw [hl,hr] at hb
+  have hh:=Rat.mul_nonneg ht (show 0≤(Nat.cast k:Rat)-total weight r from by grind)
+  grind
+-- Concrete wide 2x3 matrix, exact economy basis, rank-one tail.
+def wideA : MatrixRef Rat := fun i j=>if i=j then (if i=0 then 3 else 2) else 0
+def wideBasis : MatrixRef Rat := fun i j=>if i=j then 1 else 0
+def wideSigma : Nat→Rat := fun i=>if i=0 then 3 else 2
+theorem economy_example : economyCheck 2 3 2 wideA wideBasis wideBasis wideSigma=true := by
+  simp [economyCheck,orthCheck,entriesCheck,wideA,wideBasis,wideSigma,svdEntries,synth,dotN,List.range_succ,total] <;> grind
+theorem economy_example_tail : frobeniusSq (fun i j=>wideA i j-svdEntries wideBasis wideBasis wideSigma 1 i j) 2 3=4 := by
+  rw [certified_tail 2 3 2 1 _ _ _ _ economy_example (by decide)]
+  simp [total,wideSigma] <;> grind
+
+
+-- A genuine ordered nonnegative spectrum checker over exact rationals,
+-- not only an orthogonal signed diagonal factorization.
+def orderedSpectrumCheck (p : Nat) (sigma : Nat→Rat) : Bool :=
+  (List.range p).all (fun i=>decide (0≤sigma i) &&
+    (List.range p).all (fun j=>decide (i≤j → sigma j≤sigma i)))
+def economySpectralCheck (m n p : Nat) (a u v : MatrixRef Rat) (sigma : Nat→Rat) : Bool :=
+  economyCheck m n p a u v sigma && orderedSpectrumCheck p sigma
+theorem ordered_spectrum_sound (p : Nat) (sigma : Nat→Rat)
+    (h:orderedSpectrumCheck p sigma=true) (i j : Nat) (hi:i<p) (hj:j<p) :
+    0≤sigma i ∧ (i≤j→sigma j≤sigma i) := by
+  unfold orderedSpectrumCheck at h;rw [List.all_eq_true] at h
+  have hh:=h i (List.mem_range.mpr hi);simp only [Bool.and_eq_true] at hh
+  have hh2:=hh.2;rw [List.all_eq_true] at hh2
+  exact ⟨of_decide_eq_true hh.1,of_decide_eq_true (hh2 j (List.mem_range.mpr hj))⟩
+theorem spectral_checker_sound (m n p : Nat) (a u v : MatrixRef Rat) (sigma : Nat→Rat)
+    (h:economySpectralCheck m n p a u v sigma=true) :
+    p=min m n ∧ orthonormal u p m ∧ orthonormal v p n ∧
+    (∀ i<m,∀ j<n,a i j=svdEntries u v sigma p i j) ∧
+    (∀ i<p,∀ j<p,0≤sigma i ∧ (i≤j→sigma j≤sigma i)) := by
+  unfold economySpectralCheck at h;simp only [Bool.and_eq_true] at h
+  have hc:=economy_checker_sound _ _ _ _ _ _ _ h.1
+  exact ⟨hc.1,hc.2.1,hc.2.2.1,hc.2.2.2,fun i hi j hj=>ordered_spectrum_sound _ _ h.2 i j hi hj⟩
+theorem spectral_example : economySpectralCheck 2 3 2 wideA wideBasis wideBasis wideSigma=true := by
+  simp [economySpectralCheck,economy_example,orderedSpectrumCheck,wideSigma,List.range_succ] <;> grind
+def candidatePairs : Nat→Nat
+  | 0=>0
+  | n+1=>candidatePairs n+n
+theorem candidate_pair_count (n : Nat) : 2*candidatePairs n+n=n*n := by
+  induction n with
+  | zero=>decide
+  | succ n ih=>simp only [candidatePairs,Nat.succ_mul,Nat.mul_succ,Nat.mul_add];omega
+theorem candidate_sweep_cap (n sweeps : Nat) (hn:n≤16) (hs:sweeps≤64) :
+    sweeps*candidatePairs n≤7680 := by
+  have hp:=candidate_pair_count n
+  have hpair:candidatePairs n≤120 := by
+    by_cases h:n≤15
+    · have hnn:n*n≤15*15 := Nat.mul_le_mul h h
+      omega
+    · have he:n=16:=by omega
+      subst n;decide
+  exact Nat.mul_le_mul hs hpair
+theorem completion_cap (r p : Nat) (hr:r≤p) (hp:p≤16) : p-r≤16 ∧ r+(p-r)=p := by omega
+
 end MathKit.SVD

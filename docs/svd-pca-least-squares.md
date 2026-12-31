@@ -10,7 +10,7 @@ linear algebra package.
 ## Domain and numerical rank
 
 Input matrices use rows of samples, 1≤m≤128 rows and 1≤n≤8 columns, with
-m≥n; ragged/empty/wide matrices and nonfinite values are rejected.
+m≥n; ragged/empty/wide matrices and nonfinite values are rejected by these original APIs. For the separate economy wide/tall and standardized PCA APIs see [A3 depth](wide-svd-pca-depth.md).
 Components of public inputs have magnitude ≤10¹⁰⁰. A nonzero matrix
 scale max|A_ij| below 10⁻¹⁰⁰ is rejected (also for the internally centred
 PCA matrix and the gradient design), avoiding extreme-scale underflow in
@@ -215,7 +215,7 @@ and 2.294 ms for 128×8 (six sweeps). This is not a controlled before/after
 speed comparison. Larger image/PCA/least
 squares batches are suitable SIMD/GPU/blocked linear algebra workloads,
 but no new accelerated path or speedup claim is made here. General
-wide/large matrices, image compression, arbitrary exact best-rank proof,
+larger matrices beyond the separate bounded [A3 depth](wide-svd-pca-depth.md), full real-image deployment, arbitrary exact best-rank proof,
 standalone QR/factorisation, user feature standardisation, pooling/
 regularisation, optimiser and UI remain subsequent stages. No Pages changes.
 
