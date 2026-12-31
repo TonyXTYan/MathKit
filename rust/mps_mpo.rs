@@ -23,3 +23,12 @@ pub fn mps_mpo_exact(m:&[Site],o:&[Site])->R<MpsMpoResult>{
  let c=[d*count(m),d*d*count(o),4*count(&applied),d*count(&applied),d*d,d];
  Ok(MpsMpoResult{sites:n,dimension:d,amplitudes:psi,dense_operator:dense,applied_sites:applied,applied_amplitudes:result,dense_applied:dense_result,norm_squared:ns,expectation:e,normalized_expectation:if ns==0{None}else{Some([rational(e[0],ns),rational(e[1],ns)])},hermitian:herm,schmidt_status:status,schmidt,complex_product_counts:c})
 }
+#[cfg(test)]mod tests{
+ use super::*;
+ fn flat(v:&[i64])->String{v.iter().map(|v|v.to_string()).collect::<Vec<_>>().join(",")}
+ fn zflat(z:&[Z])->String{flat(&z.iter().flatten().copied().collect::<Vec<_>>())}
+ fn encode(c:&[Site])->String{c.iter().map(|s|format!("{},{},{}",s.0,s.1,zflat(&s.2))).collect::<Vec<_>>().join(";")}
+ fn readsites(c:&str)->Vec<Site>{c.split(';').map(|t|{let v:Vec<i64>=t.split(',').map(|v|v.parse().unwrap()).collect();(v[0] as usize,v[1] as usize,v[2..].chunks(2).map(|z|[z[0],z[1]]).collect())}).collect()}
+ #[test]fn fixtures(){for data in [include_str!("../tests/fixtures/mps-mpo-2.tsv"),include_str!("../tests/fixtures/mps-mpo-3.tsv"),include_str!("../tests/fixtures/mps-mpo-4.tsv")].iter(){for line in data.lines(){let s:Vec<_>=line.split('\t').collect();let z=mps_mpo_exact(&readsites(s[0]),&readsites(s[1])).unwrap();let sch=match &z.schmidt{None=>"null".into(),Some(v)=>{let t=v.norm_squared as f64;let det=v.determinant_numerator as f64;assert!((v.probabilities[1]-det/(t*(t+(t*t-4.*det).sqrt())/2.)).abs()<1e-14);flat(&[v.rank as i64,v.norm_squared,v.determinant_numerator])}};let fields=[zflat(&z.amplitudes),zflat(&z.dense_operator.iter().flatten().copied().collect::<Vec<_>>()),encode(&z.applied_sites),zflat(&z.applied_amplitudes),z.norm_squared.to_string(),flat(&z.expectation),z.normalized_expectation.map(|v|zflat(&v)).unwrap_or("null".into()),(z.hermitian as u8).to_string(),z.schmidt_status.into(),sch,flat(&z.complex_product_counts.iter().map(|&v|v as i64).collect::<Vec<_>>())];assert_eq!(fields,s[2..]);assert_eq!(z.applied_amplitudes,z.dense_applied);}}}
+ #[test]fn guards(){let x=(1,1,vec![[1,0],[0,0]]);let i=(1,1,vec![[1,0],[0,0],[0,0],[1,0]]);let o=[i.clone(),i.clone()];for m in [vec![],vec![x.clone()],vec![x.clone();5],vec![(0,1,vec![]),x.clone()],vec![(1,2,vec![[1,0];4]),x.clone()],vec![x.clone(),(1,2,vec![])],vec![x.clone(),(1,1,vec![[3,0],[0,0]])],vec![x.clone(),(1,1,vec![[i64::MIN,0],[0,0]])]]{assert!(mps_mpo_exact(&m,&o).is_err())}assert!(mps_mpo_exact(&[x.clone(),x],&[i.clone(),i.clone(),i]).is_err());}
+}

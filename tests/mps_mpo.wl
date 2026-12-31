@@ -1,0 +1,10 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","MPSMPO.wl"}]];
+mmReadInt[x_]:=If[StringMatchQ[x,RegularExpression["-?[0-9]+"]],If[StringStartsQ[x,"-"],-FromDigits[StringDrop[x,1]],FromDigits[x]],$Failed];
+mmReadSite[x_]:=Module[{v=mmReadInt/@StringSplit[x,","]},{v[[1]],v[[2]],Partition[Drop[v,2],2]}];
+mmReadChain[x_]:=mmReadSite/@StringSplit[x,";"];
+mmFlat[x_]:=StringRiffle[ToString/@Flatten[{x}],","];
+mmEncode[c_]:=StringRiffle[mmFlat/@c,";"];
+mmFixture[line_]:=Module[{s=StringSplit[line,"\t"],z,sch},z=mpsMpoExact[mmReadChain[s[[1]]],mmReadChain[s[[2]]]];If[z===$Failed,Return[False]];sch=z["schmidt"];
+ {mmFlat[z["amplitudes"]],mmFlat[z["denseOperator"]],mmEncode[z["appliedSites"]],mmFlat[z["appliedAmplitudes"]],ToString[z["normSquared"]],mmFlat[z["expectation"]],If[z["normalizedExpectation"]===Null,"null",mmFlat[z["normalizedExpectation"]]],ToString[Boole[z["hermitian"]]],z["schmidtStatus"],If[sch===Null,"null",mmFlat[Lookup[sch,{"rank","normSquared","determinantNumerator"}]]],mmFlat[Values[z["complexProductCounts"]]]}===Drop[s,2]&&z["appliedAmplitudes"]===z["denseApplied"]];
+lines=Flatten[Table[Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","mps-mpo-"<>ToString[n]<>".tsv"}],"Lines"],{n,2,4}]];
+report=TestReport[Join[(VerificationTest[mmFixture[#],True]&)/@lines,{VerificationTest[mpsMpoExact[{},{}],$Failed]}]];Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
