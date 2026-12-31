@@ -1,13 +1,14 @@
 // Real periodic Fourier–Galerkin Burgers. Explicit reuse of normalized radix2 FFT.
 import {radix2Fft} from '../analysis/radix2-fft.js';
 function real(x,a,b){if(!Number.isFinite(x)||x<a||x>b)throw new RangeError('numeric domain');return x;}
+function parameter(x,a,b){x=real(x,a,b);if(x!==0&&Math.abs(x)<1e-100)throw new RangeError('nonzero parameter under resolution');return x;}
 function amplitude(x){x=real(x,-16,16);if(x!==0&&Math.abs(x)<1e-100)throw new RangeError('initial mode amplitude under resolution');return x;}
 function integer(x,a,b){if(!Number.isInteger(x))throw new RangeError('integer domain');return real(x,a,b);}
 function two(a,b){const s=a+b,v=s-a;return [s,(a-(s-v))+(b-v)];}
 function prod(a,b){const p=a*b;if(a===0||b===0)return [0,0];const split=x=>{const t=134217729*x,h=t-(t-x);return [h,x-h];};const[ah,al]=split(a),[bh,bl]=split(b);return [p,al*bl-(((p-ah*bh)-al*bh)-ah*bl)];}
 function sum(a){let e=[];for(const x of a){let q=x,out=[];for(const v of e){const[s,l]=two(q,v);if(l!==0)out.push(l);q=s;}if(q!==0)out.push(q);e=out;}return e.reduce((s,x)=>s+x,0);}
 function checked(mean,modes,n,nu){
- mean=real(mean,-64,64);nu=real(nu,0,1);if(!Array.isArray(modes))throw new RangeError('modal shape');const K=integer(modes.length,1,128);
+ mean=parameter(mean,-64,64);nu=parameter(nu,0,1);if(!Array.isArray(modes))throw new RangeError('modal shape');const K=integer(modes.length,1,128);
  n=integer(n,8,1024);if((n&(n-1))!==0||n<=3*K)throw new RangeError('dealias grid requires power of two N>3K');
  const c=Array.from(modes,p=>{if(!Array.isArray(p)||p.length!==2)throw new RangeError('modal pair');return [amplitude(p[0]),amplitude(p[1])];});
  return {mean,c,n,nu,K};
@@ -40,7 +41,7 @@ function energy(c,nu){const e=[],d=[],tail=[];for(let k=1;k<=c.length;k++){
 }
 function state(mean,c,n,nu){
  const g=inverse(c,n),f=flux(c,g,n),peak=maxabs(g.fluctuation),derivative=c.map(([x,y],i)=>{
- const k=i+1,[a,b]=f.convolution[i];return [sum([...prod(mean,y).flatMap(v=>prod(k,v)),...prod(.5*k,b),...prod(nu,x).flatMap(v=>prod(-k*k,v))]),sum([...prod(mean,x).flatMap(v=>prod(-k,v)),...prod(-.5*k,a),...prod(nu,y).flatMap(v=>prod(-k*k,v))])];
+ const k=i+1,[a,b]=f.convolution[i];return [sum([...prod(mean,k).flatMap(v=>prod(v,y)),...prod(.5*k,b),...prod(nu,-k*k).flatMap(v=>prod(v,x))]),sum([...prod(mean,-k).flatMap(v=>prod(v,x)),...prod(-.5*k,a),...prod(nu,-k*k).flatMap(v=>prod(v,y))])];
  });
  const E=energy(c,nu),actual=sum(c.flatMap(([x,y],i)=>[...prod(2*x,derivative[i][0]),...prod(2*y,derivative[i][1])]));
  return {fftCalls:g.scale===0?0:2,derivative,convolution:f.convolution,directComponents:f.directComponents,fluctuation:g.fluctuation,imaginaryResidual:g.imaginaryResidual,peakFluctuation:peak,...E,energyDerivative:actual,energyBalanceResidual:sum([actual,E.dissipation])};
