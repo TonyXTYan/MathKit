@@ -43,6 +43,7 @@ end
     a=chebyshev_dirichlet_bvp(zeros(65),1,1,64);@test a.resolved&&abs(a.values[33]-dirichlet_homogeneous_lift(0,1,1,64))<1e-10
     cmp(chebyshev_differentiate([1e16,1e16+2,1e16+4],UInt8(1)).derivative,[2,2,2],1,1e-14);cmp(chebyshev_differentiate([1e16,1e16+2,1e16+4],2).derivative,[0,0,0],1,1e-14)
     relative(dirichlet_homogeneous_lift(1e-20,-1e100,1e100,1),8.509181282393215e79);relative(dirichlet_homogeneous_lift(1e-300,-1e100,1e100,2.0^-200),1e-200);relative(dirichlet_homogeneous_lift(-1+eps(),0,1,64),7.31065873834045e-70)
+    @test_throws ArgumentError dirichlet_homogeneous_lift(.8071355071014369,1e100,-1.3538931752919413e55,64)
     @test !chebyshev_dirichlet_bvp([0,1,0],1e100,1e100,0).resolved
     @test !chebyshev_dirichlet_bvp(zeros(5),1e16,1e16+2,0).resolved
     r=chebyshev_dirichlet_bvp(zeros(3),-1e100,1e100,0);@test r.resolved&&r.values==[-1e100,0,1e100]

@@ -32,6 +32,7 @@ tests=Join[{VerificationTest[Length[rows],282]},Table[VerificationTest[rowTest[r
  VerificationTest[relative[dirichletHomogeneousLift[1.*^-20,-1.*^100,1.*^100,1],8.509181282393215*^79],True],
  VerificationTest[relative[dirichletHomogeneousLift[1.*^-300,-1.*^100,1.*^100,2^-200],1.*^-200],True],
  VerificationTest[relative[dirichletHomogeneousLift[-1+2^-52,0,1,64],7.31065873834045*^-70],True],
+ VerificationTest[dirichletHomogeneousLift[.8071355071014369,1.*^100,-1.3538931752919413*^55,64],$Failed],
  VerificationTest[chebyshevDirichletBvp[{0,1,0},1.*^100,1.*^100,0]["resolved"],False],
  VerificationTest[chebyshevDirichletBvp[ConstantArray[0,5],10^16,10^16+2,0]["resolved"],False],
  VerificationTest[chebyshevDirichletBvp[{0,0,0},-1.*^100,1.*^100,0]["values"],{-1.*^100,0.,1.*^100}],

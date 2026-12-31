@@ -126,7 +126,7 @@ def dirichlet_homogeneous_lift(x,left,right,kappa=0):
     if kappa:
         a=_prod(left,_sinh_ratio(1-x,kappa));b=_prod(right,_sinh_ratio(1+x,kappa));m=abs(math.fsum(a))+abs(math.fsum(b))
         if m<mass:v=math.fsum([*a,*b]);mass=m
-        if mass>0 and abs(v)<=64*EPS*mass:raise ValueError("homogeneous lift cancellation unresolved")
+        if mass>0 and abs(v)<=64000*(1+kappa)*EPS*mass:raise ValueError("homogeneous lift cancellation unresolved")
     return v
 def green_derivative_jump(source,kappa=0):
     source=_real(source,-1,1);kappa=_parameter(kappa)

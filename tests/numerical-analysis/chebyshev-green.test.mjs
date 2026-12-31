@@ -18,6 +18,7 @@ test('coarse nodal residual is not continuum accuracy, loss guards and stable of
  const a=P.chebyshevDirichletBvp(Array(65).fill(0),1,1,64);assert.equal(a.resolved,true);assert.ok(Math.abs(a.values[32]-P.dirichletHomogeneousLift(0,1,1,64))<1e-10);
  const d=P.chebyshevDifferentiate([1e16,1e16+2,1e16+4],1);cmp(d.derivative,[2,2,2],1,1e-14);cmp(P.chebyshevDifferentiate([1e16,1e16+2,1e16+4],2).derivative,[0,0,0],1,1e-14);
  relative(P.dirichletHomogeneousLift(1e-20,-1e100,1e100,1),8.509181282393215e79);relative(P.dirichletHomogeneousLift(1e-300,-1e100,1e100,2**-200),1e-200);relative(P.dirichletHomogeneousLift(-1+Number.EPSILON,0,1,64),7.31065873834045e-70);
+ assert.throws(()=>P.dirichletHomogeneousLift(.8071355071014369,1e100,-1.3538931752919413e55,64),RangeError);
  assert.equal(P.chebyshevDirichletBvp([0,1,0],1e100,1e100,0).resolved,false);assert.equal(P.chebyshevDirichletBvp(Array(5).fill(0),1e16,1e16+2,0).resolved,false);
  let s=P.chebyshevDirichletBvp([0,0,0],-1e100,1e100,0);assert.equal(s.resolved,true);assert.deepEqual(s.values,[-1e100,0,1e100]);
  for(const [fn,args] of [[P.chebyshevLobatto,[1]],[P.chebyshevLobatto,[65]],[P.chebyshevDifferentiate,[[1,2,3],3]],[P.chebyshevDifferentiate,[Array(3),1]],[P.chebyshevDirichletBvp,[[0,0,0],0,0,65]],[P.chebyshevDirichletBvp,[[0,1e-101,0],0,0,0]],[P.dirichletGreen,[1.0001,0,1]],[P.dirichletGreen,[0,0,2**-201]],[P.greenDerivativeJump,[1,1]],[P.dirichletHomogeneousLift,[0,Infinity,0,1]]])assert.throws(()=>fn(...args),RangeError);

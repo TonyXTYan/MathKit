@@ -112,7 +112,7 @@ function dirichlet_homogeneous_lift(x,left,right,k=0)
     er=k==0 ? 1. : cosh(k*x)/cosh(k);of=k==0 ? 1. : sinhc(k*x)/sinhc(k)
     even=[z for v in two(left,right) for z in prod2(.5*er,v)];odd=[z for v in two(right,-left) for w in prod2(v,x) for z in prod2(.5*of,w)];e=esum(even);o=esum(odd);v=esum([even;odd])
     mass=abs(e)+abs(o)
-    if k!=0;a=prod2(left,sinh_ratio(1-x,k));b=prod2(right,sinh_ratio(1+x,k));m=abs(esum(a))+abs(esum(b));if m<mass;v=esum([a...;b...]);mass=m;end;mass>0&&abs(v)<=64*EPS*mass&&throw(ArgumentError("homogeneous lift cancellation unresolved"));end;v
+    if k!=0;a=prod2(left,sinh_ratio(1-x,k));b=prod2(right,sinh_ratio(1+x,k));m=abs(esum(a))+abs(esum(b));if m<mass;v=esum([a...;b...]);mass=m;end;mass>0&&abs(v)<=64000*(1+k)*EPS*mass&&throw(ArgumentError("homogeneous lift cancellation unresolved"));end;v
 end
 function green_derivative_jump(s,k=0)
     s=realnum(s,-1,1);s in (-1.,1.)&&throw(ArgumentError("source must be interior"));k=parameter(k);a=s+1;b=1-s;k==0&&return (leftDerivative=b/2,rightDerivative=-a/2,jump=-1.)

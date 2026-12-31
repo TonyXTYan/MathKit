@@ -35,6 +35,7 @@ class ChebTests(unittest.TestCase):
         a=P.chebyshev_dirichlet_bvp([0]*65,1,1,64);self.assertTrue(a["resolved"]);self.assertLess(abs(a["values"][32]-P.dirichlet_homogeneous_lift(0,1,1,64)),1e-10)
         self.cmp(P.chebyshev_differentiate([1e16,1e16+2,1e16+4],1)["derivative"],[2,2,2],1,1e-14);self.cmp(P.chebyshev_differentiate([1e16,1e16+2,1e16+4],2)["derivative"],[0,0,0],1,1e-14)
         self.relative(P.dirichlet_homogeneous_lift(1e-20,-1e100,1e100,1),8.509181282393215e79);self.relative(P.dirichlet_homogeneous_lift(1e-300,-1e100,1e100,2.**-200),1e-200);self.relative(P.dirichlet_homogeneous_lift(-1+2.**-52,0,1,64),7.31065873834045e-70)
+        with self.assertRaises(ValueError):P.dirichlet_homogeneous_lift(.8071355071014369,1e100,-1.3538931752919413e55,64)
         self.assertFalse(P.chebyshev_dirichlet_bvp([0,1,0],1e100,1e100,0)["resolved"]);self.assertFalse(P.chebyshev_dirichlet_bvp([0]*5,1e16,1e16+2,0)["resolved"]);r=P.chebyshev_dirichlet_bvp([0,0,0],-1e100,1e100,0);self.assertTrue(r["resolved"]);self.assertEqual(r["values"],[-1e100,0,1e100])
         for f,args in [(P.chebyshev_lobatto,(1,)),(P.chebyshev_lobatto,(65,)),(P.chebyshev_differentiate,([1,2,3],3)),(P.chebyshev_dirichlet_bvp,([0,0,0],0,0,65)),(P.chebyshev_dirichlet_bvp,([0,1e-101,0],0,0,0)),(P.dirichlet_green,(1.0001,0,1)),(P.dirichlet_green,(0,0,2.**-201)),(P.green_derivative_jump,(1,1)),(P.dirichlet_homogeneous_lift,(0,math.inf,0,1))]:
             with self.assertRaises(ValueError):f(*args)
