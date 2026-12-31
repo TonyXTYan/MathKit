@@ -68,7 +68,7 @@ def _coeff(k,dt):
     if not s>0 or not math.isfinite(s):raise ValueError("conditional OU covariance unresolved")
     return dict(h=h,decay=decay,relaxation=r,c=c,v=v,s=s,integralVariance=dt*v,covariance=dt*c,conditionalVariance=dt*s*s)
 def ou_coefficients(k,dt):return _coeff(_rate(k),_time(dt))
-def _params(x,k,t,s):return _real(x,-1e6,1e6,INPUT_MIN),_rate(k),_real(t,-1e6,1e6,INPUT_MIN),_real(s,0,1000,INPUT_MIN)
+def _params(x,k,t,s):return _state(x),_rate(k),_real(t,-1e6,1e6,INPUT_MIN),_real(s,0,1000,INPUT_MIN)
 def _exact(x,t,s,a,i):
     r=a["relaxation"];pairs=[(1.,x),(r,t),(-r,x)] if a["h"]<=.5 else [(a["decay"],x),(r,t)]
     return _state(_combine([*pairs,(s,i)]))
@@ -108,9 +108,16 @@ def seeded_ou_path(x,k,theta,sigma,dt,seed,n,block):
 def _stats(xs):
     n=len(xs);scale=max(map(abs,xs))
     if scale==0:return dict(mean=0.,rmse=0.,se=None if n==1 else 0.,sampleVariance=None if n==1 else 0.,rmseSe=None)
-    u=[v/scale for v in xs];m=math.fsum(u)/n;q=[v*v for v in u];qb=math.fsum(q)/n
-    sv=None if n==1 else math.fsum((v-m)**2 for v in u)/(n-1);qv=None if n==1 else math.fsum((v-qb)**2 for v in q)/(n-1)
-    return dict(mean=scale*m,rmse=scale*math.sqrt(qb),se=None if sv is None else scale*math.sqrt(sv/n),sampleVariance=None if sv is None else scale*scale*sv,rmseSe=None if qv is None or qb==0 else scale*math.sqrt(qv/n)/(2*math.sqrt(qb)))
+    u=[v/scale for v in xs];q=[v*v for v in u];qb=math.fsum(q)/n
+    qoff=[((abs(v)-abs(xs[0]))/scale)*((abs(v)+abs(xs[0]))/scale) for v in xs];qm=math.fsum(qoff)/n
+    qv=None if n==1 else math.fsum((v-qm)**2 for v in qoff)/(n-1)
+    off=[v-xs[0] for v in xs];os=max(map(abs,off));sv=se=None
+    if n>1:
+        if os==0:sv=se=0.
+        else:
+            v=[x/os for x in off];m=math.fsum(v)/n;vn=math.fsum((x-m)**2 for x in v)/(n-1)
+            sv=os*os*vn;se=os*math.sqrt(vn/n)
+    return dict(mean=math.fsum(xs)/n,rmse=scale*math.sqrt(qb),se=se,sampleVariance=sv,rmseSe=None if qv is None or qb==0 else scale*math.sqrt(qv/n)/(2*math.sqrt(qb)))
 def ou_ensemble(x,k,theta,sigma,dt,seed,n,blocks,repetitions):
     seed=_count(seed,0,MOD-1);n=_count(n,1,1024);repetitions=_count(repetitions,1,512)
     if n*repetitions*2>16384:raise ValueError("draw budget")
@@ -132,4 +139,4 @@ def gbm_drift_conversion(drift,sigma,convention):
     drift=_real(drift,-64,64,INPUT_MIN);sigma=_real(sigma,0,8,INPUT_MIN)
     if convention not in ("ito","stratonovich"):raise ValueError("unknown convention")
     c=sigma*sigma/2
-    return dict(itoDrift=drift if convention=="ito" else math.fsum([drift,c]),stratonovichDrift=drift if convention=="stratonovich" else math.fsum([drift,-c]),correction=c)
+    return dict(itoDrift=drift if convention=="ito" else _combine([(1.,drift),(sigma,sigma/2)]),stratonovichDrift=drift if convention=="stratonovich" else _combine([(1.,drift),(-sigma,sigma/2)]),correction=c)
