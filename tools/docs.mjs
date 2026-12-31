@@ -52,10 +52,11 @@ export function faults(markdown) {
   const found = [], words = markdown.replace(/^([ >]*)(`{3,})(.*)\n([\s\S]*?)^[ >]*\2 *$/gm, (_, before, ticks, language, text) => {
     if (language.trim() === 'math' && (before || /\\\\ *$/m.test(text))) found.push(text.trim());
     return '';
-  }).replace(/`[^`\n]+`/g, '`');
-  for (const { 0: all, 1: maths, index } of words.matchAll(/\$([^$]*)\$/g)) {
-    const [before, after] = [words[index - 1] ?? ' ', words[index + all.length] ?? ' '];
-    if (!maths.trim() || maths !== maths.trim() || /\n|\\[^A-Za-z\s]|[^\p{L}\p{N}\s\\]_|\*[^]*\*/u.test(maths) || /[\p{L}\p{N}]/u.test(before + after) || (maths.endsWith(')') && after === ')')) found.push(all);
+  }).replace(/(^|\n[ \t]*\n)(?: {4}.*(?:\n|$))+/g, '$1').replace(/`[^`\n]+`/g, '`');
+  for (const { 0: all, 1: sign, 2: maths, index } of words.matchAll(/(\$\$?)([^$]*)\1/g)) {
+    const [before, after] = [words[index - 1] ?? ' ', words[index + all.length] ?? ' '], block = sign === '$$';
+    if (!maths.trim() || /\\[^A-Za-z\s]|[^\p{L}\p{N}\s\\]_|\*[^]*\*/u.test(maths) || /[\p{L}\p{N}]/u.test(before + after)
+      || (!block && (maths !== maths.trim() || maths.includes('\n') || (maths.endsWith(')') && after === ')')))) found.push(all);
   }
   return found;
 }

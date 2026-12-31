@@ -79,8 +79,8 @@ test('formulas in LaTeX become mathematics, in a line and in a block', { skip: !
 });
 
 test('a formula that GitHub would show wrongly is found', () => {
-  assert.deepEqual(faults('Take $k_1$, ($h k_1$) and $\\lvert x_i\\rvert$, not `$Failed`.\n\n```math\n\\begin{aligned}\na &= b\n\\\\ c &= d\\,e\n\\end{aligned}\n```\n\n```sh\necho $A$B\n```\n'), []);
-  for (const wrong of ['$a\\,b$', '$\\{a\\}$', '$(a)_1 + (b)_2$', '$a * b * c$', '$n$th', '2$n$', '($f(x)$)', '$a +\nb$', '$ a$', '$$a$$', '- one\n\n  ```math\n  a\n  ```', '```math\na \\\\\nb\n```'])
+  assert.deepEqual(faults('Take $k_1$, ($h k_1$) and $\\lvert x_i\\rvert$, not `$Failed`.\n\n```math\n\\begin{aligned}\na &= b\n\\\\ c &= d\\,e\n\\end{aligned}\n```\n\n```sh\necho $A$B\n```\n\n$$\na_1 = b\n$$\n\n    echo $A$B\n    echo $C\n'), []);
+  for (const wrong of ['$a\\,b$', '$\\{a\\}$', '$(a)_1 + (b)_2$', '$a * b * c$', '$n$th', '2$n$', '($f(x)$)', '$a +\nb$', '$ a$', '$$a\\,b$$', '- one\n\n  ```math\n  a\n  ```', '```math\na \\\\\nb\n```'])
     assert.ok(faults(`${wrong}\n`).length, wrong);
 });
 
