@@ -185,6 +185,7 @@ function completeColumns(existing,dim,p){
   }
   return cs;
 }
+const gapAmbiguous=(values,k,m,n)=>k>0&&k<values.length&&values[k-1]-values[k]<=64*Math.max(m,n)*Number.EPSILON*values[0];
 function economyCore(x,rt){
   const m=x.length,n=x[0].length,p=Math.min(m,n),wide=m<n;
   const s=decompose(wide?columns(x):x,rt);
@@ -195,7 +196,8 @@ function economyCore(x,rt){
   if(!Number.isFinite(err)||err>1e-10)throw new RangeError('Economy orthogonality unresolved');
   const singularValues=s.singularValues,effectiveSingularValues=singularValues.map((v,i)=>i<s.rank?v:0),threshold=s.rankThreshold;
   const rankAmbiguous=threshold!==0&&singularValues.some(v=>v>=threshold/2&&v<=2*threshold);
-  return {left,right,singularValues,effectiveSingularValues,rank:s.rank,rankThreshold:threshold,rankAmbiguous,sweeps:s.sweeps,residualNorm:s.residualNorm,relativeResidual:s.relativeResidual,orthogonalityError:err,transposed:wide};
+  const basisAmbiguous=s.rank<p||singularValues.some((_,i)=>gapAmbiguous(singularValues,i,m,n));
+  return {left,right,singularValues,effectiveSingularValues,rank:s.rank,rankThreshold:threshold,rankAmbiguous,basisAmbiguous,sweeps:s.sweeps,residualNorm:s.residualNorm,relativeResidual:s.relativeResidual,orthogonalityError:err,transposed:wide};
 }
 export function economySvd(a,rankTolerance=1e-12){return economyCore(economyMatrix(a),tolerance(rankTolerance));}
 function tailDiagnostics(x,approx,s,used){
@@ -211,7 +213,7 @@ function tailDiagnostics(x,approx,s,used){
 export function truncatedEconomySvd(a,k,rankTolerance=1e-12){
   const x=economyMatrix(a),m=x.length,n=x[0].length;count(k,Math.min(m,n));
   const s=economyCore(x,tolerance(rankTolerance)),used=Math.min(k,s.rank),approx=reconstruction(s,m,n,used);
-  return {matrix:approx,rank:s.rank,rankAmbiguous:s.rankAmbiguous,componentsUsed:used,singularValues:s.singularValues,...tailDiagnostics(x,approx,s,used)};
+  return {matrix:approx,rank:s.rank,rankAmbiguous:s.rankAmbiguous,selectionAmbiguous:gapAmbiguous(s.singularValues,used,m,n),componentsUsed:used,singularValues:s.singularValues,...tailDiagnostics(x,approx,s,used)};
 }
 export function economyPca(samples,k,standardize=false,rankTolerance=1e-12){
   const x=economyMatrix(samples),m=x.length,n=x[0].length,p=Math.min(m,n);
@@ -235,7 +237,7 @@ export function economyPca(samples,k,standardize=false,rankTolerance=1e-12){
   const reconstructed=projected.map(r=>r.map((v,j)=>finite(sum(expansion([ref[j],meanDelta[j],v*divisor[j]])))));
   const diagnostics=tailDiagnostics(y,projected,s,used);
   return {standardize,mean,standardDeviation:std,constantColumns:constant,covariance,components:s.right,rank:s.rank,rankAmbiguous:s.rankAmbiguous,
-    componentsUsed:used,explainedVariance,explainedVarianceRatio:varianceScaled.map(v=>total===0?0:v/total),scores,reconstructed,
+    selectionAmbiguous:gapAmbiguous(s.singularValues,used,m,n),componentsUsed:used,explainedVariance,explainedVarianceRatio:varianceScaled.map(v=>total===0?0:v/total),scores,reconstructed,
     originalResidualNorm:finite(norm(x.flatMap((r,i)=>r.map((v,j)=>v-reconstructed[i][j])))),
     zeroVariance:total===0,orthogonalityError:s.orthogonalityError,...diagnostics};
 }

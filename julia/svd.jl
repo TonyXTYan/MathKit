@@ -185,13 +185,14 @@ function complete_columns(existing,dim,p)
     end
     cs
 end
+gap_ambiguous(v,k,m,n)=0<k<length(v)&&v[k]-v[k+1]<=64*max(m,n)*eps(Float64)*v[1]
 function economy_core(x,rt)
     m,n=size(x);p=min(m,n);wide=m<n;s=decompose(wide ? permutedims(x) : x,rt)
     retained=[s.left[:,j] for j in 1:s.rank];other=hcat(complete_columns(retained,max(m,n),p)...)
     left,right=wide ? (s.right,other) : (other,s.right)
     err=max(orth(columns(left)),orth(columns(right)));isfinite(err)&&err<=1e-10||throw(ArgumentError("Economy orthogonality unresolved"))
     singular=s.singularValues;threshold=s.rankThreshold
-    (left=left,right=right,singularValues=singular,effectiveSingularValues=[i<=s.rank ? v : 0. for (i,v) in enumerate(singular)],rank=s.rank,rankThreshold=threshold,rankAmbiguous=threshold!=0&&any(v->threshold/2<=v<=2*threshold,singular),sweeps=s.sweeps,residualNorm=s.residualNorm,relativeResidual=s.relativeResidual,orthogonalityError=err,transposed=wide)
+    (left=left,right=right,singularValues=singular,effectiveSingularValues=[i<=s.rank ? v : 0. for (i,v) in enumerate(singular)],rank=s.rank,rankThreshold=threshold,rankAmbiguous=threshold!=0&&any(v->threshold/2<=v<=2*threshold,singular),basisAmbiguous=s.rank<p||any(k->gap_ambiguous(singular,k,m,n),1:p-1),sweeps=s.sweeps,residualNorm=s.residualNorm,relativeResidual=s.relativeResidual,orthogonalityError=err,transposed=wide)
 end
 economy_svd(a,rank_tolerance=1e-12)=economy_core(economy_array(a),tolerance(rank_tolerance))
 function tail_diagnostics(x,approx,s,used)
@@ -203,7 +204,7 @@ end
 function truncated_economy_svd(a,k,rank_tolerance=1e-12)
     x=economy_array(a);m,n=size(x);count(k,min(m,n));k=Int(k);s=economy_core(x,tolerance(rank_tolerance));used=min(k,s.rank)
     approx=reconstruct(s,m,n,used)
-    (;matrix=approx,rank=s.rank,rankAmbiguous=s.rankAmbiguous,componentsUsed=used,singularValues=s.singularValues,tail_diagnostics(x,approx,s,used)...)
+    (;matrix=approx,rank=s.rank,rankAmbiguous=s.rankAmbiguous,selectionAmbiguous=gap_ambiguous(s.singularValues,used,m,n),componentsUsed=used,singularValues=s.singularValues,tail_diagnostics(x,approx,s,used)...)
 end
 function economy_pca(samples,k,standardize=false,rank_tolerance=1e-12)
     x=economy_array(samples);m,n=size(x);count(k,min(m,n));k=Int(k);m>=2&&standardize isa Bool||throw(ArgumentError("PCA requires two samples and a Boolean standardize flag"))
@@ -222,6 +223,6 @@ function economy_pca(samples,k,standardize=false,rank_tolerance=1e-12)
     scores=[ksum(precise_dot(y[i,:],s.right[:,p])) for i in 1:m,p in 1:used]
     projected=[ksum(precise_dot(scores[i,:],s.right[j,1:used])) for i in 1:m,j in 1:n]
     reconstructed=[finite(ksum(expansion((ref[j],delta[j],projected[i,j]*divisor[j])))) for i in 1:m,j in 1:n]
-    (;standardize,mean,standardDeviation=std,constantColumns=constant,covariance,components=s.right,rank=s.rank,rankAmbiguous=s.rankAmbiguous,componentsUsed=used,explainedVariance=variance,explainedVarianceRatio=[total==0 ? 0. : v/total for v in variance_scaled],scores,reconstructed,originalResidualNorm=finite(normc(x.-reconstructed)),zeroVariance=total==0,orthogonalityError=s.orthogonalityError,tail_diagnostics(y,projected,s,used)...)
+    (;standardize,mean,standardDeviation=std,constantColumns=constant,covariance,components=s.right,rank=s.rank,rankAmbiguous=s.rankAmbiguous,selectionAmbiguous=gap_ambiguous(s.singularValues,used,m,n),componentsUsed=used,explainedVariance=variance,explainedVarianceRatio=[total==0 ? 0. : v/total for v in variance_scaled],scores,reconstructed,originalResidualNorm=finite(normc(x.-reconstructed)),zeroVariance=total==0,orthogonalityError=s.orthogonalityError,tail_diagnostics(y,projected,s,used)...)
 end
 end

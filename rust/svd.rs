@@ -301,7 +301,8 @@ fn complete_columns(mut cs:Matrix,dim:usize,p:usize)->Checked<Matrix>{
         cs.push(best.iter().map(|v|v/bn).collect());
     }Ok(cs)
 }
-#[derive(Debug)] pub struct EconomySvd {pub left:Matrix,pub right:Matrix,pub singular_values:Vec<f64>,pub effective_singular_values:Vec<f64>,pub rank:usize,pub rank_threshold:f64,pub rank_ambiguous:bool,pub sweeps:usize,pub residual_norm:f64,pub relative_residual:f64,pub orthogonality_error:f64,pub transposed:bool}
+#[derive(Debug)] pub struct EconomySvd {pub left:Matrix,pub right:Matrix,pub singular_values:Vec<f64>,pub effective_singular_values:Vec<f64>,pub rank:usize,pub rank_threshold:f64,pub rank_ambiguous:bool,pub basis_ambiguous:bool,pub sweeps:usize,pub residual_norm:f64,pub relative_residual:f64,pub orthogonality_error:f64,pub transposed:bool}
+fn gap_ambiguous(v:&[f64],k:usize,m:usize,n:usize)->bool{0<k&&k<v.len()&&v[k-1]-v[k]<=64.*m.max(n) as f64*f64::EPSILON*v[0]}
 fn economy_core(x:&Matrix,rt:f64)->Checked<EconomySvd>{
     let(m,n)=(x.len(),x[0].len());let p=m.min(n);let wide=m<n;
     let s=if wide{decompose(&columns(x),rt)?}else{decompose(x,rt)?};
@@ -312,7 +313,8 @@ fn economy_core(x:&Matrix,rt:f64)->Checked<EconomySvd>{
     if !err.is_finite()||err>1e-10{return Err("Economy orthogonality unresolved")}
     let effective=s.singular_values.iter().enumerate().map(|(i,&v)|if i<rank{v}else{0.}).collect();
     let rank_ambiguous=threshold!=0.&&s.singular_values.iter().any(|&v|threshold/2.<=v&&v<=2.*threshold);
-    Ok(EconomySvd{left,right,singular_values:s.singular_values,effective_singular_values:effective,rank:s.rank,rank_threshold:s.rank_threshold,rank_ambiguous,sweeps:s.sweeps,residual_norm:s.residual_norm,relative_residual:s.relative_residual,orthogonality_error:err,transposed:wide})
+    let sv=&s.singular_values;let basis_ambiguous=rank<p||(0..p).any(|i|gap_ambiguous(sv,i,m,n));
+    Ok(EconomySvd{left,right,singular_values:s.singular_values,effective_singular_values:effective,rank:s.rank,rank_threshold:s.rank_threshold,rank_ambiguous,basis_ambiguous,sweeps:s.sweeps,residual_norm:s.residual_norm,relative_residual:s.relative_residual,orthogonality_error:err,transposed:wide})
 }
 pub fn economy_svd(a:&Matrix,rank_tolerance:f64)->Checked<EconomySvd>{economy_matrix(a)?;economy_core(a,tol(rank_tolerance)?)}
 #[derive(Debug)]pub struct TailDiagnostics {pub residual_norm:f64,pub relative_residual:f64,pub tail_energy:f64,pub tail_energy_scaled:f64,pub residual_energy_scaled:f64,pub energy_discrepancy:f64}
@@ -322,14 +324,14 @@ fn tail_diagnostics(x:&Matrix,approx:&Matrix,s:&EconomySvd,used:usize)->Checked<
     let discrepancy=if total==0.{0.}else{(energy-tail).abs()/total};if !discrepancy.is_finite()||discrepancy>1e-10{return Err("Rank-k residual inconsistent with singular tail")}
     Ok(TailDiagnostics{residual_norm:residual,relative_residual:if total==0.{0.}else{residual/scale/total.sqrt()},tail_energy:tail*scale*scale,tail_energy_scaled:tail,residual_energy_scaled:energy,energy_discrepancy:discrepancy})
 }
-#[derive(Debug)]pub struct TruncatedEconomySvd {pub matrix:Matrix,pub rank:usize,pub rank_ambiguous:bool,pub components_used:usize,pub singular_values:Vec<f64>,pub diagnostics:TailDiagnostics}
+#[derive(Debug)]pub struct TruncatedEconomySvd {pub matrix:Matrix,pub rank:usize,pub rank_ambiguous:bool,pub selection_ambiguous:bool,pub components_used:usize,pub singular_values:Vec<f64>,pub diagnostics:TailDiagnostics}
 pub fn truncated_economy_svd(a:&Matrix,k:usize,rank_tolerance:f64)->Checked<TruncatedEconomySvd>{
     economy_matrix(a)?;let(m,n)=(a.len(),a[0].len());count(k,m.min(n))?;let s=economy_core(a,tol(rank_tolerance)?)?;let used=k.min(s.rank);
     let approx=(0..m).map(|i|(0..n).map(|j|sum((0..used).map(|p|s.left[i][p]*s.singular_values[p]*s.right[j][p]))).collect()).collect::<Checked<Matrix>>()?;
     let diagnostics=tail_diagnostics(a,&approx,&s,used)?;
-    Ok(TruncatedEconomySvd{matrix:approx,rank:s.rank,rank_ambiguous:s.rank_ambiguous,components_used:used,singular_values:s.singular_values,diagnostics})
+    Ok(TruncatedEconomySvd{matrix:approx,rank:s.rank,rank_ambiguous:s.rank_ambiguous,selection_ambiguous:gap_ambiguous(&s.singular_values,used,m,n),components_used:used,singular_values:s.singular_values,diagnostics})
 }
-#[derive(Debug)]pub struct EconomyPca {pub standardize:bool,pub mean:Vec<f64>,pub standard_deviation:Vec<f64>,pub constant_columns:Vec<bool>,pub covariance:Matrix,pub components:Matrix,pub rank:usize,pub rank_ambiguous:bool,pub components_used:usize,pub explained_variance:Vec<f64>,pub explained_variance_ratio:Vec<f64>,pub scores:Matrix,pub reconstructed:Matrix,pub original_residual_norm:f64,pub zero_variance:bool,pub orthogonality_error:f64,pub diagnostics:TailDiagnostics}
+#[derive(Debug)]pub struct EconomyPca {pub standardize:bool,pub mean:Vec<f64>,pub standard_deviation:Vec<f64>,pub constant_columns:Vec<bool>,pub covariance:Matrix,pub components:Matrix,pub rank:usize,pub rank_ambiguous:bool,pub selection_ambiguous:bool,pub components_used:usize,pub explained_variance:Vec<f64>,pub explained_variance_ratio:Vec<f64>,pub scores:Matrix,pub reconstructed:Matrix,pub original_residual_norm:f64,pub zero_variance:bool,pub orthogonality_error:f64,pub diagnostics:TailDiagnostics}
 pub fn economy_pca(x:&Matrix,k:usize,standardize:bool,rank_tolerance:f64)->Checked<EconomyPca>{
     economy_matrix(x)?;let(m,n)=(x.len(),x[0].len());count(k,m.min(n))?;if m<2{return Err("PCA requires two samples")}
     let reference=columns(x).iter().map(|c|anchor(c)).collect::<Vec<_>>();
@@ -355,5 +357,34 @@ pub fn economy_pca(x:&Matrix,k:usize,standardize:bool,rank_tolerance:f64)->Check
     let original_residual_norm=finite(norm(x.iter().zip(&reconstructed).flat_map(|(r,a)|r.iter().zip(a).map(|(v,w)|v-w))))?;
     let diagnostics=tail_diagnostics(&y,&projected,&s,used)?;
     let explained_variance_ratio=variance_scaled.iter().map(|v|if total==0.{0.}else{v/total}).collect();
-    Ok(EconomyPca{standardize,mean,standard_deviation:std,constant_columns:constant,covariance,components:s.right,rank:s.rank,rank_ambiguous:s.rank_ambiguous,components_used:used,explained_variance,explained_variance_ratio,scores,reconstructed,original_residual_norm,zero_variance:total==0.,orthogonality_error:s.orthogonality_error,diagnostics})
+    Ok(EconomyPca{standardize,mean,standard_deviation:std,constant_columns:constant,covariance,components:s.right,rank:s.rank,rank_ambiguous:s.rank_ambiguous,selection_ambiguous:gap_ambiguous(&s.singular_values,used,m,n),components_used:used,explained_variance,explained_variance_ratio,scores,reconstructed,original_residual_norm,zero_variance:total==0.,orthogonality_error:s.orthogonality_error,diagnostics})
+}
+#[cfg(test)]mod wide_depth_tests{
+use super::*;
+fn arr(s:&str)->Vec<f64>{if s.is_empty(){vec![]}else{s.split(',').map(|x|x.parse().unwrap()).collect()}}
+fn mat(v:Vec<f64>,n:usize)->Matrix{v.chunks(n).map(|r|r.to_vec()).collect()}
+fn flat(a:&Matrix)->Vec<f64>{a.iter().flatten().copied().collect()}
+fn sc(v:&[f64])->f64{let s=v.iter().map(|x|x.abs()).fold(0.,f64::max);if s==0.{1.}else{s}}
+fn close(a:&[f64],b:&[f64],s:f64){assert_eq!(a.len(),b.len());for (&u,&v) in a.iter().zip(b){assert!((u-v).abs()<=5e-11*s+f64::from_bits(1),"{} vs {}",u,v)}}
+fn shape(a:&Matrix,m:usize,p:usize){assert_eq!(a.len(),m);assert!(a.iter().all(|r|r.len()==p));assert!(orth(&columns(a)).unwrap()<1e-10)}
+#[test]fn fixtures(){for f in std::fs::read_dir("tests/fixtures").unwrap(){let path=f.unwrap().path();if !path.file_name().unwrap().to_string_lossy().starts_with("wide-svd-pca-depth-"){continue}for line in std::fs::read_to_string(path).unwrap().lines(){
+ let x=line.split('|').collect::<Vec<_>>();let m=x[1].parse::<usize>().unwrap();let n=x[2].parse::<usize>().unwrap();let p=m.min(n);let a=mat(arr(x[3]),n);let s=sc(&flat(&a));
+ if x[0]=="S"{let rt=x[4].parse().unwrap();let k=x[5].parse().unwrap();let g=economy_svd(&a,rt).unwrap();let t=truncated_economy_svd(&a,k,rt).unwrap();
+ shape(&g.left,m,p);shape(&g.right,n,p);close(&g.singular_values,&arr(x[8]),s);assert_eq!(g.rank_ambiguous,x[7]=="1");if !g.rank_ambiguous{assert_eq!(g.rank,x[6].parse::<usize>().unwrap())}assert!(g.effective_singular_values[g.rank..].iter().all(|v|*v==0.));
+ assert_eq!(t.components_used,k.min(g.rank));let residual=norm(a.iter().zip(&t.matrix).flat_map(|(r,u)|r.iter().zip(u).map(|(v,w)|v/s-w/s)));let target=x[9].parse::<f64>().unwrap();close(&[residual,t.diagnostics.residual_norm/s],&[target,target],1.);assert!(t.diagnostics.energy_discrepancy<1e-10);
+ }else{let g=economy_pca(&a,x[5].parse().unwrap(),x[4]=="1",1e-12).unwrap();let std=arr(x[8]);let v=arr(x[10]);let cov=arr(x[11]);let s2=x[13].parse::<f64>().unwrap();assert_eq!(g.rank,x[6].parse::<usize>().unwrap());close(&g.mean,&arr(x[7]),s);close(&g.standard_deviation,&std,sc(&std));assert_eq!(g.constant_columns,arr(x[9]).iter().map(|v|*v!=0.).collect::<Vec<_>>());close(&g.explained_variance,&v,sc(&v));close(&flat(&g.covariance),&cov,sc(&cov));shape(&g.components,n,p);close(&[g.diagnostics.residual_norm/s2],&[x[12].parse().unwrap()],1.);assert!(g.diagnostics.energy_discrepancy<1e-10);}
+}}}
+#[test]fn guards_cap(){
+ let a:Matrix=(0..16).map(|i|(0..128).map(|j|if j==i||j==i+16{(16-i) as f64}else{0.}).collect()).collect();let g=economy_svd(&a,1e-12).unwrap();let t=truncated_economy_svd(&a,3,1e-12).unwrap();assert_eq!(g.rank,16);assert!(g.transposed);shape(&g.left,16,16);shape(&g.right,128,16);close(&g.singular_values,&(0..16).map(|i|2f64.sqrt()*(16-i) as f64).collect::<Vec<_>>(),32.);assert!(t.diagnostics.energy_discrepancy<1e-10);
+ let h=economy_svd(&columns(&a),1e-12).unwrap();assert!(!h.transposed);close(&h.singular_values,&g.singular_values,32.);
+ let z=economy_svd(&vec![vec![0.;3];2],1e-12).unwrap();assert_eq!(z.rank,0);shape(&z.left,2,2);shape(&z.right,3,2);assert!(economy_svd(&vec![vec![1.,0.,0.],vec![0.,1e-12,0.]],1e-12).unwrap().rank_ambiguous);
+ let x=economy_pca(&vec![vec![1.,2.,8.,0.],vec![2.,6.,8.,1.],vec![3.,10.,8.,2.]],1,true,1e-12).unwrap();assert_eq!(x.constant_columns,vec![false,false,true,false]);close(&(0..4).map(|i|x.covariance[i][i]).collect::<Vec<_>>(),&[1.,1.,0.,1.],1.);close(&x.standard_deviation,&[1.,4.,0.,1.],4.);
+ let y=economy_pca(&vec![vec![1e-160,2e-160,4e-160],vec![2e-160,3e-160,4e-160],vec![3e-160,4e-160,4e-160]],1,true,1e-12).unwrap();close(&(0..3).map(|i|y.covariance[i][i]).collect::<Vec<_>>(),&[1.,1.,0.],1.);
+ for a in [vec![],vec![vec![1.],vec![1.,2.]],vec![vec![f64::INFINITY]],vec![vec![1e101]],vec![vec![1e-201]],vec![vec![1.,1e-101]],vec![vec![0.;17];17],vec![vec![0.;129]]].iter(){assert!(economy_svd(a,1e-12).is_err())}
+ assert!(economy_svd(&vec![vec![1.]],1e-13).is_err());assert!(truncated_economy_svd(&vec![vec![1.,2.]],2,1e-12).is_err());assert!(economy_pca(&vec![vec![1.,2.]],0,false,1e-12).is_err());assert!(economy_pca(&vec![vec![1e-160],vec![2e-160]],1,false,1e-12).is_err());
+ let repeated=vec![vec![2.,0.,0.],vec![0.,2.,0.]];
+ assert!(economy_svd(&repeated,1e-12).unwrap().basis_ambiguous);assert!(truncated_economy_svd(&repeated,1,1e-12).unwrap().selection_ambiguous);
+ let image:Matrix=(0..16).map(|i|(0..64).map(|j|(1+i*j+i*i*(j%7)) as f64).collect()).collect();
+ let low=truncated_economy_svd(&image,1,1e-12).unwrap();let full=truncated_economy_svd(&image,3,1e-12).unwrap();assert_eq!(full.rank,3);assert!(full.diagnostics.relative_residual<1e-10);assert!(low.diagnostics.relative_residual>full.diagnostics.relative_residual+1e-4);
+}
 }

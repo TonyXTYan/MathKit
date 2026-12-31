@@ -183,6 +183,7 @@ def _complete_columns(existing,dim,p):
         if bn<1e-8:raise ValueError('Orthogonal completion unresolved')
         cs.append([v/bn for v in best])
     return cs
+def _gap_ambiguous(values,k,m,n):return 0<k<len(values) and values[k-1]-values[k]<=64*max(m,n)*2.220446049250313e-16*values[0]
 def _economy_core(x,rt):
     m,n=len(x),len(x[0]);p=min(m,n);wide=m<n;s=_decompose(_columns(x) if wide else x,rt)
     retained=[[r[j] for r in s['left']] for j in range(s['rank'])]
@@ -191,7 +192,7 @@ def _economy_core(x,rt):
     err=max(_orth(_columns(left)),_orth(_columns(right)))
     if not isfinite(err) or err>1e-10:raise ValueError('Economy orthogonality unresolved')
     singular=s['singularValues'];threshold=s['rankThreshold'];rank=s['rank']
-    return dict(left=left,right=right,singularValues=singular,effectiveSingularValues=[v if i<rank else 0. for i,v in enumerate(singular)],rank=rank,rankThreshold=threshold,rankAmbiguous=threshold!=0 and any(threshold/2<=v<=2*threshold for v in singular),sweeps=s['sweeps'],residualNorm=s['residualNorm'],relativeResidual=s['relativeResidual'],orthogonalityError=err,transposed=wide)
+    return dict(left=left,right=right,singularValues=singular,effectiveSingularValues=[v if i<rank else 0. for i,v in enumerate(singular)],rank=rank,rankThreshold=threshold,rankAmbiguous=threshold!=0 and any(threshold/2<=v<=2*threshold for v in singular),basisAmbiguous=rank<p or any(_gap_ambiguous(singular,i,m,n) for i in range(p)),sweeps=s['sweeps'],residualNorm=s['residualNorm'],relativeResidual=s['relativeResidual'],orthogonalityError=err,transposed=wide)
 def economy_svd(a,rank_tolerance=1e-12):return _economy_core(_economy_matrix(a),_tol(rank_tolerance))
 def _tail_diagnostics(x,approx,s,used):
     scale=_maxabs(x) or 1.
@@ -204,7 +205,7 @@ def _tail_diagnostics(x,approx,s,used):
 def truncated_economy_svd(a,k,rank_tolerance=1e-12):
     x=_economy_matrix(a);m,n=len(x),len(x[0]);_count(k,min(m,n));s=_economy_core(x,_tol(rank_tolerance));used=min(k,s['rank'])
     approx=_reconstruct(s,m,n,used)
-    return dict(matrix=approx,rank=s['rank'],rankAmbiguous=s['rankAmbiguous'],componentsUsed=used,singularValues=s['singularValues'],**_tail_diagnostics(x,approx,s,used))
+    return dict(matrix=approx,rank=s['rank'],rankAmbiguous=s['rankAmbiguous'],selectionAmbiguous=_gap_ambiguous(s['singularValues'],used,m,n),componentsUsed=used,singularValues=s['singularValues'],**_tail_diagnostics(x,approx,s,used))
 def economy_pca(samples,k,standardize=False,rank_tolerance=1e-12):
     x=_economy_matrix(samples);m,n=len(x),len(x[0]);p=min(m,n);_count(k,p)
     if m<2 or type(standardize) is not bool:raise ValueError('PCA requires two samples and a Boolean standardize flag')
@@ -223,4 +224,4 @@ def economy_pca(samples,k,standardize=False,rank_tolerance=1e-12):
     scores=[[_sum(_precise_dot(r,c)) for c in _columns(s['right'])[:used]] for r in y]
     projected=[[_sum(_precise_dot(r,c[:used])) for c in s['right']] for r in scores]
     reconstructed=[[_finite(_sum(_expansion([ref[j],delta[j],v*divisor[j]]))) for j,v in enumerate(r)] for r in projected]
-    return dict(standardize=standardize,mean=mean,standardDeviation=std,constantColumns=constant,covariance=covariance,components=s['right'],rank=s['rank'],rankAmbiguous=s['rankAmbiguous'],componentsUsed=used,explainedVariance=variance,explainedVarianceRatio=[v/total if total else 0. for v in variance_scaled],scores=scores,reconstructed=reconstructed,originalResidualNorm=_finite(_norm([v-reconstructed[i][j] for i,r in enumerate(x) for j,v in enumerate(r)])),zeroVariance=total==0,orthogonalityError=s['orthogonalityError'],**_tail_diagnostics(y,projected,s,used))
+    return dict(standardize=standardize,mean=mean,standardDeviation=std,constantColumns=constant,covariance=covariance,components=s['right'],rank=s['rank'],rankAmbiguous=s['rankAmbiguous'],selectionAmbiguous=_gap_ambiguous(s['singularValues'],used,m,n),componentsUsed=used,explainedVariance=variance,explainedVarianceRatio=[v/total if total else 0. for v in variance_scaled],scores=scores,reconstructed=reconstructed,originalResidualNorm=_finite(_norm([v-reconstructed[i][j] for i,r in enumerate(x) for j,v in enumerate(r)])),zeroVariance=total==0,orthogonalityError=s['orthogonalityError'],**_tail_diagnostics(y,projected,s,used))

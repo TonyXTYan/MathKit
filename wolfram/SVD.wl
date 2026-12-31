@@ -109,6 +109,7 @@ completeColumns[existing_,dim_,p_] := Module[{cs=existing,best,bn,u,d,z},
  Do[u=N[UnitVector[dim,i]];
  Do[d=dot[u,c];u=u-d c,{pass,2},{c,cs}];z=norm[u];If[stored[z]>stored[bn],bn=z;best=u],{i,dim}];
  require[stored[bn]>=stored[1.*^-8]];AppendTo[cs,best/bn]];cs];
+gapAmbiguous[v_,k_,m_,n_] := 0<k<Length[v]&&TrueQ[stored[v[[k]]]-stored[v[[k+1]]]<=64 Max[m,n] stored[$MachineEpsilon] stored[First[v]]];
 economyCore[x_,rt_] := Module[{m,n,p,wide,s,retained,other,left,right,err,singular,threshold,rank},
  {m,n}=Dimensions[x];p=Min[m,n];wide=m<n;s=decompose[If[wide,Transpose[x],x],rt];
  rank=s["rank"];retained=Table[s["left"][[All,j]],{j,rank}];other=Transpose[completeColumns[retained,Max[m,n],p]];
@@ -117,7 +118,7 @@ economyCore[x_,rt_] := Module[{m,n,p,wide,s,retained,other,left,right,err,singul
  singular=s["singularValues"];threshold=s["rankThreshold"];
  <|"left"->left,"right"->right,"singularValues"->singular,"effectiveSingularValues"->Join[Take[singular,rank],ConstantArray[0.,p-rank]],
  "rank"->rank,"rankThreshold"->threshold,"rankAmbiguous"->(stored[threshold]!=0&&AnyTrue[singular,TrueQ[stored[threshold]/2<=stored[#]<=2 stored[threshold]]&]),
- "sweeps"->s["sweeps"],"residualNorm"->s["residualNorm"],"relativeResidual"->s["relativeResidual"],"orthogonalityError"->err,"transposed"->wide|>];
+ "basisAmbiguous"->(rank<p||AnyTrue[Range[p-1],gapAmbiguous[singular,#,m,n]&]),"sweeps"->s["sweeps"],"residualNorm"->s["residualNorm"],"relativeResidual"->s["relativeResidual"],"orthogonalityError"->err,"transposed"->wide|>];
 EconomySVD[a_,rankTolerance_:10.^-12] := Catch[economyCore[economyMatrix[a],tol[rankTolerance]],invalid];
 tailDiagnostics[x_,approx_,s_,used_] := Module[{scale=maxabs[x],residual,tail,energy,total,discrepancy},
  If[stored[scale]==0,scale=1.];residual=finite[norm[Flatten[x-approx]]];
@@ -126,7 +127,7 @@ tailDiagnostics[x_,approx_,s_,used_] := Module[{scale=maxabs[x],residual,tail,en
  <|"residualNorm"->residual,"relativeResidual"->If[stored[total]==0,0.,residual/scale/Sqrt[total]],"tailEnergy"->tail scale scale,"tailEnergyScaled"->tail,"residualEnergyScaled"->energy,"energyDiscrepancy"->discrepancy|>];
 TruncatedEconomySVD[a_,k_,rankTolerance_:10.^-12] := Catch[Module[{x=economyMatrix[a],m,n,s,used,approx},
  {m,n}=Dimensions[x];count[k,Min[m,n]];s=economyCore[x,tol[rankTolerance]];used=Min[k,s["rank"]];approx=reconstruct[s,m,n,used];
- Join[<|"matrix"->approx,"rank"->s["rank"],"rankAmbiguous"->s["rankAmbiguous"],"componentsUsed"->used,"singularValues"->s["singularValues"]|>,tailDiagnostics[x,approx,s,used]]],invalid];
+ Join[<|"matrix"->approx,"rank"->s["rank"],"rankAmbiguous"->s["rankAmbiguous"],"selectionAmbiguous"->gapAmbiguous[s["singularValues"],used,m,n],"componentsUsed"->used,"singularValues"->s["singularValues"]|>,tailDiagnostics[x,approx,s,used]]],invalid];
 EconomyPCA[a_,k_,standardize_:False,rankTolerance_:10.^-12] := Catch[Module[{x=economyMatrix[a],m,n,ref,offsets,oc,totals,delta,mean,centred,cconst,std,divisor,y,s,used,covcols,covtotals,covariance,scale,varianceScaled,variance,total,scores,projected,recon},
  {m,n}=Dimensions[x];count[k,Min[m,n]];require[m>=2&&MemberQ[{True,False},standardize]];ref=anchor/@Transpose[x];
  offsets=(#-ref)&/@x;oc=Transpose[offsets];totals=Total[stored/@#]&/@oc;
@@ -143,5 +144,5 @@ EconomyPCA[a_,k_,standardize_:False,rankTolerance_:10.^-12] := Catch[Module[{x=e
  scores=Table[expandedDot[y[[i]],s["right"][[All,j]]],{i,m},{j,used}];
  projected=Table[expandedDot[scores[[i]],Take[s["right"][[j]],used]],{i,m},{j,n}];
  recon=Table[rounded[stored[ref[[j]]]+stored[delta[[j]]]+stored[projected[[i,j]] divisor[[j]]]],{i,m},{j,n}];
- Join[<|"standardize"->standardize,"mean"->mean,"standardDeviation"->std,"constantColumns"->cconst,"covariance"->covariance,"components"->s["right"],"rank"->s["rank"],"rankAmbiguous"->s["rankAmbiguous"],"componentsUsed"->used,"explainedVariance"->variance,"explainedVarianceRatio"->If[stored[total]==0,ConstantArray[0.,Min[m,n]],varianceScaled/total],"scores"->scores,"reconstructed"->recon,"originalResidualNorm"->finite[norm[Flatten[x-recon]]],"zeroVariance"->(stored[total]==0),"orthogonalityError"->s["orthogonalityError"]|>,tailDiagnostics[y,projected,s,used]]],invalid];
+ Join[<|"standardize"->standardize,"mean"->mean,"standardDeviation"->std,"constantColumns"->cconst,"covariance"->covariance,"components"->s["right"],"rank"->s["rank"],"rankAmbiguous"->s["rankAmbiguous"],"selectionAmbiguous"->gapAmbiguous[s["singularValues"],used,m,n],"componentsUsed"->used,"explainedVariance"->variance,"explainedVarianceRatio"->If[stored[total]==0,ConstantArray[0.,Min[m,n]],varianceScaled/total],"scores"->scores,"reconstructed"->recon,"originalResidualNorm"->finite[norm[Flatten[x-recon]]],"zeroVariance"->(stored[total]==0),"orthogonalityError"->s["orthogonalityError"]|>,tailDiagnostics[y,projected,s,used]]],invalid];
 End[];EndPackage[];

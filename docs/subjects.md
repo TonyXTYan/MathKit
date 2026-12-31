@@ -30,6 +30,7 @@ things and says nothing about what comes next.
 | Entry | Subject | Used for |
 | --- | --- | --- |
 | [Small SVD, PCA and least squares](svd-pca-least-squares.md) | Linear algebra | Low-rank approximation, dimensionality reduction, regression and gradient descent |
+| [Wide economy SVD and standardized PCA](wide-svd-pca-depth.md) | Linear algebra, data science | Economy factors, rank-k reconstruction, covariance and standardization |
 | [`crossProductMatrix`, `rotationMatrix`](../js/linear-algebra/rotation.js) | Linear algebra | Rigid bodies, angular velocity, changes of frame, computer graphics |
 | [`ellipticK`, `ellipticKFromComplement`, `ellipticE`](../js/special-functions/elliptic.js) | Special functions | Nonlinear pendulum periods, perimeters of ellipses |
 | [`lissajous`, `fourierCoefficients`, `fourierPoint`](../js/analysis/fourier.js) | Harmonic analysis | Frequency ratios, Fourier epicycles, periodic signal reconstruction |
