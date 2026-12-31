@@ -1,0 +1,3 @@
+## Scoped backend claim: #56
+
+Exact finite Hodge star on oriented diagonal orthonormal-signature exterior algebra d=1..4, complement signs, signature-dependent star squared, metric wedge-star pairing using actual #128 Grassmann wedge (explicit stack; #128 integrates first), Euclidean four-dimensional rational self/anti-self-dual 2-form projections. Distinct #124 affine differential forms and #127 Clifford. Independent exact ordered permutation oracle and Lean finite checker/properties. No arbitrary coordinate metric, physical field solver or generic topology theorem. Draft only, no production. Owner approved MathKit backend programme.
