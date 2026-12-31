@@ -1,0 +1,3 @@
+# Exact nondegenerate Delaunay and Voronoi depth
+
+ChatGPT Dot partial original #80 backend claim under owner 31 Dec 00:36 AEDT authorization. Exact main 8305d4b12411369bdd72d2cf9403cb0dc15796db. Bounded planar integer sites, explicit degeneracy refusal, exact Delaunay empty-circle triangle enumeration, edge/hull and rational circumcenter checks, dual finite Voronoi segments and outward rays. Exact independent/SciPy topology reference and meaningful Lean geometry/finite checker evidence. Distinct prior graph flow, topology and FEM drafts; no undeclared dependency. Draft only; no UI, merge or Pages.
