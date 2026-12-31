@@ -26,7 +26,7 @@ function diagnostics(p,h,w,v,sign,cb,sb,errorIndicator){
 }
 function args(R,lon,heading,beta,arc,maxArc){
  R=real(R,1e-50,1e50);lon=real(lon,-PI,PI);heading=real(heading,-PI,PI);beta=real(beta,-PI,PI);arc=real(arc,-maxArc,maxArc);
- const signedDistance=R*arc;if(arc!==0&&signedDistance===0)throw new RangeError("physical arc under-resolution");
+ const signedDistance=R*arc;if(arc!==0&&Math.abs(signedDistance)<2**-1022)throw new RangeError("physical arc under-resolution");
  return {R,lon,heading,beta,arc,signedDistance};
 }
 function result(a,sign,p0,h0,w,v0,p,h,v,sb,cb,scale){
