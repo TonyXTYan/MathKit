@@ -9,7 +9,7 @@ function read(input){
  const n=input[0].length;return Array.from(input,r=>{if(!Array.isArray(r)||r.length!==n)throw new RangeError('rectangular state');return Array.from(r,z=>{if(!Array.isArray(z)||z.length!==2)throw new RangeError('complex pair');return Array.from(z,x=>{if(!Number.isInteger(x)||Math.abs(x)>16)throw new RangeError('Gaussian integer component');return x;});});});
 }
 function unit(v){const d=Math.sqrt(norm2(v));if(!(d>0))throw new Error('zero eigenvector');return v.map(z=>scale(z,1/d));}
-function gauge(v){const k=abs2(v[0])>=abs2(v[1])?0:1,z=v[k],d=Math.sqrt(abs2(z));return v.map((x,i)=>i===k?[d,0]:scale(mul(x,conj(z)),1/d));}
+function gauge(v,k){const z=v[k],d=Math.sqrt(abs2(z));return v.map((x,i)=>i===k?[d,0]:scale(mul(x,conj(z)),1/d));}
 function outerGram(rows){return rows.map(r=>rows.map(s=>sum(r.map((x,j)=>mul(x,conj(s[j]))))));}
 export function complexSchmidt(input){
  const A=read(input),n=A[0].length,G=outerGram(A),B=outerGram(Array.from({length:n},(_,j)=>[A[0][j],A[1][j]])),a=G[0][0][0],d=G[1][1][0],z=G[0][1],t=a+d;
@@ -23,8 +23,8 @@ export function complexSchmidt(input){
  if(repeat)u0=[[1,0],[0,0]];
  else if(a>=d)u0=unit([[delta+a-d,0],scale(conj(z),2)]);
  else u0=unit([scale(z,2),[delta-a+d,0]]);
- u0=gauge(u0);
- const u1=gauge([scale(conj(u0[1]),-1),conj(u0[0])]),left=[u0,u1];
+ u0=gauge(u0,a>=d?0:1);
+ const u1=gauge([scale(conj(u0[1]),-1),conj(u0[0])],repeat?1:a<=d?0:1),left=[u0,u1];
  const right=left.map((u,k)=>k>=rank?null:Array.from({length:n},(_,j)=>scale(add(mul(conj(u[0]),A[0][j]),mul(conj(u[1]),A[1][j])),1/Math.sqrt(k===0?big:small))));
  const normal=A.map(r=>r.map(x=>scale(x,1/Math.sqrt(t))));
  const term=k=>left[k].map(x=>right[k]===null?Array.from({length:n},()=>[0,0]):right[k].map(y=>scale(mul(x,y),coefficients[k])));
