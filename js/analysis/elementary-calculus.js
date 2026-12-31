@@ -72,3 +72,14 @@ export function flatTaylorCounterexample(x){
  const logValue=-((1/x)**2);
  return {value:logBound(logValue),logValue,taylor:0,positive:true};
 }
+/** n terms 1+r+...+r^(n-1), exact convergence classification for the infinite series. */
+export function geometricSeries(r,n){
+ r=real(r,-2,2);n=count(n,1,128);
+ if(r===0)return {partial:1,converges:true,total:1,tail:0,logAbsTail:null};
+ if(r===1)return {partial:n,converges:false,total:null,tail:null,logAbsTail:null};
+ const a=n*Math.log(Math.abs(r)),negative=r<0&&n%2===1;
+ const numerator=negative?1+Math.exp(a):-Math.expm1(a),partial=numerator/(1-r);
+ const converges=Math.abs(r)<1,logAbsTail=converges?a-Math.log1p(-r):null;
+ const tail=converges?logBound(logAbsTail):null;
+ return {partial:partial===0?0:partial,converges,total:converges?1/(1-r):null,tail:tail===null?null:(negative?-tail:tail),logAbsTail};
+}
