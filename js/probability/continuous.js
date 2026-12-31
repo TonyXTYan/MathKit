@@ -33,7 +33,7 @@ export function poissonLaw(lambda,k){lambda=rate(lambda);k=count(k,0,256);if(lam
  let cdf=total(lower),survival=total(tail);if(cdf<survival)survival=1-cdf;else cdf=1-survival;
  return {pmf,cdf,survival};
 }
-export function poissonQuantile(lambda,p){lambda=rate(lambda);p=probability(p);if(lambda===0)return 0;let lo=-1,hi=256;while(hi-lo>1){const mid=(lo+hi)>>1,r=poissonLaw(lambda,mid);if(p<=0.5?r.cdf>=p:r.survival<=1-p)hi=mid;else lo=mid;}return hi;}
+export function poissonQuantile(lambda,p){lambda=rate(lambda);p=probability(p);if(lambda===0)return 0;let lo=-1,hi=256;while(hi-lo>1){const mid=(lo+hi)>>1,r=poissonLaw(lambda,mid);if(p<=0.5?r.cdf>=p:r.survival<=1-p)hi=mid;else lo=mid;}const target=p<=0.5?p:1-p;for(const k of [hi-1,hi])if(k>=0){const r=poissonLaw(lambda,k),v=p<=0.5?r.cdf:r.survival;if(Math.abs(v-target)<=2e-12*Math.max(v,target))throw new RangeError("quantile boundary unresolved");}return hi;}
 export function openUniform(seed){seed=count(seed,0,MOD-1);seed=nextSeed(seed);return {value:(seed+0.5)/MOD,seed};}
 export function continuousSamples(kind,seed,n,lambda=0){seed=count(seed,0,MOD-1);n=count(n,0,16384);if(kind!=='normal'&&kind!=='poisson')throw new RangeError('unsupported law');if(kind==='poisson')lambda=rate(lambda);else if(lambda!==0)throw new RangeError('normal is standardized');
  const values=[];for(let i=0;i<n;i++){const u=openUniform(seed);seed=u.seed;values.push(kind==='normal'?normalQuantile(u.value):poissonQuantile(lambda,u.value));}return {values,seed};}

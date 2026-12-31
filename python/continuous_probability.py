@@ -93,6 +93,11 @@ def poisson_quantile(lam,p):
         mid=(lo+hi)//2;r=poisson_law(lam,mid)
         if (r['cdf']>=p if p<=.5 else r['survival']<=1-p):hi=mid
         else:lo=mid
+    target=p if p<=.5 else 1-p
+    for k in (hi-1,hi):
+        if k>=0:
+            r=poisson_law(lam,k);v=r['cdf'] if p<=.5 else r['survival']
+            if abs(v-target)<=2e-12*max(v,target):raise ValueError("quantile boundary unresolved")
     return hi
 
 def open_uniform(seed):
@@ -102,7 +107,7 @@ def continuous_samples(kind,seed,n,lam=0):
     seed=_count(seed,0,MOD-1);n=_count(n,0,16384)
     if kind not in ('normal','poisson'):raise ValueError('unsupported law')
     if kind=='poisson':lam=_rate(lam)
-    elif lam!=0:raise ValueError('normal is standardized')
+    else:_real(lam,0,0)
     values=[]
     for _ in range(n):
         u=open_uniform(seed);seed=u['seed'];values.append(normal_quantile(u['value']) if kind=='normal' else poisson_quantile(lam,u['value']))
