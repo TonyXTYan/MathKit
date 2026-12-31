@@ -1,0 +1,65 @@
+(* Exact finite integer-weight reducible Markov chains. *)
+Get[FileNameJoin[{DirectoryName[$InputFileName],"ExactLinear.wl"}]];
+BeginPackage["MathKit`ReducibleMarkov`"];
+ReducibleMarkov::usage="ReducibleMarkov[weights,initial] returns exact finite-chain certificates.";
+AbsorbingWalk::usage="AbsorbingWalk[states,left,right,start] returns exact walk certificate.";
+ExactMarkovPrefix::usage="ExactMarkovPrefix[weights,initial,steps] returns exact finite distributions and averages.";
+Begin["`Private`"];
+valid[x_,lo_,hi_]:=IntegerQ[x]&&lo<=x<=hi;
+fail[]:=Throw[$Failed,markovTag];
+str[x_]:=ToString[x,InputForm];
+parse[x_String]:=Module[{p=StringSplit[x,"/"]},If[!StringMatchQ[x,DigitCharacter..~~Optional["/"~~DigitCharacter..]],fail[]];FromDigits[p[[1]]]/If[Length[p]==1,1,FromDigits[p[[2]]]]];
+readw[w_,initial_]:=Module[{n,s,m,ms,p},
+ If[!MatrixQ[w,valid[#,0,16]&],fail[]];n=Length[w];
+ If[!valid[n,1,6]||Dimensions[w]!={n,n},fail[]];s=Total/@w;
+ If[MemberQ[s,0],fail[]];m=If[initial===Automatic,ConstantArray[1,n],initial];
+ If[!VectorQ[m,valid[#,0,16]&]||Length[m]!=n,fail[]];ms=Total[m];If[ms==0,fail[]];
+ p=MapThread[#1/#2&,{w,s}];{n,s,ms,m/ms,p}];
+unique[a_,b_]:=Module[{r=MathKit`ExactLinear`ExactLinearSystem[a,b]},
+ If[r===$Failed||r["rank"]!=Length[a]||r["particular"]===Null||r["kernel"]=!={},fail[]];parse/@r["particular"]];
+stationary[p_,v_]:=AllTrue[v,#>=0&]&&Total[v]==1&&v.p==v;
+ReducibleMarkov[w_,initial_:Automatic]:=Catch[Module[{n,s,ms,mu,p,reach,paths,queue,k,u,v,st,seen={},classes={},ci={},tr={},closed,g,period,i,j,r,c,count=0,basis,h,t,a,b,x,pi,idx,alpha,mix,guarantee},
+ {n,s,ms,mu,p}=readw[w,initial];
+ reach=Table[i==j||w[[i,j]]>0,{i,n},{j,n}];
+ Do[reach[[i,j]]=reach[[i,j]]||reach[[i,k]]&&reach[[k,j]],{k,n},{i,n},{j,n}];
+ paths=ConstantArray[Null,{n,n}];
+ Do[queue={i};paths[[i,i]]={i-1};k=1;
+  While[k<=Length[queue],u=queue[[k]];k++;
+   Do[If[w[[u,v]]>0&&paths[[i,v]]===Null,paths[[i,v]]=Append[paths[[i,u]],v-1];AppendTo[queue,v]],{v,n}]];
+  If[!TrueQ[And@@Table[reach[[i,j]]===(paths[[i,j]]=!=Null),{j,n}]],fail[]],{i,n}];
+ Do[If[MemberQ[seen,i],Continue[]];st=Select[Range[n],reach[[i,#]]&&reach[[#,i]]&];seen=Join[seen,st];
+  closed=And@@Flatten[Table[w[[u,v]]==0||MemberQ[st,v],{u,st},{v,n}]];
+  period=Null;
+  If[closed,g=0;Do[If[w[[u,v]]>0,g=GCD[g,Length[paths[[i,u]]]+1-Length[paths[[i,v]]]]],{u,st},{v,st}];
+   If[g<1,fail[]];period=g;AppendTo[ci,Length[classes]+1],tr=Join[tr,st]];
+  AppendTo[classes,<|"states"->st,"closed"->closed,"period"->period|>],{i,n}];
+ tr=Sort[tr];c=Length[ci];basis=ConstantArray[0,{c,n}];h=ConstantArray[0,{n,c}];t=ConstantArray[0,n];
+ Do[idx=ci[[j]];st=classes[[idx]]["states"];k=Length[st];
+  a=Table[If[r==k,s[[v]],w[[v,st[[r]]]]-If[v==st[[r]],s[[v]],0]],{r,k},{v,st}];
+  b=UnitVector[k,k];x=unique[a,b];count++;pi=ConstantArray[0,n];
+  Do[pi[[st[[r]]]]=s[[st[[r]]]]x[[r]],{r,k}];
+  If[!stationary[p,pi]||!AllTrue[pi[[st]],#>0&],fail[]];basis[[j]]=pi;Do[h[[i,j]]=1,{i,st}],{j,c}];
+ If[tr=!={},a=Table[If[i==j,s[[i]],0]-w[[i,j]],{i,tr},{j,tr}];
+  Do[st=classes[[ci[[j]]]]["states"];b=Table[Total[w[[i,st]]],{i,tr}];x=unique[a,b];count++;
+   Do[h[[tr[[r]],j]]=x[[r]],{r,Length[tr]}],{j,c}];
+  x=unique[a,s[[tr]]];count++;Do[t[[tr[[r]]]]=x[[r]],{r,Length[tr]}]];
+ If[!AllTrue[Flatten[h],#>=0&]||!AllTrue[Total/@h,#==1&]||p.h!=h,fail[]];
+ Do[If[(h[[i,j]]>0)=!=reach[[i,First[classes[[ci[[j]]]]["states"]]]],fail[]],{i,n},{j,c}];
+ If[!AllTrue[t,#>=0&]||!AllTrue[tr,t[[#]]==1+p[[#]].t&],fail[]];
+ alpha=mu.h;mix=alpha.basis;
+ If[!AllTrue[alpha,#>=0&]||Total[alpha]!=1||!stationary[p,mix],fail[]];
+ guarantee=And@@Table[alpha[[j]]==0||classes[[ci[[j]]]]["period"]==1,{j,c}];
+ <|"reachability"->reach,"paths"->paths,"classes"->Map[Function[z,Join[z,<|"states"->(z["states"]-1)|>]],classes],
+ "closedClassIndices"->(ci-1),"transientStates"->(tr-1),"transition"->Map[str,p,{2}],"initialDistribution"->(str/@mu),
+ "stationaryBasis"->Map[str,basis,{2}],"absorption"->Map[str,h,{2}],"expectedStepsToClosed"->(str/@t),"classWeights"->(str/@alpha),
+ "stationaryMixture"->(str/@mix),"pointwiseConvergenceGuaranteed"->guarantee,"solveCount"->count,"certificateValid"->True|>
+ ],markovTag];
+AbsorbingWalk[n_,left_,right_,start_]:=Catch[Module[{w,i},If[!valid[n,2,6]||!valid[left,1,16]||!valid[right,1,16]||!valid[start,0,n-1],fail[]];
+ w=ConstantArray[0,{n,n}];w[[1,1]]=w[[n,n]]=1;Do[w[[i,i-1]]=left;w[[i,i+1]]=right,{i,2,n-1}];ReducibleMarkov[w,UnitVector[n,start+1]]],markovTag];
+ExactMarkovPrefix[w_,initial_,steps_]:=Catch[Module[{n,s,ms,mu,p,l,d,u,k},
+ {n,s,ms,mu,p}=readw[w,initial];If[!valid[steps,1,8],fail[]];l=Apply[LCM,s];
+ If[ms l^steps steps>2^110,fail[]];d={mu};
+ Do[u=Last[d].p;If[!AllTrue[u,#>=0&]||Total[u]!=1,fail[]];AppendTo[d,u],{k,steps}];
+ <|"distributions"->Map[str,d,{2}],"cesaroAverage"->(str/@(Total[Most[d]]/steps)),"postStepAverage"->(str/@(Total[Rest[d]]/steps)),
+ "steps"->steps,"commonRowDenominator"->str[l],"certificateValid"->True|>],markovTag];
+End[];EndPackage[];
