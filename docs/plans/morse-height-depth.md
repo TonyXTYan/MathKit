@@ -1,0 +1,3 @@
+# Restricted Morse height certificate backend (#89)
+
+Draft only partial backend. Unit sphere and ring torus R>r>0 with bounded integer linear-height direction. Analytic critical points, Hessian sign/index and local index sign sum; explicit zero direction and axis-critical circles, exact saddle critical-value comparison (equal values not a degenerate Hessian). Exact integer labels and finite binary64 embedding coordinates, independent symbolic/HP reference checks, all standard ports and Lean certifier/characteristics. No general level-set topology or transversality, no production UI/merge. Independent main base 8305d4b12411369bdd72d2cf9403cb0dc15796db; distinct #126 simplicial degree/#177 geodesics.
