@@ -47,8 +47,9 @@ from these.
 ## Adding a guide
 
 Put it in `docs/`, with its title in the one `#` heading, and link it in its row of the second table of the [map](subjects.md).
-The site shows it under that subject, with the last column of that row beside its title. Write a new formula in LaTeX, as `$…$` or in
-a `math` block, which GitHub and the site both show as mathematics. The build stops at a link that leads nowhere.
+The site shows it under that subject, with the last column of that row beside its title. Write a formula in LaTeX, as `$…$` or in
+a `math` block, which GitHub and the site both show as mathematics. In `$…$` write `\lVert` and not `\|`, and leave out spaces such as `\,`,
+since GitHub takes that backslash away. The build stops at a formula that GitHub would show wrongly, and at a link that leads nowhere.
 
 ## Changes and records
 

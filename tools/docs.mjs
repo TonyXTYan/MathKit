@@ -45,6 +45,21 @@ export const html = markdown => {
   return pandoc(JSON.stringify(tree), '--from=json', '--to=html5', '--mathml', '--wrap=none', '--no-highlight');
 };
 
+/** The formulas of a guide that GitHub would show wrongly, though the site shows them right. QMKit found the rules by looking. In $…$ its Markdown comes
+ * first: it takes the backslash from \, and \{, and reads _ after a bracket, or two *, as slanted words. A letter or a digit that touches a dollar, or a second
+ * bracket behind one, hides the formula. A math block in a list or a quote stays code, and one with \\ at the end of a line gets another backslash. */
+export function faults(markdown) {
+  const found = [], words = markdown.replace(/^([ >]*)(`{3,})(.*)\n([\s\S]*?)^[ >]*\2 *$/gm, (_, before, ticks, language, text) => {
+    if (language.trim() === 'math' && (before || /\\\\ *$/m.test(text))) found.push(text.trim());
+    return '';
+  }).replace(/`[^`\n]+`/g, '`');
+  for (const { 0: all, 1: maths, index } of words.matchAll(/\$([^$]*)\$/g)) {
+    const [before, after] = [words[index - 1] ?? ' ', words[index + all.length] ?? ' '];
+    if (!maths.trim() || maths !== maths.trim() || /\n|\\[^A-Za-z\s]|[^\p{L}\p{N}\s\\]_|\*[^]*\*/u.test(maths) || /[\p{L}\p{N}]/u.test(before + after) || (maths.endsWith(')') && after === ')')) found.push(all);
+  }
+  return found;
+}
+
 /** Writes OUT/docs/ and gives the names of its pages. `repo` is the address of the code, and `labs` are the names of the labs that the site has. */
 export function writeDocs({ kit, root, out, repo, labs }) {
   const all = guides(root), pages = [...all.map(it => it.name), 'subjects'];
@@ -58,7 +73,12 @@ export function writeDocs({ kit, root, out, repo, labs }) {
     if (labs.includes(lab)) return `../lab/${lab}/`;
     return `${repo}/${statSync(join(root, file)).isDirectory() ? 'tree' : 'blob'}/main/${file}${end}`;
   };
-  const text = name => html(readFileSync(join(root, 'docs', `${name}.md`), 'utf8')).replace(/href="([^"]+)"/g, (_, to) => `href="${lead(name, to)}"`);
+  const source = name => {
+    const markdown = readFileSync(join(root, 'docs', `${name}.md`), 'utf8'), [wrong] = faults(markdown);
+    if (wrong) throw new Error(`docs/${name}.md has a formula that GitHub would show wrongly: ${wrong}`);
+    return markdown;
+  };
+  const text = name => html(source(name)).replace(/href="([^"]+)"/g, (_, to) => `href="${lead(name, to)}"`);
 
   const areas = [...Object.keys(JSON.parse(readFileSync(join(root, 'kit.json'), 'utf8')).areas), 'More guides'].map(area => [area, all.filter(it => it.area === area)]).filter(([, its]) => its.length);
   const menu = [['Start here', [['', 'All guides'], ['subjects.html', 'Subject map']]], ...areas.map(([area, its]) => [area, its.map(it => [`${it.name}.html`, it.title])])];
