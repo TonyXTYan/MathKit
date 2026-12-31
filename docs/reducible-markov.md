@@ -3,9 +3,9 @@
 Part of #38, a **backend partial**. This draft explicitly depends on the exact
 linear systems draft #101 (`dot/exact-linear-systems`, reviewed head
 `b9f3d299f53ef4ef19eb93ce4bfd433f268a0770`). Land that dependency first;
-retarget and rerun integration before any promotion. No production UI or
-registry edit: direct modules below avoid conflicting with the separate
-probability barrel in #100.
+retarget and rerun integration before any promotion. No production UI. The probability subject/barrel is registered for standalone
+CI. During combined integration, union its export with the existing #100
+probability barrel and registry (do not overwrite those exports).
 
 ## Interface and exact domain
 
