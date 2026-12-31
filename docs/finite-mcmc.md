@@ -1,0 +1,3 @@
+# Finite MCMC and rejection sampling (staged)
+
+Related #69. Explicit stack on #151 exact 449d3724d8b27f8441699c6f8b5ec61fff1db60e (itself #100) to reuse existing open midpoint seed, finite PMF/CDF and Markov classification. Tony explicitly resumed MathKit milestone backend work 31 Dec 2026; draft only. Real asymmetric finite MH, random-scan finite joint Gibbs, bounded rejection with atomic budget failure, ideal vs grid kernel diagnostics and exact rational checker, empirical autocorrelation/ESS. #118 supplied exact importance complementary. No HMC/general mixing claim, no UI or deployment. Validation in progress.
