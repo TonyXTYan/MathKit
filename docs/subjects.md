@@ -43,4 +43,6 @@ things and says nothing about what comes next.
 | [Finite random matrices and spectra](random-matrices.md) | Linear algebra, probability | GOE/GUE/Wishart ensembles, finite spectral statistics |
 | [Finite symmetric eigenpairs and spectral references](symmetric-spectral-depth.md) | Linear algebra, operator theory | Bounded eigenpairs, spectral projector, real resolvent |
 
+| [Exact Taylor and symmetric Lanczos](lanczos-exponential.md) | Linear algebra, numerical analysis | Bounded matrix-function approximation and Krylov Ritz diagnostics |
+
 See [two experiments with periodic curves](oscillations.md) for worked examples.
