@@ -1,0 +1,3 @@
+# 2D P1 FEM depth (#51/#49)
+
+Bounded structured rectangle triangulations with either diagonal or checkerboard, constant SPD tensor, integrated affine forcing, affine Dirichlet boundary, element stiffness, assembled weak residual and energy minimizer. Actual pivoted LU reuse from #142 exact 8578c8758f9654e4c04ebde750e63a5b9e50729a. Distinct from #122 one-dimensional exact tridiagonal FEM. JS/Rust/Python/Julia/WL source, independent SymPy/SciPy, Lean actual finite triangle/assembly and minimizer reference. Benchmarked CPU only unless accelerator genuinely executed. Draft until owner review; no UI, production deployment, issue closure, or merge. Explicitly partial; no universal Sobolev/convergence/FP theorem.
