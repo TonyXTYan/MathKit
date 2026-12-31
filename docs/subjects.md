@@ -20,7 +20,7 @@ things and says nothing about what comes next.
 | Differential equations | 34, 35 | empty | `Analysis` |
 | Dynamical systems | 37, 39 | [`dynamical-systems`](../js/dynamical-systems/) | `Dynamics` |
 | Calculus of variations and optimisation | 49, 90 | empty | `Analysis` |
-| Geometry and topology | 51–58 | empty | `Geometry`, `Topology`, `AlgebraicTopology` |
+| Geometry and topology | 51–58 | [`geometry`](../js/geometry/) | `Geometry`, `Topology`, `AlgebraicTopology` |
 | Probability and statistics | 60, 62 | empty | `Probability` |
 | Numerical analysis | 65 | [`numerical-analysis`](../js/numerical-analysis/) | |
 | Combinatorics, order and logic | 03–06 | empty | `Combinatorics`, `Order`, `Logic` |
@@ -42,3 +42,4 @@ things and says nothing about what comes next.
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
+| [Exact finite SU(2) transport](su2-gauge-transport.md) | Geometry and topology | Oriented paths, noncommuting holonomy and gauge covariance |
