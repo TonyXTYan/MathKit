@@ -23,9 +23,15 @@ theorem conj_twice (a : G) : conj (conj a)=a := by apply Prod.ext <;> simp [conj
 theorem conj_add (a b : G) : conj (add a b)=add (conj a) (conj b) := by apply Prod.ext <;> simp [conj,add] <;> omega
 theorem conj_mul (a b : G) : conj (mul a b)=mul (conj a) (conj b) := by apply Prod.ext <;> simp [conj,mul] <;> grind
 theorem conj_zero : conj z=z := rfl
+theorem square_nonneg (x : Int) : 0 ≤ x*x := by
+  by_cases h : 0 ≤ x
+  · exact Int.mul_nonneg h h
+  · have hn : 0 ≤ -x := by omega
+    have hp := Int.mul_nonneg hn hn
+    rwa [Int.neg_mul_neg] at hp
 theorem norm_nonneg (a : G) : 0 ≤ norm2 a := by
   unfold norm2
-  exact Int.add_nonneg (Int.mul_self_nonneg _) (Int.mul_self_nonneg _)
+  exact Int.add_nonneg (square_nonneg _) (square_nonneg _)
 theorem self_gram (a : G) : mul a (conj a)=(norm2 a,0) := by apply Prod.ext <;> simp [mul,conj,norm2] <;> grind
 
 def total : (n : Nat) → (Fin n → G) → G
@@ -174,6 +180,91 @@ theorem trace_preservation (ks : Fin r → Q → Q → G) (a : Q → Fin n → G
       simp only [qsum,hh]
       apply Prod.ext <;> simp [add,mul,z] <;> grind
 
+-- The actual Gram columns certify nonnegativity against every finite test vector,
+-- not merely nonnegative diagonal elements. General finite column count, typed shape.
+theorem total_zero (n : Nat) : total n (fun _ => z)=z := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [total,ih,add_zero]
+theorem total_swap (m n : Nat) (f : Fin m → Fin n → G) :
+    total m (fun i => total n (f i))=total n (fun j => total m (fun i => f i j)) := by
+  induction m with
+  | zero => simp only [total]; rw [total_zero]
+  | succ m ih => simp only [total]; rw [total_add,ih]
+
+def gramN (a : Fin m → Fin n → G) (i j : Fin m) : G :=
+  total n (fun k => mul (a i k) (conj (a j k)))
+def coefficient (a : Fin m → Fin n → G) (v : Fin m → G) (k : Fin n) : G :=
+  total m (fun i => mul (conj (v i)) (a i k))
+def quadratic (a : Fin m → Fin m → G) (v : Fin m → G) : G :=
+  total m (fun i => total m (fun j => mul (mul (conj (v i)) (a i j)) (v j)))
+theorem gram_quadratic_identity (a : Fin m → Fin n → G) (v : Fin m → G) :
+    quadratic (gramN a) v=
+      total n (fun k => mul (coefficient a v k) (conj (coefficient a v k))) := by
+  unfold quadratic gramN coefficient
+  calc
+    _ = total m (fun i => total m (fun j => total n (fun k => mul (mul (conj (v i)) (mul (a i k) (conj (a j k)))) (v j)))) := by
+      apply total_congr; intro i
+      apply total_congr; intro j
+      rw [total_mul_right,total_mul_left]
+    _ = total n (fun k => total m (fun i => total m (fun j => mul (mul (conj (v i)) (mul (a i k) (conj (a j k)))) (v j)))) := by
+      calc
+        _ = total m (fun i => total n (fun k => total m (fun j => mul (mul (conj (v i)) (mul (a i k) (conj (a j k)))) (v j)))) := by
+          apply total_congr; intro i; rw [total_swap]
+        _ = _ := total_swap _ _ _
+    _ = _ := by
+      apply total_congr; intro k
+      rw [←total_conj,←total_mul_right]
+      apply total_congr; intro i
+      rw [←total_mul_left]
+      apply total_congr; intro j
+      apply Prod.ext <;> simp [mul,conj] <;> grind
+theorem gram_quadratic_nonneg (a : Fin m → Fin n → G) (v : Fin m → G) :
+    0≤(quadratic (gramN a) v).1 := by
+  rw [gram_quadratic_identity]
+  apply total_real_nonneg; intro k
+  rw [self_gram]
+  exact norm_nonneg _
+
+def pairIndex (i o : Q) : Fin 4 := ⟨2*i.val+o.val,by omega⟩
+def inputIndex (k : Fin 4) : Q := ⟨k.val/2,by omega⟩
+def outputIndex (k : Fin 4) : Q := ⟨k.val%2,by omega⟩
+theorem input_pair (i o : Q) : inputIndex (pairIndex i o)=i := by
+  apply Fin.ext; simp [inputIndex,pairIndex]; omega
+theorem output_pair (i o : Q) : outputIndex (pairIndex i o)=o := by
+  apply Fin.ext; simp [outputIndex,pairIndex]
+def choiColumns (ks : Fin r → Q → Q → G) (v : Fin 4) (k : Fin r) : G :=
+  ks k (outputIndex v) (inputIndex v)
+theorem choi_flattening (ks : Fin r → Q → Q → G) (i o j p : Q) :
+    gramN (choiColumns ks) (pairIndex i o) (pairIndex j p)=choi ks i o j p := by
+  simp only [gramN,choi,choiColumns,input_pair,output_pair]
+theorem choi_gram_nonneg (ks : Fin r → Q → Q → G) (v : Fin 4 → G) :
+    0≤(quadratic (gramN (choiColumns ks)) v).1 :=
+  gram_quadratic_nonneg _ _
+-- Output Gram uses the actual summed Kraus factors with paired Kraus/column indices.
+def stackedFactors (ks : Fin r → Q → Q → G) (a : Q → Fin n → G)
+    (o : Q) (k : Fin r) (l : Fin n) : G := factor (ks k) a o l
+theorem output_quadratic_nonneg (ks : Fin r → Q → Q → G) (a : Q → Fin n → G) (v : Q → G) :
+    0≤(quadratic (output ks a) v).1 := by
+  have he : quadratic (output ks a) v=total r (fun k => quadratic (gramN (factor (ks k) a)) v) := by
+    unfold quadratic output
+    calc
+      _ = total 2 (fun i => total 2 (fun j => total r (fun k => mul (mul (conj (v i)) (gram (factor (ks k) a) i j)) (v j)))) := by
+        apply total_congr; intro i
+        apply total_congr; intro j
+        rw [total_mul_right,total_mul_left]
+      _ = total r (fun k => total 2 (fun i => total 2 (fun j => mul (mul (conj (v i)) (gram (factor (ks k) a) i j)) (v j)))) := by
+        calc
+          _ = total 2 (fun i => total r (fun k => total 2 (fun j => mul (mul (conj (v i)) (gram (factor (ks k) a) i j)) (v j)))) := by
+            apply total_congr; intro i; rw [total_swap]
+          _ = _ := total_swap _ _ _
+      _ = _ := rfl
+  rw [he]
+  apply total_real_nonneg
+  intro k
+  exact gram_quadratic_nonneg _ _
+
+
 -- Exact endpoint predicate used by the squared fidelity radical:
 -- all quantities are integer numerators with a common positive denominator.
 def fidelityOne (den overlap rad : Int) : Prop := (den-overlap)^2=4*rad
@@ -184,6 +275,9 @@ theorem fidelity_one_nonnegative_gap (den overlap rad : Int) (h : overlap≤den)
 theorem fidelity_zero_disjoint_one (den overlap rad : Int) (h : 0<den)
     (hz : fidelityZero overlap rad) : ¬ fidelityOne den overlap rad := by
   rcases hz with ⟨rfl,rfl⟩
-  unfold fidelityOne
-  grind
+  intro he
+  unfold fidelityOne at he
+  have hp : 0 < den ^ (2:Nat) := Int.pow_pos h
+  simp at he
+  omega
 end MathKit.ComplexQubitChannel
