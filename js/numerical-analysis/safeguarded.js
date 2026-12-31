@@ -53,7 +53,8 @@ function product(a,b){const v=a*b;if(a!==0&&b!==0&&(!Number.isFinite(v)||Math.ab
 function ratio(a,b){const v=a/b;if(a!==0&&Math.abs(v)<NORMAL)throw new RangeError('Underresolved ratio');return v;}
 export function barycentricInterpolate(x,y,t){
  const rows=samples(x,y,1,32);t=point(rows,t);
- const exact=rows.findIndex(r=>r[0]===t);if(exact>=0)return {value:rows[exact][1],condition:1,nodeIndex:exact};
+ const exact=rows.findIndex(r=>r[0]===t);if(exact>=0)return {value:rows[exact][1],condition:1,numeratorCondition:1,nodeIndex:exact};
+ if(rows.length===2){const r=linearPair(rows[0],rows[1],t);return {value:r.value,condition:1,numeratorCondition:r.numeratorCondition,nodeIndex:null};}
  const span=rows.at(-1)[0]-rows[0][0];
  const weights=rows.map(([u],i)=>{
    const factors=[];let sign=1;
@@ -64,15 +65,45 @@ export function barycentricInterpolate(x,y,t){
  const terms=weights.map((w,i)=>product(ratio(w,scale),ratio(nearest,delta[i])));
  const denominator=sum(terms),condition=sum(terms.map(Math.abs))/Math.abs(denominator);
  if(!Number.isFinite(condition)||condition>1e8)throw new RangeError('Unresolved barycentric conditioning');
- const numerator=sum(terms.map((w,i)=>product(w,rows[i][1]))),value=numerator/denominator;
+ const weighted=terms.map((w,i)=>product(w,rows[i][1])),numerator=sum(weighted),mass=sum(weighted.map(Math.abs));
+ const numeratorCondition=mass===0?1:mass/Math.abs(numerator);
+ if(!Number.isFinite(numeratorCondition)||numeratorCondition>1e8)throw new RangeError('Unresolved barycentric numerator cancellation');
+ const value=numerator/denominator;
  if(!Number.isFinite(value)||(numerator!==0&&Math.abs(value)<NORMAL))throw new RangeError('Unresolved interpolated value');
- return {value,condition,nodeIndex:null};
+ return {value,condition,numeratorCondition,nodeIndex:null};
+}
+// Error-free transforms in the normal-product range. Recover severe
+// two-point cancellation from the stored x differences and y products.
+function twoSum(a,b){const s=a+b,z=s-a;return [s,(a-(s-z))+(b-z)];}
+function twoProduct(a,b){
+ if(a===0||b===0)return [0,0];const p=a*b;
+ if(!Number.isFinite(p)||Math.abs(p)<2**-900)throw new RangeError('Unresolved exact product expansion');
+ const split=x=>{const t=134217729*x,h=t-(t-x);return [h,x-h];};
+ const [ah,al]=split(a),[bh,bl]=split(b);
+ return [p,al*bl-(((p-ah*bh)-al*bh)-ah*bl)];
+}
+function exactLinear(a,b,fa,fb,t){
+ const span=b-a,scale=2**Math.floor(Math.log2(span));let expansion=[];
+ function grow(v){let q=v,next=[];for(const e of expansion){const [s,r]=twoSum(q,e);if(r!==0)next.push(r);q=s;}if(q!==0)next.push(q);expansion=next;}
+ for(const [u,v,y] of [[b,t,fa],[t,a,fb]])for(const d of twoSum(u,-v)){
+   const normalized=ratio(d,scale);for(const z of twoProduct(normalized,y))grow(z);
+ }
+ const numerator=sum(expansion),value=numerator/(span/scale);
+ if(!Number.isFinite(value)||(numerator!==0&&Math.abs(value)<NORMAL))throw new RangeError('Unresolved interpolated value');
+ return value;
+}
+function linearPair([a,fa],[b,fb],t){
+ const w=ratio(b-t,b-a),v=ratio(t-a,b-a),p=product(w,fa),q=product(v,fb),num=sum([p,q]),mass=Math.abs(p)+Math.abs(q);
+ const c=mass===0?1:mass/Math.abs(num);
+ const value=c>1e4?exactLinear(a,b,fa,fb,t):num;
+ const recovered=mass===0?1:mass/Math.abs(value);
+ return {value,weights:[w,v],numeratorCondition:Number.isFinite(recovered)?recovered:null};
 }
 export function piecewiseLinear(x,y,t){
  const rows=samples(x,y,2,512);t=point(rows,t);
- const exact=rows.findIndex(r=>r[0]===t);if(exact>=0)return {value:rows[exact][1],nodeIndex:exact,segment:null,weights:null};
- const j=rows.findIndex(r=>r[0]>t),[a,fa]=rows[j-1],[b,fb]=rows[j],w=ratio(b-t,b-a),v=ratio(t-a,b-a);
- return {value:sum([product(w,fa),product(v,fb)]),nodeIndex:null,segment:[j-1,j],weights:[w,v]};
+ const exact=rows.findIndex(r=>r[0]===t);if(exact>=0)return {value:rows[exact][1],nodeIndex:exact,segment:null,weights:null,numeratorCondition:1};
+ const j=rows.findIndex(r=>r[0]>t),r=linearPair(rows[j-1],rows[j],t);
+ return {...r,nodeIndex:null,segment:[j-1,j]};
 }
 function grid(a,b){const m=midpoint(a,b),w=b-a;if(!(m>a&&m<b)||Math.abs((m-a)/w-.5)>5e-9||Math.abs((b-m)/w-.5)>5e-9)return null;return m;}
 function panel(a,b,fa,fm,fb){

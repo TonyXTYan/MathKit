@@ -1,5 +1,5 @@
 """Bounded native numerical methods. See docs/safeguarded-numerical-methods.md."""
-from math import isfinite
+from math import isfinite,log2,floor
 MAX=1e100;NORMAL=2.**-1022
 def real(x,l=-MAX,h=MAX):
     if type(x) not in (int,float) or not l<=x<=h or not isfinite(x):raise ValueError('Bounded finite real required')
@@ -71,7 +71,9 @@ def ratio(a,b):
 def barycentric_interpolate(x,y,t):
     rows=samples(x,y,1,32);t=point(rows,t)
     for i,(u,v) in enumerate(rows):
-        if u==t:return dict(value=v,condition=1.,nodeIndex=i)
+        if u==t:return dict(value=v,condition=1.,numeratorCondition=1.,nodeIndex=i)
+    if len(rows)==2:
+        r=linear_pair(rows[0],rows[1],t);return dict(value=r['value'],condition=1.,numeratorCondition=r['numeratorCondition'],nodeIndex=None)
     span=rows[-1][0]-rows[0][0];weights=[]
     for i,(u,_) in enumerate(rows):
         factors=[];sign=1.
@@ -89,16 +91,52 @@ def barycentric_interpolate(x,y,t):
     if denominator==0:raise ValueError('Unresolved barycentric conditioning')
     condition=total(map(abs,terms))/abs(denominator)
     if not isfinite(condition) or condition>1e8:raise ValueError('Unresolved barycentric conditioning')
-    numerator=total(product(w,r[1]) for w,r in zip(terms,rows));value=numerator/denominator
+    weighted=[product(w,r[1]) for w,r in zip(terms,rows)];numerator=total(weighted);mass=total(map(abs,weighted))
+    nc=1. if mass==0 else float('inf') if numerator==0 else mass/abs(numerator)
+    if not isfinite(nc) or nc>1e8:raise ValueError('Unresolved barycentric numerator cancellation')
+    value=numerator/denominator
     if not isfinite(value) or (numerator!=0 and abs(value)<NORMAL):raise ValueError('Unresolved interpolated value')
-    return dict(value=value,condition=condition,nodeIndex=None)
+    return dict(value=value,condition=condition,numeratorCondition=nc,nodeIndex=None)
+def two_sum(a,b):
+    s=a+b;z=s-a;return s,(a-(s-z))+(b-z)
+def two_product(a,b):
+    if a==0 or b==0:return 0.,0.
+    p=a*b
+    if not isfinite(p) or abs(p)<2.**-900:raise ValueError('Unresolved exact product expansion')
+    def split(x):
+        t=134217729*x;h=t-(t-x);return h,x-h
+    ah,al=split(a);bh,bl=split(b)
+    return p,al*bl-(((p-ah*bh)-al*bh)-ah*bl)
+def exact_linear(a,b,fa,fb,t):
+    span=b-a;scale=2.**floor(log2(span));expansion=[]
+    def grow(v):
+        nonlocal expansion
+        q=v;nxt=[]
+        for e in expansion:
+            s,r=two_sum(q,e)
+            if r!=0:nxt.append(r)
+            q=s
+        if q!=0:nxt.append(q)
+        expansion=nxt
+    for u,v,y in ((b,t,fa),(t,a,fb)):
+        for d in two_sum(u,-v):
+            for z in two_product(ratio(d,scale),y):grow(z)
+    num=total(expansion);val=num/(span/scale)
+    if not isfinite(val) or (num!=0 and abs(val)<NORMAL):raise ValueError('Unresolved interpolated value')
+    return val
+def linear_pair(left,right,t):
+    a,fa=left;b,fb=right;w,v=ratio(b-t,b-a),ratio(t-a,b-a)
+    p,q=product(w,fa),product(v,fb);num=total([p,q]);mass=abs(p)+abs(q)
+    c=1. if mass==0 else float('inf') if num==0 else mass/abs(num)
+    value=exact_linear(a,b,fa,fb,t) if c>1e4 else num
+    recovered=1. if mass==0 else float('inf') if value==0 else mass/abs(value)
+    return dict(value=value,weights=[w,v],numeratorCondition=recovered if isfinite(recovered) else None)
 def piecewise_linear(x,y,t):
     rows=samples(x,y,2,512);t=point(rows,t)
     for i,(u,v) in enumerate(rows):
-        if u==t:return dict(value=v,nodeIndex=i,segment=None,weights=None)
-    j=next(j for j,r in enumerate(rows) if r[0]>t);a,fa=rows[j-1];b,fb=rows[j]
-    w,v=ratio(b-t,b-a),ratio(t-a,b-a)
-    return dict(value=total([product(w,fa),product(v,fb)]),nodeIndex=None,segment=[j-1,j],weights=[w,v])
+        if u==t:return dict(value=v,nodeIndex=i,segment=None,weights=None,numeratorCondition=1.)
+    j=next(j for j,r in enumerate(rows) if r[0]>t);r=linear_pair(rows[j-1],rows[j],t)
+    return dict(**r,nodeIndex=None,segment=[j-1,j])
 def grid(a,b):
     m=midpoint(a,b);w=b-a
     if not a<m<b or abs((m-a)/w-.5)>5e-9 or abs((b-m)/w-.5)>5e-9:return None
