@@ -1,0 +1,15 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","DelaunayVoronoi.wl"}]];
+dvCSV[x_]:=StringRiffle[ToString/@x,","];
+dvEncode[r_]:=If[!r["valid"],r["witness"]["kind"]<>":"<>dvCSV[r["witness"]["indices"]],
+ StringRiffle[{
+ StringRiffle[(dvCSV[#["sites"]]<>"@"<>StringRiffle[StringRiffle[#,"/"]&/@{#["center"]["x"],#["center"]["y"],#["radiusSquared"]},","])&/@r["triangles"],";"],
+ StringRiffle[(dvCSV[#["sites"]]<>"@"<>dvCSV[#["triangles"]])&/@r["edges"],";"],
+ dvCSV[r["hull"]],
+ StringRiffle[(dvCSV[#["sites"]]<>"@"<>If[#["type"]=="segment","s:"<>dvCSV[#["vertices"]],"r:"<>dvCSV[Prepend[#["direction"],#["vertex"]]]])&/@r["voronoiEdges"],";"]
+ },"|"]];
+dvInt[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+rows=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","delaunay-voronoi.tsv"}],"Lines"];
+report=TestReport[Join[
+ Map[Function[l,With[{z=StringSplit[l,"\t"]},VerificationTest[dvEncode[DelaunayVoronoi[(dvInt/@StringSplit[#,","]&)/@StringSplit[z[[1]],";"]]],z[[2]]]]],rows],
+ {VerificationTest[DelaunayVoronoi[{{0,0},{1,1},{100001,2}}],$Failed],VerificationTest[DelaunayVoronoi[{{0,0},{1,1},{1.0,2}}],$Failed]}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
