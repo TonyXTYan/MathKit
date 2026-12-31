@@ -29,7 +29,7 @@ export function hodgeStar(signature,orientation,grade,coeff){
 export function hodgeMetricPairing(signature,orientation,grade,left,right){
  const g=setup(signature,orientation,grade),a=coefficients(left,g),b=coefficients(right,g),starRight=apply(b,g),metricInner=inner(a,b,g);
  const wedgeProduct=grassmannAlgebra(Array(g.d).fill(0),a,starRight).product;
- const wedgeTop=wedgeProduct[g.n-1],expectedTop=g.o*metricInner;
+ const wedgeTop=wedgeProduct[g.n-1],expectedTop=g.o*metricInner||0;
  if(wedgeTop!==expectedTop||wedgeProduct.some((v,i)=>i!==g.n-1&&v!==0))throw new Error("metric wedge-star invariant");
  return {metricInner,wedgeTop,expectedTop,wedgeProduct,starRight,certificateValid:true};
 }
