@@ -41,4 +41,6 @@ things and says nothing about what comes next.
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 
+| [Pure/mixed Neumann FEM](../js/numerical-analysis/neumann-fem.js) | Numerical analysis | [Exact weak formulation, compatibility and continuum reference](neumann-fem.md) |
+
 See [two experiments with periodic curves](oscillations.md) for worked examples.
