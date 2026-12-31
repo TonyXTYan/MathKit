@@ -1,0 +1,20 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","SturmRootIsolation.wl"}]];
+(* Fixture parser accepts exact decimal integers only; empty fields are preserved. *)
+ints[s_]:=Map[If[StringMatchQ[#,RegularExpression["-?[0-9]+"]],If[StringStartsQ[#,"-"],-FromDigits[StringDrop[#,1]],FromDigits[#]],Abort[]]&,StringSplit[s,","]];
+rat[s_]:=ints[StringReplace[s,"/"->","]];
+csv[a_]:=StringRiffle[ToString/@a,","];
+rp[a_]:=StringRiffle[a,"/"];
+rows=StringSplit[Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","sturm-root-isolation.tsv"}],"Text"],"\n"];
+splitRow[s_]:=StringDrop[#,1]&/@StringSplit["@"<>StringReplace[s,"|"->"|@"],"|"];
+check[line_]:=Module[{f=splitRow[line],c,v},
+ c=ints[f[[2]]];
+ If[f[[1]]=="c",v=SturmRootCount[c,Sequence@@rat[f[[3]]],Sequence@@rat[f[[4]]]];
+ {csv[v["squareFreeCoefficients"]],csv[v["gcdCoefficients"]],StringRiffle[csv/@v["sturmChain"],";"],csv[v["leftLimitSigns"]],csv[v["rightLimitSigns"]],csv[{v["leftVariation"],v["rightVariation"],v["openCount"],Boole[v["leftRoot"]],Boole[v["rightRoot"]],v["closedCount"]}]}===Drop[f,4],
+ v=IsolateSturmRoots[c,Sequence@@(First[ints[#]]&/@f[[3;;5]])];
+ v["closedCount"]===First[ints[f[[6]]]]&&StringRiffle[(rp[#["point"]]<>":"<>ToString[#["multiplicity"]])&/@v["points"],";"]===f[[7]]&&StringRiffle[(rp[#["left"]]<>":"<>rp[#["right"]]<>":"<>ToString[#["openCount"]])&/@v["intervals"],";"]===f[[8]]]];
+report=TestReport[Join[Map[VerificationTest[check[#],True]&,rows],{
+ VerificationTest[IsolateSturmRoots[{1,-1000,1000},0,2,1]["status"],"unresolved-clusters"],
+ VerificationTest[FailureQ[SturmRootCount[{0},0,1,1,1]],True],
+ VerificationTest[FailureQ[SturmRootCount[{1},0,0,1,1]],True]
+}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];

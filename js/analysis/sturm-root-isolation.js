@@ -40,6 +40,7 @@ function exactQuotient(a,b){
   if(t%l!==0n)throw new Error('nonintegral square-free quotient');
   const v=t/l;out[k]=v;
   for(let j=0;j<b.length;j++)r[j+k]-=v*b[j];r=trim(r);
+  if(r.some(x=>abs(x)>CAP))throw new RangeError("square-free quotient intermediate cap exceeded");
   if(++steps>5)throw new Error('quotient fuel');
  }
  if(!zero(r))throw new Error('square-free remainder nonzero');
