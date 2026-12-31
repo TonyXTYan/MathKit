@@ -9,8 +9,8 @@ subject. It begins with the mathematics that physics uses.
 
 - [When diffusion grows](docs/diffusion.md): paint with heat, push the time step too far and save the picture.
 
-They run at <https://tonyxtyan.github.io/MathKit/>. To see a change first, build the pages with `node tools/site.mjs OUT` and
-serve `OUT/` over HTTP. The [contributor guide](docs/contributing.md#adding-a-lab) explains how to add a lab.
+They run at <https://tonyxtyan.github.io/MathKit/>. To see a change first, build the pages with `node tools/site.mjs OUT`, which
+needs [pandoc](https://pandoc.org/), and serve `OUT/` over HTTP. The [contributor guide](docs/contributing.md#adding-a-lab) explains how to add a lab.
 
 ## Planned scope
 
@@ -25,6 +25,8 @@ MathKit may supply reusable numerical methods to the PhysicsKits, but no shared 
 MathKit is filed by mathematical subject, and its first material comes from mathematical physics. The
 [subject map](docs/subjects.md) follows the headings of the Mathematics Subject Classification and Mathlib. A second
 table there goes by use, for readers who come from physics or another field.
+
+The guides below are also [pages of the site](https://tonyxtyan.github.io/MathKit/docs/).
 
 Use the [ODE solvers](docs/ode.md) to step a vector system or compare integration errors.
 Choose [adaptive integration](docs/adaptive.md) for local error control or
