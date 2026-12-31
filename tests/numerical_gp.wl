@@ -1,7 +1,11 @@
 Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","NumericalGP.wl"}]];
 rows=Flatten[(Select[Import[#,"Lines"],!StringStartsQ[#,"#"]&]& /@ Sort[FileNames["numerical-gp-*.tsv",FileNameJoin[{DirectoryName[$InputFileName],"fixtures"}]]]),1];
 rows=StringSplit[#,"\t"]& /@ rows;
-num[s_String]:=If[StringMatchQ[s,RegularExpression["[+-]?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?"]],Module[{v=ToExpression[StringReplace[s,{"e"->"*^","E"->"*^"}]]},If[NumberQ[v]&&Abs[v]<2^-1075,0.,N[v,MachinePrecision]]],$Failed];
+num[s_String]:=If[StringMatchQ[s,RegularExpression["[+-]?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?"]],
+ Module[{parts=StringSplit[ToLowerCase[s],"e"],mant,sgn=1,dec,digits,ex,v},mant=First[parts];ex=If[Length[parts]==2,ToExpression[Last[parts]],0];
+ If[StringStartsQ[mant,"-"],sgn=-1;mant=StringDrop[mant,1]];If[StringStartsQ[mant,"+"],mant=StringDrop[mant,1]];
+ dec=StringSplit[mant,"."];digits=StringJoin[dec];v=sgn FromDigits[digits] 10^(ex-If[Length[dec]==2,StringLength[Last[dec]],0]);
+ If[Abs[v]<2^-1075,0.,N[v,MachinePrecision]]],$Failed];
 vec[s_]:=num /@ StringSplit[s,","];
 mat[s_]:=vec /@ StringSplit[s,";"];
 near[x_,y_,s_:1.,tol_:3.*^-8]:=NumberQ[x]&&NumberQ[y]&&Abs[gpStored[x]/gpStored[s]-gpStored[y]/gpStored[s]]<=gpStored[tol] Max[1,Abs[gpStored[y]/gpStored[s]]];
