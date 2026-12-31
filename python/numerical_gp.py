@@ -33,19 +33,22 @@ def _dot(a,b,offset=0.,sign=1.):
     terms=[offset]
     for x,y in zip(a,b):terms.extend(_prod(x,sign*y))
     return math.fsum(terms)
-def _k(a,b,m):
-    kind,length,_=m
-    if kind=="linear":return _dot(a,b)
-    d=math.hypot(*((x-y)/length for x,y in zip(a,b)))
-    if kind=="rbf":return math.exp(-.5*d*d)
-    if kind=="matern12":return math.exp(-d)
-    r=math.sqrt(3)*d
-    return math.exp(math.log1p(r)-r)
+def _log_kernel(a,b,m):
+    kind,length,_=m;d=math.hypot(*((x-y)/length for x,y in zip(a,b)))
+    if kind=="rbf":return -.5*d*d
+    if kind=="matern12":return -d
+    r=math.sqrt(3)*d;return math.log1p(r)-r
+def _k(a,b,m):return _dot(a,b) if m[0]=="linear" else math.exp(_log_kernel(a,b,m))
+def _physical(a,b,m):
+    if m[0]=="linear":return _dot(a,b)*m[2]
+    L=_log_kernel(a,b,m);v=math.exp(L)
+    return v*m[2] if v>=2.**-900 else math.exp(math.log(m[2])+L)
 def _matrix(a,b,m):return [[_k(x,y,m) for y in b] for x in a]
+def _unresolved_tail(a,b,m):return m[0]!="linear" and any(_k(x,y,m)<2.**-900 and _physical(x,y,m)>0 for x in a for y in b)
 def _scale(A,v):return [[x*v for x in r] for r in A]
 def covariance_kernel(first,second,kind,length,variance=1):
     m=_model(kind,length,variance);a=_points(first,kind);b=_points(second,kind,len(a[0]))
-    return _scale(_matrix(a,b,m),m[2])
+    return [[_physical(x,y,m) for y in b] for x in a]
 def _failure(reason):return dict(resolved=False,reason=reason)
 def _chol(A):
     n=len(A);L=[[0.]*n for _ in A];scale=max(A[i][i] for i in range(n));guard=64*n*EPS;minp=math.inf
@@ -69,8 +72,12 @@ def _backward(L,b):
     for i in range(len(b)-1,-1,-1):x[i]=_dot(x[i+1:],[r[i] for r in L[i+1:]],b[i],-1)/L[i][i]
     return x
 def _norm(x):return max(map(abs,x))
+def _matrix_norm(A):return max(math.fsum(map(abs,r)) for r in A)
+def _inverse_norm(L):
+    n=len(L);cols=[_backward(L,_forward(L,[float(i==j) for j in range(n)])) for i in range(n)]
+    return _matrix_norm(list(zip(*cols)))
 def _residual(A,x,b):
-    den=max(math.fsum(map(abs,r)) for r in A)*_norm(x)+_norm(b);num=max(abs(_dot(r,x,v,-1)) for r,v in zip(A,b))
+    den=_matrix_norm(A)*_norm(x)+_norm(b);num=max(abs(_dot(r,x,v,-1)) for r,v in zip(A,b))
     return num/den if den else 0.
 def _scaled(a,n,s):
     if not isinstance(a,(list,tuple)) or len(a)!=n:raise ValueError("vector shape")
@@ -83,13 +90,16 @@ def _scaled(a,n,s):
 def _prepare(train,y,test,kind,length,var,noise):
     m=_model(kind,length,var);var=m[2];a=_points(train,kind);b=_points(test,kind,len(a[0]));n=len(a);t=len(b);s=math.sqrt(var);obs=_scaled(y,n,s)
     noise=_real(noise,0,MAX);eta=_real(noise/var,2.**-40,2.**20)
+    if _unresolved_tail(a,a,m) or _unresolved_tail(a,b,m) or _unresolved_tail(b,b,m):return _failure('normalized covariance tail under resolution')
     A=_matrix(a,a,m);C=_matrix(a,b,m);B=_matrix(b,b,m)
     for i in range(n):A[i][i]+=eta
     f=_chol(A)
     if not f["resolved"]:return f
     L=f["L"];z=_forward(L,obs);alpha=_backward(L,z);v=[_forward(L,[r[j] for r in C]) for j in range(t)];guard=64*n*EPS
+    beta=[_backward(L,r) for r in v];anorm=_matrix_norm(A);condition=guard*anorm*_inverse_norm(L)
+    if not condition<=1e-3:return _failure('conditioning unresolved')
     back=_residual(A,alpha,obs)
-    for j in range(t):back=max(back,_residual(A,_backward(L,v[j]),[r[j] for r in C]))
+    for j in range(t):back=max(back,_residual(A,beta[j],[r[j] for r in C]))
     if back>guard:return _failure("solve residual unresolved")
     post=[[0.]*t for _ in b];sens=0.
     for i in range(t):
@@ -103,9 +113,15 @@ def _prepare(train,y,test,kind,length,var,noise):
                 if q>1e-3:return _failure("posterior variance cancellation unresolved")
                 sens=max(sens,q)
             post[i][j]=post[j][i]=d
-    mean=[_dot(r,z)*s for r in v];latent=_scale(post,var)
-    ll=-.5*(_dot(z,z)+2*math.fsum(math.log(r[i]) for i,r in enumerate(L))+n*(math.log(var)+math.log(2*math.pi)))
-    public=dict(resolved=True,mean=mean,latentCovariance=latent,latentVariance=[r[i] for i,r in enumerate(latent)],observationVariance=[math.fsum([r[i],noise]) for i,r in enumerate(latent)],logMarginalLikelihood=ll,minPivotRelative=f["minPivotRelative"],reconstructionResidual=f["reconstructionResidual"],solveResidual=back,varianceSensitivity=sens,noiseRatio=eta)
+    normalized_mean=[_dot(r,z) for r in v];alpha_norm=_norm(alpha);obs_norm=_norm(obs);mean_sensitivity=0.
+    for j in range(t):
+        bn=math.fsum(map(abs,beta[j]));cn=math.fsum(abs(r[j]) for r in C);estimate=guard*(bn*anorm*alpha_norm+cn*alpha_norm+bn*obs_norm)
+        mean_sensitivity=max(mean_sensitivity,estimate/max(abs(normalized_mean[j]),math.sqrt(post[j][j]),2.**-200))
+    if not mean_sensitivity<=1e-3:return _failure('posterior mean conditioning unresolved')
+    mean=[x*s for x in normalized_mean];latent=_scale(post,var);quad=_dot(z,z)
+    ll=-.5*(quad+2*math.fsum(math.log(r[i]) for i,r in enumerate(L))+n*(math.log(var)+math.log(2*math.pi)));likelihood_sensitivity=condition*(1+quad+n)/max(1,abs(ll))
+    if not likelihood_sensitivity<=1e-3:return _failure('likelihood conditioning unresolved')
+    public=dict(resolved=True,mean=mean,latentCovariance=latent,latentVariance=[r[i] for i,r in enumerate(latent)],observationVariance=[math.fsum([r[i],noise]) for i,r in enumerate(latent)],logMarginalLikelihood=ll,minPivotRelative=f["minPivotRelative"],reconstructionResidual=f["reconstructionResidual"],solveResidual=back,varianceSensitivity=sens,conditionIndicator=condition,meanSensitivity=mean_sensitivity,likelihoodSensitivity=likelihood_sensitivity,noiseRatio=eta)
     return dict(resolved=True,post=post,publicResult=public)
 def gaussian_process_condition(train,observations,test,kind,length,variance,noise_variance):
     r=_prepare(train,observations,test,kind,length,variance,noise_variance)
@@ -116,6 +132,8 @@ def _draw(B,mean,var,normals):
     s=math.sqrt(var);return dict(resolved=True,draw=[math.fsum([mean[i],_dot(r,z)*s]) for i,r in enumerate(f["L"])],minPivotRelative=f["minPivotRelative"],reconstructionResidual=f["reconstructionResidual"])
 def gaussian_prior_draw(at,kind,length,variance,normals):
     m=_model(kind,length,variance);a=_points(at,kind)
+    _scaled(normals,len(a),1.)
+    if _unresolved_tail(a,a,m):return _failure('normalized covariance tail under resolution')
     return _draw(_matrix(a,a,m),[0.]*len(a),m[2],normals)
 def gaussian_posterior_draw(train,y,test,kind,length,variance,noise_variance,normals):
     if not isinstance(test,(list,tuple)):raise ValueError('test point shape')
