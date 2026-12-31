@@ -35,7 +35,7 @@ function geo(nx,ny,Lx,Ly,tensor,orientation){
 export function fem2dAssemble(nx,ny,Lx,Ly,tensor,source,orientation=0){
  const g=geo(nx,ny,Lx,Ly,tensor,orientation),f=vec(source,g.n,amp),terms=Array.from({length:g.n},()=>[]);
  const localLoad=g.triangles.map(ids=>ids.map(i=>{const t=ids.flatMap(j=>prod(i===j?2:1,f[j]));terms[i].push(...t);return g.area*sum(t)/12;}));
- return {...g,load:terms.map(t=>g.area*sum(t)/12),localLoad};
+ return {...g,source:f,load:terms.map(t=>g.area*sum(t)/12),localLoad};
 }
 function action(K,u){return K.map((r,i)=>sum(r.flatMap((v,j)=>j===i||v===0?[]:two(u[j],-u[i]).flatMap(q=>prod(v,q)))));}
 function affine(g,b){const [a,p,q]=vec(b,3,amp),m=Math.max(Math.abs(p),Math.abs(q)),l=[],err=[];
@@ -45,6 +45,17 @@ function affine(g,b){const [a,p,q]=vec(b,3,amp),m=Math.max(Math.abs(p),Math.abs(
 function factorSolve(f,b){const n=b.length,y=[];for(let i=0;i<n;i++)y.push(sum([b[f.permutation[i]],...f.L[i].slice(0,i).flatMap((v,j)=>prod(-v,y[j]))]));let x=Array(n).fill(0);for(let i=n-1;i>=0;i--)x[i]=sum([y[i],...f.U[i].slice(i+1).flatMap((v,j)=>prod(-v,x[i+1+j]))])/f.U[i][i];return x;}
 function rowNorm(A){return Math.max(...A.map(r=>sum(r.map(Math.abs))));}
 function condition(A,f){const n=A.length,cols=Array.from({length:n},(_,j)=>factorSolve(f,Array.from({length:n},(_,i)=>+(i===j))));return rowNorm(A.map(r=>r.map(v=>v/f.scale)))*rowNorm(A.map((_,i)=>cols.map(c=>c[i])));}
+function sourceWork(g,u){
+ const t=[];for(const ids of g.triangles)for(const i of ids)for(const j of ids)for(const p of prod(g.source[i],u[j]))t.push(...prod(i===j?2:1,p));
+ return g.area*sum(t)/12;
+}
+function stiffnessEnergy(g,u,tensor){
+ const [a,b,c]=tensor,t=[];
+ for(const el of g.local){const ds=el.nodes.map(i=>two(u[i],-u[el.nodes[0]])),x=sum(ds.flatMap((d,i)=>d.flatMap(v=>prod(v,el.gradients[i][0])))),y=sum(ds.flatMap((d,i)=>d.flatMap(v=>prod(v,el.gradients[i][1]))));
+ for(const [m,p,q] of [[a,x,x],[2*b,x,y],[c,y,y]])for(const z of prod(p,q))t.push(...prod(m,z));
+ }
+ return .5*g.area*sum(t);
+}
 function failure(reason){return {resolved:false,reason};}
 export function fem2dSolve(nx,ny,Lx,Ly,tensor,source,boundary=[0,0,0],orientation=0){
  const g=fem2dAssemble(nx,ny,Lx,Ly,tensor,source,orientation),{K,free,load}=g,aff=affine(g,boundary);if(aff.visibility>1e-6)return failure('affine variation under resolution');
@@ -56,7 +67,7 @@ export function fem2dSolve(nx,ny,Lx,Ly,tensor,source,boundary=[0,0,0],orientatio
  const residual=action(K,values).map((v,i)=>sum([v,-load[i]])),cr=action(K,correction).map((v,i)=>sum([v,-load[i]])),residualInfinity=norm(free.map(i=>residual[i])),correctionResidualInfinity=norm(free.map(i=>cr[i]));
  const scale=rowNorm(K)*(norm(values.map(v=>sum([v,-values[0]]))))+norm(load),normalizedResidual=scale===0?0:residualInfinity/scale,correctionScale=rowNorm(A)*cn+norm(rhs),correctionResidual=correctionScale===0?0:correctionResidualInfinity/correctionScale;
  if(!(normalizedResidual<=1e-7&&correctionResidual<=64*free.length*EPS))return failure('weak residual unresolved');
- const energy=sum([...prod(.5,dot(values.map(v=>sum([v,-values[0]])),action(K,values))),...prod(-1,dot(values,load))]);
- const variationEnergy=.5*dot(correction,action(K,correction)),work=dot(correction,load),energyGap=variationEnergy;
- return {...g,resolved:true,values,affineLift:aff.l,correction,residual,residualInfinity,normalizedResidual,correctionResidual,conditionEstimate,conditionIndicator,affineVisibility:aff.visibility,correctionVisibility,energy,variationEnergy,work,energyGap,parentBackwardError:sol.backwardError};
+ const elasticEnergy=stiffnessEnergy(g,values,tensor),externalWork=sourceWork(g,values),energy=sum([elasticEnergy,-externalWork]);
+ const variationEnergy=stiffnessEnergy(g,correction,tensor),work=sourceWork(g,correction),energyGapPrediction=variationEnergy;
+ return {...g,resolved:true,values,affineLift:aff.l,correction,residual,residualInfinity,normalizedResidual,correctionResidual,conditionEstimate,conditionIndicator,affineVisibility:aff.visibility,correctionVisibility,energy,elasticEnergy,externalWork,variationEnergy,work,energyGapPrediction,parentBackwardError:sol.backwardError};
 }
