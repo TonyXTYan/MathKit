@@ -41,5 +41,6 @@ things and says nothing about what comes next.
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 | [Cylindrical Bessel J with derivatives and numerical roots](../js/special-functions/bessel-j.js) | Special functions | [Integer-order radial modes and normalization](bessel-j.md) |
+| [Cylindrical Bessel Y and JY Wronskian](../js/special-functions/bessel-y.js) | Special functions | [Singular radial solutions and complementary modes](bessel-y.md) |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
