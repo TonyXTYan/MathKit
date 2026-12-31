@@ -1,0 +1,3 @@
+# Bounded exact Clifford rotor action (draft claim)
+
+Partial #21 and #62, stacked on #127 at `fc5f678f7313aef872c9327fee0e42fb5e8f8431`. Reuse existing Cl(3,0) blade kernel; unit rotor is signed raw integer even element divided by square root of its positive squared norm. Exact rational sandwich action and SO(3) matrix, signed representative, composition and inverse. Verify independent Hamilton/Pauli/SymPy references, five language ports, Lean finite identities and explicit bounds. No general Lorentz/covering theorem, no production UI/Pages/merge/promotion. Native validation pending; owner review mandatory.
