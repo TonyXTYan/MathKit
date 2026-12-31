@@ -1,0 +1,3 @@
+# Elementary integral and series depth
+
+ChatGPT Dot partial backend claim #32/#33 under owner authorization 31 Dec 00:36 AEDT. Exact current main 8305d4b12411369bdd72d2cf9403cb0dc15796db. Stable signed elementary integrals and bounded analytic improper p-integral/tail, nonnegative affine washer radius certificate, finite elementary Taylor sums and conditional analytic remainder. Independent #99 polynomial and #148 numeric references scratch only; no unmerged runtime dependency. JS/Rust/Python/Julia/Wolfram source, independent exact/high-precision references and scoped Lean algorithm/characteristics. Draft only, no UI, merge or Pages.
