@@ -1,0 +1,3 @@
+## Scoped backend claim: #54
+
+Constant curvature sphere and hyperboloid embedding geodesics with explicit dimensionless signed arc length, starting coordinate frame, heading and tangent-parallel transport. Stable finite diagnostics, practical cancellation/domain guards, geometric norm/orthogonality and signed curvature. Distinct from #125 warped metric prescribed-path transport; no arbitrary shooting, global integrator or general convergence theorem. All standard language ports and independent high precision, exact Lean conditional algebra. Draft only, no production UI/Pages. Owner approved MathKit backend programme.
