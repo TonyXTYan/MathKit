@@ -53,3 +53,38 @@ pub struct Draw{pub draw:Vec<f64>,pub min_pivot_relative:f64,pub reconstruction_
 fn draw(b:&[Vec<f64>],mean:&[f64],variance:f64,normals:&[f64])->R<Numerical<Draw>>{let z=scaled(normals,b.len(),1.)?;let f=match chol(b){Numerical::Resolved(f)=>f,Numerical::Unresolved(q)=>return Ok(Numerical::Unresolved(q))};let s=variance.sqrt();Ok(Numerical::Resolved(Draw{draw:f.l.iter().enumerate().map(|(i,r)|sum(&[mean[i],dot(r,&z,0.,1.)*s])).collect(),min_pivot_relative:f.min_pivot_relative,reconstruction_residual:f.reconstruction_residual}))}
 pub fn gaussian_prior_draw(at:&[Vec<f64>],kind:Kernel,length:f64,variance:f64,normals:&[f64])->R<Numerical<Draw>>{let m=model(kind,length,variance)?;points(at,kind,None)?;scaled(normals,at.len(),1.)?;if unresolved_tail(at,at,m){return Ok(Numerical::Unresolved("normalized covariance tail under resolution"))}draw(&matrix(at,at,m),&vec![0.;at.len()],variance,normals)}
 pub fn gaussian_posterior_draw(train:&[Vec<f64>],y:&[f64],test:&[Vec<f64>],kind:Kernel,length:f64,variance:f64,noise_variance:f64,normals:&[f64])->R<Numerical<Draw>>{scaled(normals,test.len(),1.)?;match prepare(train,y,test,model(kind,length,variance)?,noise_variance)?{Numerical::Resolved((p,b))=>draw(&b,&p.mean,variance,normals),Numerical::Unresolved(q)=>Ok(Numerical::Unresolved(q))}}
+
+#[cfg(test)]
+mod tests{
+ use super::*;
+ fn vec(s:&str)->Vec<f64>{s.split(',').map(|x|x.parse().unwrap()).collect()}
+ fn mat(s:&str)->Vec<Vec<f64>>{s.split(';').map(vec).collect()}
+ fn kind(s:&str)->Kernel{match s{"rbf"=>Kernel::Rbf,"matern12"=>Kernel::Matern12,"matern32"=>Kernel::Matern32,"linear"=>Kernel::Linear,_=>panic!("kind")}}
+ fn near(x:f64,y:f64,s:f64,t:f64){assert!(x.is_finite()&&(x/s-y/s).abs()<=t*(y/s).abs().max(1.),"{} vs {} scale {}",x,y,s)}
+ fn cmp(a:&[f64],b:&[f64],s:f64,t:f64){assert_eq!(a.len(),b.len());for (&x,&y) in a.iter().zip(b){near(x,y,s,t)}}
+ fn kn(x:f64,y:f64){if y==0.{assert_eq!(x,0.)}else{assert!((x-y).abs()<=(8.*f64::from_bits(1)).max(2e-11*y.abs()),"{} vs {}",x,y)}}
+ fn get<T>(r:Numerical<T>)->T{match r{Numerical::Resolved(x)=>x,Numerical::Unresolved(x)=>panic!("unresolved: {}",x)}}
+ #[test]
+ fn independent_fixtures(){
+ let files=[include_str!("../tests/fixtures/numerical-gp-1.tsv"),include_str!("../tests/fixtures/numerical-gp-2.tsv"),include_str!("../tests/fixtures/numerical-gp-3.tsv"),include_str!("../tests/fixtures/numerical-gp-4.tsv"),include_str!("../tests/fixtures/numerical-gp-5.tsv"),include_str!("../tests/fixtures/numerical-gp-6.tsv"),include_str!("../tests/fixtures/numerical-gp-7.tsv"),include_str!("../tests/fixtures/numerical-gp-8.tsv"),include_str!("../tests/fixtures/numerical-gp-9.tsv")];
+ let(mut count,mut accepted,mut refused)=(0,0,0);
+ for l in files.iter().flat_map(|s|s.lines()).filter(|l|!l.starts_with('#')){let z:Vec<_>=l.split('\t').collect();let a=&z[1..];count+=1;let k=kind(a[0]);let len=a[1].parse::<f64>().unwrap();let v=a[2].parse::<f64>().unwrap();let s=v.sqrt();
+ match z[0]{
+ "K"=>{let r=covariance_kernel(&mat(a[3]),&mat(a[4]),k,len,v).unwrap();for (p,q) in r.iter().zip(mat(a[5])){for (&x,y) in p.iter().zip(q){kn(x,y)}}}
+ "C"|"G"=>{let train=mat(a[4]);let y=vec(a[5]);let r=gaussian_process_condition(&train,&y,&mat(a[6]),k,len,v,a[3].parse().unwrap()).unwrap();if z[0]=="G"{assert!(matches!(r,Numerical::Unresolved(_)),"expected refusal {:?}",a);refused+=1;continue}let r=get(r);accepted+=1;let tol=3e-8f64.max(2e-12*norm(&y)/s);cmp(&r.mean,&vec(a[7]),s,tol);let q=mat(a[8]);for (i,z) in q.iter().enumerate(){cmp(&r.latent_covariance[i],z,v,2e-10);if z[i]>0.{assert!((r.latent_variance[i]/z[i]-1.).abs()<=2e-5)}else{assert_eq!(r.latent_variance[i],0.)}}cmp(&r.observation_variance,&vec(a[9]),v,2e-10);near(r.log_marginal_likelihood,a[10].parse().unwrap(),1.,2e-7);assert!(r.min_pivot_relative>0.&&r.reconstruction_residual.max(r.solve_residual)<=64.*train.len() as f64*EPS&&r.condition_indicator.max(r.mean_sensitivity).max(r.likelihood_sensitivity).max(r.variance_sensitivity)<=1e-3);}
+ "P"=>{let r=get(gaussian_prior_draw(&mat(a[3]),k,len,v,&vec(a[4])).unwrap());cmp(&r.draw,&vec(a[5]),s,3e-8);}
+ "S"=>{let r=get(gaussian_posterior_draw(&mat(a[4]),&vec(a[5]),&mat(a[6]),k,len,v,a[3].parse().unwrap(),&vec(a[7])).unwrap());cmp(&r.draw,&vec(a[8]),s,3e-8);}
+ _=>panic!("fixture type")
+ }}assert_eq!(count,285);assert!(accepted>100&&refused>=15);
+ }
+ #[test]
+ fn guards(){
+ for y in [1.,1e6].iter(){assert!(matches!(gaussian_process_condition(&[vec![0.],vec![0.]],&[*y,-*y],&[vec![1.]],Kernel::Rbf,1.,1.,2f64.powi(-40)).unwrap(),Numerical::Unresolved(_)));}
+ let r=get(gaussian_process_condition(&[vec![0.],vec![0.]],&[1e6,-1e6],&[vec![1.]],Kernel::Rbf,1.,1.,1e-4).unwrap());assert!(r.mean[0].abs()<1e-5);
+ for &(k,d) in &[(Kernel::Rbf,40.),(Kernel::Matern12,800.)]{kn(covariance_kernel(&[vec![0.]],&[vec![d]],k,1.,1e100).unwrap()[0][0],3.667874584177687e-248);assert!(matches!(gaussian_process_condition(&[vec![0.]],&[1.],&[vec![d]],k,1.,1e100,1e99).unwrap(),Numerical::Unresolved(_)));}
+ assert!(matches!(gaussian_prior_draw(&[vec![0.],vec![0.]],Kernel::Rbf,1.,1.,&[0.,1.]).unwrap(),Numerical::Unresolved(_)));
+ assert!(matches!(gaussian_posterior_draw(&[vec![0.]],&[1.],&[vec![0.],vec![0.]],Kernel::Rbf,1.,1.,0.1,&[0.,1.]).unwrap(),Numerical::Unresolved(_)));
+ let r=get(gaussian_process_condition(&[vec![0.]],&[0.],&[vec![0.]],Kernel::Linear,1.,1.,1.).unwrap());assert_eq!(r.mean,[0.]);assert_eq!(r.latent_variance,[0.]);assert_eq!(r.observation_variance,[1.]);assert!(matches!(gaussian_prior_draw(&[vec![0.]],Kernel::Linear,1.,1.,&[0.]).unwrap(),Numerical::Unresolved(_)));
+ assert!(covariance_kernel(&[vec![0.]],&[vec![0.,1.]],Kernel::Rbf,1.,1.).is_err());assert!(covariance_kernel(&[vec![2f64.powi(-201)]],&[vec![1.]],Kernel::Linear,1.,1.).is_err());assert!(gaussian_process_condition(&[vec![0.]],&[1.],&[vec![0.]],Kernel::Rbf,1.,1.,0.).is_err());assert!(gaussian_process_condition(&[vec![0.]],&[1.],&[vec![0.]],Kernel::Rbf,1.,1.,2f64.powi(-41)).is_err());assert!(gaussian_process_condition(&[vec![0.]],&[2f64.powi(-201)],&[vec![0.]],Kernel::Rbf,1.,1.,1.).is_err());assert!(gaussian_posterior_draw(&[vec![0.],vec![0.]],&[1.,-1.],&[vec![1.]],Kernel::Rbf,1.,1.,2f64.powi(-40),&[]).is_err());assert!(gaussian_prior_draw(&[vec![0.]],Kernel::Rbf,1.,1.,&[f64::INFINITY]).is_err());
+ }
+}
