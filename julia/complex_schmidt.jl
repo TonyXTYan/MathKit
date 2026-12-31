@@ -20,7 +20,7 @@ function complex_schmidt(input)
     t>0||throw(ArgumentError("zero state"))
     det=a*d-abs2(z);disc=(a-d)^2+4abs2(z)
     minor=sum((abs2(A[1,j]*A[2,k]-A[1,k]*A[2,j]) for j in 1:n for k in j+1:n);init=0)
-    det>=0&&minor==det&&sum(real(B[i,i]) for i in 1:n)==t||error("exact Gram certificate")
+    det>=0&&minor==det&&sum(real(B[i,i]) for i in 1:n)==t&&sum(abs2,B)==t*t-2det||error("exact Gram certificate")
     rank=det==0 ? 1 : 2;repeat=disc==0;delta=sqrt(Float64(disc));big=(t+delta)/2;small=det/big
     prob=[big/t,small/t];coeff=sqrt.(prob)
     u=repeat ? ComplexF64[1,0] : a>=d ? unit(ComplexF64[delta+a-d,2conj(z)]) : unit(ComplexF64[2z,delta-a+d])

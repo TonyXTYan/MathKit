@@ -28,7 +28,7 @@ def complex_schmidt(input):
     A=read(input);n=len(A[0]);G=gram(A);B=gram(list(zip(*A)));a=int(G[0][0].real);d=int(G[1][1].real);z=G[0][1];t=a+d
     if not t:raise ValueError('zero state')
     det=a*d-int(abs2(z));disc=(a-d)**2+4*int(abs2(z));minor=sum(int(abs2(A[0][j]*A[1][k]-A[0][k]*A[1][j])) for j in range(n) for k in range(j+1,n))
-    if det<0 or minor!=det or sum(B[i][i].real for i in range(n))!=t:raise ArithmeticError('exact Gram certificate')
+    if det<0 or minor!=det or sum(B[i][i].real for i in range(n))!=t or sum(int(abs2(x)) for r in B for x in r)!=t*t-2*det:raise ArithmeticError('exact Gram certificate')
     rank=1 if det==0 else 2;repeat=disc==0;delta=sqrt(disc);big=(t+delta)/2;small=det/big
     probability=[big/t,small/t];coefficients=list(map(sqrt,probability))
     if repeat:u0=[1+0j,0j]

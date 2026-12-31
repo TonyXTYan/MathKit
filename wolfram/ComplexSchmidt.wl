@@ -14,7 +14,7 @@ ComplexSchmidt[input_]:=Module[{n,aa,ga,gb,a,d,z,t,det,disc,minor,rk,repeat,delt
  a=Re[ga[[1,1]]];d=Re[ga[[2,2]]];z=ga[[1,2]];t=a+d;If[t==0,Return[$Failed]];
  det=a d-Abs[z]^2;disc=(a-d)^2+4 Abs[z]^2;
  minor=Sum[Abs[aa[[1,j]]aa[[2,k]]-aa[[1,k]]aa[[2,j]]]^2,{j,n},{k,j+1,n}];
- If[det<0||minor!=det||Tr[gb]!=t,Return[$Failed]];
+ If[det<0||minor!=det||Tr[gb]!=t||Tr[gb.gb]!=t^2-2det,Return[$Failed]];
  rk=If[det==0,1,2];repeat=disc==0;delta=Sqrt[N[disc]];large=(t+delta)/2;small=det/large;
  prob={large/t,small/t};coeff=Sqrt[prob];
  u=If[repeat,{1.,0.},If[a>=d,unit[{delta+a-d,2 Conjugate[z]}],unit[{2z,delta-a+d}]]];

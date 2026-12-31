@@ -16,7 +16,7 @@ export function complexSchmidt(input){
  if(t===0)throw new RangeError('zero state');
  const det=a*d-abs2(z),disc=(a-d)**2+4*abs2(z);let minor=0;
  for(let j=0;j<n;j++)for(let k=j+1;k<n;k++)minor+=abs2(sub(mul(A[0][j],A[1][k]),mul(A[0][k],A[1][j])));
- if(det<0||minor!==det||B.reduce((s,r,i)=>s+r[i][0],0)!==t)throw new Error('exact Gram certificate failed');
+ if(det<0||minor!==det||B.reduce((s,r,i)=>s+r[i][0],0)!==t||B.reduce((s,r)=>s+r.reduce((v,x)=>v+abs2(x),0),0)!==t*t-2*det)throw new Error('exact Gram certificate failed');
  const rank=det===0?1:2,repeat=disc===0,delta=Math.sqrt(disc),big=(t+delta)/2,small=det/big;
  const probability=[big/t,small/t],coefficients=probability.map(Math.sqrt);
  let u0;
