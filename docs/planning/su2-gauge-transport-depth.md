@@ -1,0 +1,3 @@
+## Scoped backend claim: #60
+
+Exact bounded rational unit-quaternion SU(2) transport on a small finite oriented graph: checked homogeneous coordinates, Hamilton product/inverse, path transport and ordered composition, gauge transforms with endpoint covariance, closed-loop conjugation and trace invariance, and exact finite transition cocycle. Distinct from #125 Abelian connection and #127 Lie algebra. Independent complex matrix references; JS, Rust, Python, Julia, Wolfram source and Lean reference identities/checkers. Explicit integer/resource caps and refusal, no arbitrary smooth bundle/Chern theorem. No production UI or Pages. Draft only. Owner approved MathKit Phase1/2 backend programme.
