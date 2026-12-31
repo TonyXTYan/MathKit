@@ -1,0 +1,3 @@
+## Scoped backend claim: #94
+
+Bounded Euclidean parallel-beam synthetic disk projection and filtered backprojection, using the actual #136 radix2 FFT parent (explicit stack; #136 must integrate first). Signed cycle frequency ramp, padding and detector-center linear interpolation, angular quadrature full/limited span, optional Hann taper, bounded field of view and practical numerical diagnostics. Distinct #141 finite modular torus. Independent analytic and NumPy/direct DFT references; actual JS/Rust/Python/Julia and Wolfram source, Lean exact finite algorithm and linearity/normalization identities. No clinical interpretation or generic reconstruction-convergence theorem. Draft only, no production. Owner approved MathKit backend programme.
