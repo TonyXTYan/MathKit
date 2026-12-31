@@ -1,0 +1,3 @@
+## Scoped backend claim: #92
+
+Bounded general finite integer-weighted support cumulant generating function, centered log partition, exponential tilting, stable mean shift and variance, KL-rate with conservative representability, and bracketed mean-target convex dual with analytic endpoint/domain semantics. Distinct #120 Bernoulli-only CGF and binomial tail. No new RNG or arbitrary LDP theorem. Independent high precision references, actual JS/Rust/Python/Julia, Wolfram source, Lean finite identities and conditional convexity. Draft only; no production. Owner approved MathKit milestone backend programme.
