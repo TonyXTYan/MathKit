@@ -62,3 +62,18 @@ pub fn exact_markov_prefix(w:&[Vec<i64>],initial:&[i64],steps:usize)->R<Prefix>{
  Ok(Prefix{distributions:rows(&d),cesaro_average:avg(&d[..steps])?,post_step_average:avg(&d[1..])?,steps,common_row_denominator:l.to_string(),certificate_valid:true})
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn simple(){assert_eq!(absorbing_walk(6,2,1,1).unwrap().class_weights,vec!["30/31","1/31"]);let w=vec![vec![0,1,0,3],vec![0,0,1,0],vec![0,1,0,0],vec![0,0,0,1]];let m=[1,0,0,0];let a=reducible_markov(&w,Some(&m)).unwrap();assert_eq!(a.stationary_mixture,vec!["0","1/8","1/8","3/4"]);assert!(!a.pointwise_convergence_guaranteed);assert_eq!(exact_markov_prefix(&w,&m,2).unwrap().post_step_average,a.stationary_mixture);}}
+#[cfg(test)]mod fixture_tests{
+ use super::*;
+ fn v(s:&str)->Vec<String>{if s.is_empty(){vec![]}else{s.split(',').map(str::to_owned).collect()}}
+ fn ints(s:&str)->Vec<usize>{v(s).iter().map(|x|x.parse().unwrap()).collect()}
+ fn rows(s:&str)->Vec<Vec<String>>{if s.is_empty(){vec![]}else{s.split(';').map(v).collect()}}
+ #[test]fn oracle(){for line in include_str!("../tests/probability/reducible-markov-fixtures.txt").lines(){
+ let f:Vec<_>=line.split('|').collect();let w:Vec<Vec<i64>>=rows(f[0]).iter().map(|r|r.iter().map(|x|x.parse().unwrap()).collect()).collect();
+ let m:Vec<i64>=ints(f[1]).iter().map(|&x|x as i64).collect();let x=reducible_markov(&w,Some(&m)).unwrap();let y=exact_markov_prefix(&w,&m,f[2].parse().unwrap()).unwrap();
+ assert_eq!(x.classes.iter().map(|z|format!("{}:{}",z.states.iter().map(|i|i.to_string()).collect::<Vec<_>>().join(","),z.period.unwrap_or(0))).collect::<Vec<_>>().join(";"),f[3]);
+ assert_eq!(x.transient_states,ints(f[4]));assert_eq!(x.stationary_basis,rows(f[5]));assert_eq!(x.absorption,rows(f[6]));assert_eq!(x.expected_steps_to_closed,v(f[7]));assert_eq!(x.class_weights,v(f[8]));assert_eq!(x.stationary_mixture,v(f[9]));assert_eq!(x.pointwise_convergence_guaranteed,f[10]=="1");
+ assert_eq!(y.distributions,rows(f[11]));assert_eq!(y.cesaro_average,v(f[12]));assert_eq!(y.post_step_average,v(f[13]));assert_eq!(y.common_row_denominator,f[14]);assert!(x.certificate_valid&&y.certificate_valid);
+ }}
+ #[test]fn domain(){for w in [vec![],vec![vec![0]],vec![vec![17]],vec![vec![-1]],vec![vec![1,0]]].iter(){assert!(reducible_markov(w,None).is_err())}assert!(exact_markov_prefix(&[vec![1]],&[1],9).is_err());assert!(reducible_markov(&[vec![1]],Some(&[0])).is_err());assert_eq!(absorbing_walk(6,2,1,1).unwrap().expected_steps_to_closed,vec!["0","78/31","141/31","174/31","147/31","0"]);}
+}
+#[cfg(test)] mod capacity_tests{use super::*;#[test]fn limit(){let w:Vec<Vec<i64>>=[89i64,83,79,73,71,67].iter().map(|&s|(0..6).map(|i|(s-16*i).max(0).min(16)).collect()).collect();assert!(exact_markov_prefix(&w,&[1;6],8).is_err());}}

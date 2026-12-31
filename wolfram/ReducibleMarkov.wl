@@ -26,7 +26,7 @@ ReducibleMarkov[w_,initial_:Automatic]:=Catch[Module[{n,s,ms,mu,p,reach,paths,qu
  Do[queue={i};paths[[i,i]]={i-1};k=1;
   While[k<=Length[queue],u=queue[[k]];k++;
    Do[If[w[[u,v]]>0&&paths[[i,v]]===Null,paths[[i,v]]=Append[paths[[i,u]],v-1];AppendTo[queue,v]],{v,n}]];
-  If[!And@@Table[reach[[i,j]]===(paths[[i,j]]=!=Null),{j,n}],fail[]],{i,n}];
+  If[!TrueQ[And@@Table[reach[[i,j]]===(paths[[i,j]]=!=Null),{j,n}]],fail[]],{i,n}];
  Do[If[MemberQ[seen,i],Continue[]];st=Select[Range[n],reach[[i,#]]&&reach[[#,i]]&];seen=Join[seen,st];
   closed=And@@Flatten[Table[w[[u,v]]==0||MemberQ[st,v],{u,st},{v,n}]];
   period=Null;

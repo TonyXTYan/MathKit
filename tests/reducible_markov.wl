@@ -1,0 +1,18 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","ReducibleMarkov.wl"}]];
+v[s_]:=If[s=="",{},StringSplit[s,","]];
+ints[s_]:=FromDigits/@v[s];
+rows[s_]:=If[s=="",{},v/@StringSplit[s,";"]];
+fields[s_]:=StringDrop[#,1]&/@StringSplit["x"<>StringReplace[s,"|"->"|x"],"|"];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"probability","reducible-markov-fixtures.txt"}],"Lines"];
+tests=Table[Module[{f=fields[line],w,m,x,y,classes},
+ w=Map[FromDigits,rows[f[[1]]],{2}];m=ints[f[[2]]];
+ x=ReducibleMarkov[w,m];y=ExactMarkovPrefix[w,m,FromDigits[f[[3]]]];
+ classes=StringRiffle[Map[Function[z,StringRiffle[ToString/@z["states"],","]<>":"<>ToString[If[z["period"]===Null,0,z["period"]]]],x["classes"]],";"];
+ VerificationTest[{classes,x["transientStates"],x["stationaryBasis"],x["absorption"],x["expectedStepsToClosed"],x["classWeights"],x["stationaryMixture"],x["pointwiseConvergenceGuaranteed"],y["distributions"],y["cesaroAverage"],y["postStepAverage"],y["commonRowDenominator"],x["certificateValid"]&&y["certificateValid"]},
+ {f[[4]],ints[f[[5]]],rows[f[[6]]],rows[f[[7]]],v[f[[8]]],v[f[[9]]],v[f[[10]]],f[[11]]=="1",rows[f[[12]]],v[f[[13]]],v[f[[14]]],f[[15]],True}]],{line,lines}];
+report=TestReport[Join[tests,{
+ VerificationTest[AbsorbingWalk[6,2,1,1]["expectedStepsToClosed"],{"0","78/31","141/31","174/31","147/31","0"}],
+ VerificationTest[ReducibleMarkov[{{0}}],$Failed],VerificationTest[ReducibleMarkov[{{17}}],$Failed],
+ VerificationTest[ReducibleMarkov[{{1.}}],$Failed],VerificationTest[ReducibleMarkov[{{1}},{0}],$Failed],
+ VerificationTest[ExactMarkovPrefix[{{1}},{1},9],$Failed]}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
