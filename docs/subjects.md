@@ -41,5 +41,6 @@ things and says nothing about what comes next.
 | [`benchmarkSolver`, `stabilityResponse`, `convergenceOrder`, `symplecticDefect`](../js/numerical-analysis/benchmark.js) | Numerical analysis | [Integrator comparisons and stability](benchmark.md) |
 | [Lyapunov growth, bifurcation sweeps, period checks, Poincaré sections and recurrence](../js/dynamical-systems/diagnostics.js) | Dynamical systems | [Analysis of maps and sampled flows](diagnostics.md) |
 | [Finite permutation and modular algebra](finite-algebra.md) | Algebra and number theory | Exact symmetry, subgroups, cosets and modular rings |
+| [Finite group representations and characters](finite-characters.md) | Algebra and number theory | Complex character orthogonality, faithfulness and representation multiplicities |
 
 See [two experiments with periodic curves](oscillations.md) for worked examples.
