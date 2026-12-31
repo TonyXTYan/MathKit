@@ -32,18 +32,21 @@ def loadRight (a b : Int) := a+2*b
 theorem load_partition (a b : Int) : loadLeft a b+loadRight a b=3*(a+b) := by simp [loadLeft,loadRight]; omega
 theorem load_moment_left (a b : Int) : loadLeft a b=3*a+(b-a) := by simp [loadLeft]; omega
 theorem load_moment_right (a b : Int) : loadRight a b=3*a+2*(b-a) := by simp [loadRight]; omega
-def prefix (B : Nat → Int) (i : Nat) : Int := -total B (i+1)
+def loadPrefix (B : Nat → Int) (i : Nat) : Int := -total B (i+1)
 def suffix (B : Nat → Int) (n i : Nat) : Int := total B (n+1)-total B (i+1)
 def W (S : Nat → Int) (i : Nat) := total S i
 def meanNumer (U : Nat → Int) (n : Nat) := U 0+U n+2*total (fun i => U (i+1)) (n-1)
 def gauge (S : Nat → Int) (n i : Nat) := 2*(n:Int)*W S i-meanNumer (W S) n
-theorem prefix_first (B : Nat → Int) : -prefix B 0=B 0 := by simp [prefix,total]
-theorem prefix_interior (B : Nat → Int) (i : Nat) : prefix B i-prefix B (i+1)=B (i+1) := by simp [prefix,total]; omega
+theorem prefix_first (B : Nat → Int) : -loadPrefix B 0=B 0 := by simp [loadPrefix,total]
+theorem prefix_interior (B : Nat → Int) (i : Nat) : loadPrefix B i-loadPrefix B (i+1)=B (i+1) := by simp [loadPrefix,total]; omega
 theorem prefix_total_zero (B : Nat → Int) (n : Nat) (h : total B (n+1)=0) :
-    prefix B n=0 := by simp [prefix,h]
--- Last element slope is prefix at n-1, equal to the right load for compatible NN.
+    loadPrefix B n=0 := by simp [loadPrefix,h]
+-- Last element slope is loadPrefix at n-1, equal to the right load for compatible NN.
 theorem compatibility_last (B : Nat → Int) (n : Nat) (h : total B (n+2)=0) :
-    prefix B n=B (n+1) := by simp [total] at h; simp [prefix]; omega
+    loadPrefix B n=B (n+1) := by
+  change total B (n+1)+B (n+1)=0 at h
+  unfold loadPrefix
+  omega
 theorem suffix_last (B : Nat → Int) (n : Nat) : suffix B (n+1) n=B (n+1) := by simp [suffix,total]; omega
 theorem suffix_interior (B : Nat → Int) (n i : Nat) :
     suffix B n i-suffix B n (i+1)=B (i+1) := by simp [suffix,total]; omega
@@ -64,6 +67,11 @@ theorem summation_by_parts (S V : Nat → Int) (n : Nat) :
   induction n with
   | zero => simp [total]; grind
   | succ n ih => rw [total,ih,total]; grind
+theorem total_shift (F : Nat → Int) (n : Nat) :
+    total F (n+1)=F 0+total (fun i => F (i+1)) n := by
+  induction n with
+  | zero => simp [total]
+  | succ n ih => rw [total,ih,total]; omega
 theorem stationary_work (S B V : Nat → Int) (n : Nat)
     (hl : (-S 0-B 0)*V 0=0)
     (hr : (S n-B (n+1))*V (n+1)=0)
@@ -72,10 +80,7 @@ theorem stationary_work (S B V : Nat → Int) (n : Nat)
   rw [summation_by_parts]
   have hc := total_congr (fun i => (S i-S (i+1))*V (i+1)) (fun i => B (i+1)*V (i+1)) n (by intro i h; rw [hi i h])
   rw [hc]
-  have ht : total (fun i => B i*V i) (n+1)=B 0*V 0+total (fun i => B (i+1)*V (i+1)) n := by
-    induction n with
-    | zero => simp [total]
-    | succ n ih => rw [total,ih,total]; grind
+  have ht := total_shift (fun i => B i*V i) n
   rw [total,ht]
   grind
 def E (N : Int) (S B U : Nat → Int) (n : Nat) :=
@@ -98,6 +103,17 @@ theorem energy_gap (N : Int) (S T B U V : Nat → Int) (n : Nat)
   have hb := work_diff B U V (n+1)
   unfold E
   grind
+theorem energy_gap_from_stationarity (N : Int) (S T B U V : Nat → Int) (n : Nat)
+    (hl : (-S 0-B 0)*(V 0-U 0)=0)
+    (hr : (S n-B (n+1))*(V (n+1)-U (n+1))=0)
+    (hi : ∀ i<n, S i-S (i+1)=B (i+1))
+    (hd : ∀ i<n+1, (V (i+1)-U (i+1))-(V i-U i)=2*N*(T i-S i)) :
+    E N T B V (n+1)-E N S B U (n+1)=N*total (fun i => (T i-S i)*(T i-S i)) (n+1) := by
+  apply energy_gap
+  have hw := stationary_work S B (fun i => V i-U i) n hl hr hi
+  have hc := total_congr (fun i => S i*((V (i+1)-U (i+1))-(V i-U i))) (fun i => (2*N)*(S i*(T i-S i))) (n+1) (by intro i h; rw [hd i h]; grind)
+  rw [total_scale] at hc
+  rw [←hw, hc]
 theorem total_square_nonneg (S : Nat → Int) (n : Nat) : 0≤total (fun i => S i*S i) n := by
   induction n with
   | zero => simp [total]
@@ -128,6 +144,41 @@ theorem constant_from_edges (V : Nat → Int) (n : Nat)
     have h1 := ih (fun i hi => h i (by omega))
     have h2 := h n (by omega)
     omega
+theorem edge_nullspace (V : Nat → Int) (n : Nat)
+    (h : total (fun i => (V (i+1)-V i)*(V (i+1)-V i)) n=0) :
+    ∀ j≤n, V j=V 0 := by
+  have hz := total_square_zero (fun i => V (i+1)-V i) n h
+  intro j hj
+  exact constant_from_edges V j (fun i hi => hz i (by omega))
+theorem anchored_nullspace_zero (V : Nat → Int) (n : Nat)
+    (h : total (fun i => (V (i+1)-V i)*(V (i+1)-V i)) n=0)
+    (ha : V 0=0 ∨ V n=0) : ∀ j≤n, V j=0 := by
+  have hc := edge_nullspace V n h
+  have h0 : V 0=0 := by
+    rcases ha with h0 | hn
+    · exact h0
+    · have h1 := hc n (Nat.le_refl n)
+      omega
+  intro j hj
+  rw [hc j hj,h0]
+theorem mean_zero_nullspace_zero (V : Nat → Int) (n : Nat) (hn : 0<n)
+    (h : total (fun i => (V (i+1)-V i)*(V (i+1)-V i)) n=0)
+    (hm : meanNumer V n=0) : ∀ j≤n, V j=0 := by
+  have hc := edge_nullspace V n h
+  have ht := total_congr (fun i => V (i+1)) (fun _ => V 0) (n-1) (by intro i hi; exact hc (i+1) (by omega))
+  rw [total_const] at ht
+  unfold meanNumer at hm
+  rw [hc n (Nat.le_refl n), ht] at hm
+  have hs : ((n-1 : Nat):Int)=(n:Int)-1 := by omega
+  rw [hs] at hm
+  have hz : (2*(n:Int))*V 0=0 := by grind
+  have hpos : 0<2*(n:Int) := by omega
+  have hv : V 0=0 := (Int.mul_eq_zero.mp hz).resolve_left (by omega)
+  intro j hj
+  rw [hc j hj,hv]
+theorem variation_nonnegative (N : Int) (S T : Nat → Int) (n : Nat) (hN : 0≤N) :
+    0≤N*total (fun i => (T i-S i)*(T i-S i)) n :=
+  Int.mul_nonneg hN (total_square_nonneg (fun i => T i-S i) n)
 theorem error_moment (a b : Int) :
     let c0:=2*a+b; let c1:= -6*a; let c2:=3*(a-b)
     30*c0*c0+30*c0*c1+10*(2*c0*c2+c1*c1)+15*c1*c2+6*c2*c2=6*(4*a*a+7*a*b+4*b*b) := by grind
@@ -141,6 +192,6 @@ theorem cubic_end (a b : Int) : (2*a+b)-3*a+(a-b)=0 := by omega
 theorem cubic_mean (a b : Int) : 6*(2*a+b)+4*(-3*a)+3*(a-b)=3*(a+b) := by omega
 theorem derivative_continuity (s t a b c : Int) (h : s-t=a+4*b+c) :
     s-a-2*b=t+2*b+c := by omega
-example : prefix (fun i => if i=0 then 1 else -1) 0 = -1 := by decide
+example : loadPrefix (fun i => if i=0 then 1 else -1) 0 = -1 := by decide
 example : meanNumer (fun i => if i=0 then -1 else 1) 1=0 := by decide
 end MathKit.NeumannFem
