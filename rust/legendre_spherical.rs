@@ -36,3 +36,20 @@ pub fn gauss_legendre(n:usize)->R<Gauss>{let n=order(n)?;if n==0{return Err("qua
  if nodes.iter().enumerate().any(|(j,&x)|!(-1.<x&&x<1.)||(j>0&&x<=nodes[j-1]))||weights.iter().any(|&w|!(w>0.))||root>2e-13||moment>2e-12{return Err("quadrature numerical certificate unresolved")}
  Ok(Gauss{nodes,weights,theoretical_degree:2*n-1,root_residual_max:root,moment_residual_max:moment,weight_sum:moments[0],certificate_valid:true})}
 #[cfg(test)]mod tests{use super::*;#[test]fn smoke(){assert_eq!(legendre_coefficients(3).unwrap().numerators,vec!["0","-12","0","20"]);assert_eq!(legendre_jet(3,1.).unwrap().derivative,6.);for n in 1..=16{assert!(gauss_legendre(n).unwrap().certificate_valid)}assert!(spherical_harmonic(1,-1,0.,0.).unwrap().theta_derivative[0]>0.);}}
+#[cfg(test)]mod oracle_tests{
+ use super::*;
+ fn nums(s:&str)->Vec<f64>{s.split(',').map(|x|x.parse().unwrap()).collect()}
+ fn close(a:f64,b:f64,t:f64){assert!((a-b).abs()<=t*b.abs().max(1.),"{} != {}",a,b);}
+ fn relative(a:f64,b:f64,t:f64){if b==0.{close(a,b,2e-13)}else{assert!((a-b).abs()<=(2.*f64::from_bits(1)).max(t*b.abs()),"{} != {}",a,b);}}
+ fn vec_close(a:&[f64],b:&[f64]){assert_eq!(a.len(),b.len());for (&x,&y) in a.iter().zip(b){close(x,y,2e-11)}}
+ fn reference(s:&str){for line in s.lines(){let f:Vec<_>=line.split('|').collect();let l=f[1].parse::<usize>().unwrap();match f[0]{
+ "c"=>{let r=legendre_coefficients(l).unwrap();assert_eq!(r.numerators,f[2].split(',').map(str::to_owned).collect::<Vec<_>>());assert_eq!(r.denominator,f[3]);},
+ "j"=>{let r=legendre_jet(l,f[2].parse().unwrap()).unwrap();vec_close(&[r.value,r.derivative,r.second_derivative],&nums(f[3]));},
+ "a"=>{let r=associated_legendre(l,f[2].parse().unwrap(),f[3].parse().unwrap()).unwrap();let a=nums(f[4]);relative(r.value,a[0],2e-11);relative(r.polar_derivative,a[1],2e-11);},
+ "s"=>{let r=spherical_harmonic(l,f[2].parse().unwrap(),f[3].parse().unwrap(),f[4].parse().unwrap()).unwrap();vec_close(&r.value,&nums(f[5]));vec_close(&r.theta_derivative,&nums(f[6]));vec_close(&r.phi_derivative,&nums(f[7]));relative(r.amplitude,f[8].parse().unwrap(),2e-11);relative(r.normalization,f[9].parse().unwrap(),2e-11);if f[10]=="null"{assert!(r.abs_squared.is_none())}else{relative(r.abs_squared.unwrap(),f[10].parse().unwrap(),4e-11)}if f[11]=="null"{assert!(r.log_abs_squared.is_none())}else{close(r.log_abs_squared.unwrap(),f[11].parse().unwrap(),1e-11)}},
+ "g"=>{let r=gauss_legendre(l).unwrap();vec_close(&r.nodes,&nums(f[2]));vec_close(&r.weights,&nums(f[3]));assert!(r.certificate_valid);assert_eq!(r.theoretical_degree,2*l-1);},_=>panic!()
+ }}}
+ #[test]fn fixtures(){for x in [include_str!("../tests/special-functions/legendre-spherical-fixtures-1.txt"),include_str!("../tests/special-functions/legendre-spherical-fixtures-2.txt"),include_str!("../tests/special-functions/legendre-spherical-fixtures-3.txt"),include_str!("../tests/special-functions/legendre-spherical-fixtures-4.txt")].iter(){reference(x)}}
+ #[test]fn orthogonality(){let r=gauss_legendre(16).unwrap();for l in 0..16{for k in 0..16{let v=r.nodes.iter().zip(&r.weights).map(|(&x,&w)|w*legendre_jet(l,x).unwrap().value*legendre_jet(k,x).unwrap().value).sum();close(v,if l==k{2./(2*l+1) as f64}else{0.},2e-13)}for m in -(l as i64)..=l as i64{let v: f64=r.nodes.iter().zip(&r.weights).map(|(&x,&w)|w*spherical_harmonic(l,m,x.acos(),0.).unwrap().abs_squared.unwrap()).sum();close(2.*PI*v,1.,2e-13)}}}
+ #[test]fn guards(){assert!(legendre_jet(17,0.).is_err());assert!(legendre_jet(2,f64::NAN).is_err());assert!(associated_legendre(2,i64::MIN,0.).is_err());assert!(spherical_harmonic(2,1,2f64.powi(-61),0.).is_err());assert!(gauss_legendre(0).is_err());let r=spherical_harmonic(16,16,2f64.powi(-59),0.).unwrap();assert!(r.amplitude!=0.&&r.abs_squared.is_none()&&r.log_abs_squared.unwrap().is_finite());}
+}
