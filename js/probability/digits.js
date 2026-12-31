@@ -5,7 +5,7 @@ function real(x,lo,hi){if(!Number.isFinite(x)||x<lo||x>hi)throw new RangeError('
 function count(x,lo,hi){if(!Number.isInteger(x)||x<lo||x>hi)throw new RangeError('integer bound');return x;}
 function vec(x,n,lo,hi){if(!Array.isArray(x)||x.length!==n)throw new RangeError('vector shape');return Array.from(x,v=>real(v,lo,hi));}
 export function digitModel(layers){if(!Array.isArray(layers)||![1,2].includes(layers.length))throw new RangeError('one or two layers');
- let d=0;const out=layers.map((l,i)=>{if(!l||!Array.isArray(l.weights)||!Array.isArray(l.weights[0]))throw new RangeError('matrix shape');
+ let d=0;const out=Array.from(layers,(l,i)=>{if(!l||!Array.isArray(l.weights)||!Array.isArray(l.weights[0]))throw new RangeError('matrix shape');
  const n=count(l.weights.length,i===layers.length-1?2:1,i===layers.length-1?10:20);
  if(i===0)d=count(l.weights[0].length,1,64);
  const weights=Array.from(l.weights,w=>vec(w,d,-LIMIT,LIMIT)),bias=vec(l.bias,n,-LIMIT,LIMIT);d=n;return {weights,bias};});return out;}
@@ -25,7 +25,7 @@ export function digitForward(layers,x,override=null){return forwardChecked(digit
 export function digitContributions(layers,x,layer,row,override=null){const m=digitModel(layers),f=forwardChecked(m,x,override),i=count(layer,0,m.length-1),j=count(row,0,m[i].weights.length-1),r=f.layers[i];
  return {products:m[i].weights[j].map((w,k)=>w*r.input[k]),bias:m[i].bias[j],preActivation:r.preActivation[j]};}
 function meanOuter(ds,xs){const d=transpose(ds),x=transpose(xs),n=ds.length,b=new Array(d.length).fill(0),cols=x.map(c=>blockDense(d,b,c).preActivation.map(v=>v/n));return {weights:transpose(cols),bias:blockDense(d,b,new Array(n).fill(1)).preActivation.map(v=>v/n)};}
-export function digitBatchGradient(layers,features,labels){const m=digitModel(layers);if(!Array.isArray(features)||!Array.isArray(labels)||features.length!==labels.length)throw new RangeError('batch shape');const n=count(features.length,1,64),k=m.at(-1).weights.length,ys=Array.from(labels,y=>count(y,0,k-1));const fs=features.map(x=>forwardChecked(m,x)),last=fs.map((f,i)=>softmaxCrossEntropy(f.logits,ys[i]));const dl=last.map(s=>s.gradient),out=meanOuter(dl,fs.map(f=>f.layers.at(-1).input));let gradients=[out],kinks=0;
+export function digitBatchGradient(layers,features,labels){const m=digitModel(layers);if(!Array.isArray(features)||!Array.isArray(labels)||features.length!==labels.length)throw new RangeError('batch shape');const n=count(features.length,1,64),k=m.at(-1).weights.length,ys=Array.from(labels,y=>count(y,0,k-1));const fs=Array.from(features,x=>forwardChecked(m,x)),last=fs.map((f,i)=>softmaxCrossEntropy(f.logits,ys[i]));const dl=last.map(s=>s.gradient),out=meanOuter(dl,fs.map(f=>f.layers.at(-1).input));let gradients=[out],kinks=0;
  if(m.length===2){const vt=transpose(m[1].weights),b=new Array(vt.length).fill(0),dh=dl.map((d,i)=>blockDense(vt,b,d).preActivation.map((v,j)=>{const z=fs[i].layers[0].preActivation[j];if(z===0)kinks++;return z>0?v:0;}));gradients.unshift(meanOuter(dh,fs.map(f=>f.input)));}
  return {gradients,meanLoss:compensatedSum(last.map(s=>s.loss))/n,correct:last.filter((s,i)=>s.prediction===ys[i]).length,count:n,kinks};}
 export function digitGradientStep(layers,features,labels,rate){rate=real(rate,Number.MIN_VALUE,1);const m=digitModel(layers),before=digitBatchGradient(m,features,labels),next=m.map((l,i)=>({weights:l.weights.map((r,j)=>r.map((w,k)=>w-rate*before.gradients[i].weights[j][k])),bias:l.bias.map((b,j)=>b-rate*before.gradients[i].bias[j])}));return {model:digitModel(next),before};}
