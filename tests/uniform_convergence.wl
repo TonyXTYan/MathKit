@@ -1,0 +1,19 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","UniformConvergence.wl"}]];
+parse[x_]:=If[x=="-",Null,If[StringMatchQ[x,RegularExpression["[+-]?[0-9]+(\\.[0-9]*)?([eE][+-]?[0-9]+)?"]],ToExpression[StringReplace[x,RegularExpression["[eE]"]->"*^"]],$Failed]];
+exact[x_]:=If[MachineNumberQ[x],SetPrecision[x,Infinity],x];
+close[a_,b_]:=Module[{v=parse[b]},If[v===Null,a===Null,NumericQ[a]&&Abs[exact[a]-exact[v]]<=3*10^-12 Max[Abs[exact[v]],10^-300]]];
+checkfrac[a_,b_]:=If[a===Null,b==="-",StringRiffle[a,"/"]===b];
+ints[s_]:=If[s==="-",{},parse/@StringSplit[s,":"]];
+check[line_]:=Module[{k,raw,out,a,b,r},{k,raw,out}=StringSplit[line,"|"];a=StringSplit[raw,","];b=StringSplit[out,","];
+ Switch[k,
+ "L",r=UniformMeanLaw@@(parse/@a);And@@MapThread[checkfrac,{Lookup[r,{"cdfExact","survivalExact","pdfExact","varianceExact"}],b[[1;;4]]}]&&close[r["normal"]["cdf"],b[[5]]]&&close[r["normal"]["survival"],b[[6]]],
+ "A",r=AffineUniformLaw@@(parse/@a);And@@MapThread[close,{Lookup[r,{"pdf","cdf","survival","mean","variance","quantile"}],b[[1;;6]]}]&&And@@MapThread[SameQ,{Lookup[r,{"quantileInteriorResolved","cdfEndpointRounded","survivalEndpointRounded"}],(#==="1"&/@b[[7;;9]])}],
+ "T",r=UniformMeanTail[parse[a[[1]]],parse[a[[2]]],parse[a[[3]]],a[[4]]];And@@MapThread[checkfrac,{Lookup[r,{"varianceExact","chebyshevExact","tailExact"}],b}],
+ "S",r=SeededUniformTrace@@(parse/@a);r["seed"]==parse[b[[1]]]&&r["numerators"]===ints[b[[2]]]&&r["prefixNumerators"]===ints[b[[3]]],
+ "E",r=UniformMeanExperiment[Sequence@@(parse/@a[[1;;5]]),a[[6]]];r["seed"]==parse[b[[1]]]&&r["hits"]==parse[b[[2]]]&&r["draws"]==parse[b[[3]]]&&checkfrac[r["idealCdfExact"],b[[4]]]&&r["meanNumerators"]===ints[b[[5]]],_,False]];
+lines=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","uniform-convergence.txt"}],"Lines"];
+tests=Map[Function[line,VerificationTest[TrueQ[check[line]],True]],lines];
+report=TestReport[Join[tests,{
+ VerificationTest[AffineUniformLaw[1.,1.0000000000000002,1.,.5]["quantileInteriorResolved"],False],
+ VerificationTest[UniformMeanLaw[11,1,2],$Failed],VerificationTest[UniformMeanTail[3,0,1],$Failed],VerificationTest[UniformMeanExperiment[1,512,33,1,2],$Failed]}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
