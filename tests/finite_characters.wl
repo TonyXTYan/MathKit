@@ -1,0 +1,19 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","FiniteCharacters.wl"}]];
+v[x_]:=StringSplit[x,","];
+int[x_]:=If[StringStartsQ[x,"-"],-FromDigits[StringDrop[x,1]],FromDigits[x]];
+ints[x_]:=int/@v[x];
+rep[s_]:=Module[{f=StringSplit[s,":"],d},d=int[f[[1]]];Partition[Partition[Partition[ints[f[[2]]],2],d],d]];
+cert[x_,s_]:=Module[{f=StringSplit[s,"/"]},{x["dimension"],Flatten[x["character"]],Flatten[x["classCharacter"]],x["kernel"],x["faithful"],x["characterNorm"],x["irreducible"],x["certificateValid"]}=={int[f[[1]]],ints[f[[2]]],ints[f[[3]]],ints[f[[4]]],f[[5]]=="1",int[f[[6]]],f[[7]]=="1",True}];
+lines=Flatten[Table[Import[FileNameJoin[{DirectoryName[$InputFileName],"finite-characters-"<>ToString[k]<>".tsv"}],"Lines"],{k,4}]];
+tests=Table[Module[{f=StringSplit[line,"|"],n,t,x,cs,checks},
+ n=int[f[[2]]];t=Partition[ints[f[[4]]],n];x=FiniteCharacterDecomposition[t,int[f[[3]]],ints[f[[5]]],rep/@StringSplit[f[[6]],";"],rep[f[[7]]]];
+ cs=StringSplit[f[[9]],";"];checks=MapThread[cert,{x["representations"],cs}];
+ VerificationTest[{x["order"],x["conjugacyClasses"],And@@checks,cert[x["target"],f[[10]]],Flatten[x["innerProducts"]],x["orthonormal"],x["sumSquaredDimensions"],x["complete"],Flatten[x["regularCharacter"]],x["certificateValid"],
+ If[f[[16]]=="-",x["regularMultiplicities"]===Null&&x["targetMultiplicities"]===Null&&x["regularReconstruction"]===Null&&x["targetReconstruction"]===Null,
+ x["regularMultiplicities"]==ints[f[[16]]]&&x["targetMultiplicities"]==ints[f[[17]]]&&x["regularReconstruction"]==x["regularCharacter"]&&x["targetReconstruction"]==x["target"]["character"]]},
+ {n,ints/@StringSplit[f[[8]],";"],True,True,v[f[[11]]],f[[12]]=="1",int[f[[13]]],f[[14]]=="1",ints[f[[15]]],True,True}]],{line,lines}];
+report=TestReport[Join[tests,{
+ VerificationTest[FiniteRepresentation[{{0,1},{1,0}},0,{0,1},{{{{1,0}}},{{{0,1}}}}],$Failed],
+ VerificationTest[FiniteRepresentation[{{0,1},{0,0}},0,{0,1},{{{{1,0}}},{{{-1,0}}}}],$Failed],
+ VerificationTest[FiniteRepresentation[{{0,1},{1,0}},0,{0,1},{{{{1,0}}},{{{17,0}}}}],$Failed]}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
