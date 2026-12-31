@@ -6,19 +6,19 @@ def total (f : Nat → Rat) : Nat → Rat
   | n+1 => total f n+f n
 theorem total_add (f g : Nat → Rat) (n : Nat) : total (fun i => f i+g i) n=total f n+total g n := by
   induction n with
-  | zero => simp [total]; grind
+  | zero => simp [total] <;> grind
   | succ n ih => simp [total,ih]; grind
 theorem total_sub (f g : Nat → Rat) (n : Nat) : total (fun i => f i-g i) n=total f n-total g n := by
   induction n with
-  | zero => simp [total]; grind
+  | zero => simp [total] <;> grind
   | succ n ih => simp [total,ih]; grind
 theorem total_scale (k : Rat) (f : Nat → Rat) (n : Nat) : total (fun i => k*f i) n=k*total f n := by
   induction n with
-  | zero => simp [total]; grind
+  | zero => simp [total] <;> grind
   | succ n ih => simp [total,ih]; grind
 theorem total_le (f g : Nat → Rat) (n : Nat) (h : ∀ i<n,f i≤g i) : total f n≤total g n := by
   induction n with
-  | zero => simp [total]; grind
+  | zero => simp [total] <;> grind
   | succ n ih =>
     rw [total,total]
     have hl := ih (fun i hi => h i (by omega))
@@ -27,7 +27,7 @@ theorem total_le (f g : Nat → Rat) (n : Nat) (h : ∀ i<n,f i≤g i) : total f
 theorem total_shift (f : Nat → Rat) (n : Nat) :
     total f (n+1)=f 0+total (fun i => f (i+1)) n := by
   induction n with
-  | zero => simp [total]; grind
+  | zero => simp [total] <;> grind
   | succ n ih => rw [total,ih,total]; grind
 theorem total_congr (f g : Nat → Rat) (n : Nat) (h : ∀ i<n,f i=g i) :
     total f n=total g n := by
@@ -37,7 +37,7 @@ theorem total_congr (f g : Nat → Rat) (n : Nat) (h : ∀ i<n,f i=g i) :
 theorem total_zero (n : Nat) : total (fun _=>0) n=0 := by
   induction n with
   | zero => rfl
-  | succ n ih => simp [total,ih]
+  | succ n ih => simp [total,ih] <;> grind
 theorem total_swap (f : Nat → Nat → Rat) (n m : Nat) :
     total (fun i=>total (f i) m) n=total (fun j=>total (fun i=>f i j) n) m := by
   induction n with
@@ -54,10 +54,24 @@ theorem abs_add_le (a b : Rat) : (a+b).abs≤a.abs+b.abs := by
   all_goals grind
 theorem abs_mul_eq (a b : Rat) : (a*b).abs=a.abs*b.abs := by
   by_cases ha : 0≤a <;> by_cases hb : 0≤b
-  all_goals first | rw [Rat.abs_of_nonneg ha] | rw [Rat.abs_of_nonpos (show a≤0 by grind)]
-  all_goals first | rw [Rat.abs_of_nonneg hb] | rw [Rat.abs_of_nonpos (show b≤0 by grind)]
-  all_goals first | rw [Rat.abs_of_nonneg (show 0≤a*b by grind [Rat.mul_nonneg])] | rw [Rat.abs_of_nonpos (show a*b≤0 by grind [Rat.mul_nonneg])]
-  all_goals grind
+  · have hp := Rat.mul_nonneg ha hb
+    rw [Rat.abs_of_nonneg ha,Rat.abs_of_nonneg hb,Rat.abs_of_nonneg hp]
+  · have hn : 0≤-b := by grind
+    have hp := Rat.mul_nonneg ha hn
+    have h : a*b≤0 := by grind
+    rw [Rat.abs_of_nonneg ha,Rat.abs_of_nonpos (show b≤0 by grind),Rat.abs_of_nonpos h]
+    grind
+  · have hn : 0≤-a := by grind
+    have hp := Rat.mul_nonneg hn hb
+    have h : a*b≤0 := by grind
+    rw [Rat.abs_of_nonpos (show a≤0 by grind),Rat.abs_of_nonneg hb,Rat.abs_of_nonpos h]
+    grind
+  · have hn : 0≤-a := by grind
+    have hm : 0≤-b := by grind
+    have hp := Rat.mul_nonneg hn hm
+    have h : 0≤a*b := by grind
+    rw [Rat.abs_of_nonpos (show a≤0 by grind),Rat.abs_of_nonpos (show b≤0 by grind),Rat.abs_of_nonneg h]
+    grind
 theorem total_abs_le (f : Nat → Rat) (n : Nat) :
     (total f n).abs≤total (fun i=>(f i).abs) n := by
   induction n with
@@ -113,7 +127,7 @@ theorem product_scale (n : Nat) (A B : Mat) (c d : Rat) (i j : Nat) :
 theorem power_scale (n j : Nat) (B : Mat) (c : Rat) (i k : Nat) :
     mpow n (fun a b => c*B a b) j i k=c^j*mpow n B j i k := by
   induction j generalizing i k with
-  | zero => simp [mpow]; grind
+  | zero => simp [mpow] <;> grind
   | succ j ih =>
     simp only [mpow]
     have he : mpow n (fun a b => c*B a b) j=(fun i k=>c^j*mpow n B j i k) := by funext i k; exact ih i k
@@ -139,7 +153,7 @@ theorem ratio_step (a b r x d j : Rat) (hb : 0≤b) (hd : 0<d) (hj : 0≤j)
   · have hlt : r*a<b := by grind
     have hh := Rat.mul_lt_mul_of_pos_left hlt hd
     grind
-theorem tail_factor (x d first bound : Rat) (hx : x<d) (hd : 0<d)
+theorem tail_factor (x d first bound : Rat) (_hx : x<d) (hd : 0<d)
     (h : (d-x)*bound=d*first) :
     (1-x/d)*bound=first := by
   have hn : d≠0 := by grind
@@ -208,6 +222,6 @@ theorem ritz_projection_zero (n : Nat) (A : Mat) (q v : Vec) (theta : Rat)
 theorem candidate_cap (n k : Nat) (hn : n≤32) (hk : k≤8) : 2*n*k*k≤4096 := by
   have h1 := Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.le_refl 2) hn) hk) hk
   omega
-example : taylor 1 0 (fun _ _=>0) 0 0=1 := by decide
-example : dot 2 (fun i=>if i=0 then 1 else 0) (projectAway 2 (fun i=>if i=0 then 1 else 0) (fun _=>2))=0 := by decide
+example : taylor 1 0 (fun _ _=>0) 0 0=1 := by rw [taylor_zero_degree]; simp [identity]
+example : dot 2 (fun i=>if i=0 then 1 else 0) (projectAway 2 (fun i=>if i=0 then 1 else 0) (fun _=>2))=0 := by apply project_orthogonal; simp [dot,total] <;> grind
 end MathKit.LanczosExponential
