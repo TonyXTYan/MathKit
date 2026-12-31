@@ -1,0 +1,3 @@
+## Scoped backend claim: #57/#64
+
+Bounded exact integer Smith normal form using genuine Euclidean elementary row/column operations, tracked unimodular transforms and integral inverses, positive divisibility diagonal and exact certificate. Integral finite chain homology via kernel/image quotient, free rank, torsion invariants and cycle/relation witnesses. Distinct #126 GF(2) and #128 rational Koszul. Independent SymPy SNF and controlled integral-chain oracle, actual JS/Rust/Python/Julia, Wolfram source and Lean finite reference/checker/conditional algebra. Strict caps/fuel and explicit refusals; no arbitrary large matrix or full formal classical theorem claim. Draft only, no production. Owner approved MathKit backend programme.
