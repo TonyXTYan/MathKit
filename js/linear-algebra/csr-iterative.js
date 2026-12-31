@@ -80,10 +80,10 @@ export function csrGmres(input,rhs,restart=20,maxIterations=128,tolerance=1e-8,p
    const base=s.z.slice(),V=[r.map(x=>x/beta)],Z=[],H=[],R=[],cs=[],sn=[],g=[beta];
    const cycle=restarts+1;arnoldi={basis:V,preconditionedBasis:Z,hessenberg:H};
    for(let j=0;j<restart&&iterations<maxIterations;j++){
-    iterations++;const z=V[j].map((v,i)=>preconditioner==='diagonal'?divided(v,p.diag[i]):v);Z.push(z);
+    iterations++;const z=V[j].map((v,i)=>preconditioner==='diagonal'?divided(v,p.diag[i]):v);
     s.mv();let w=matvec(p.a,z);const w0=norm(w),h=Array(j+2).fill(0);
     for(let pass=0;pass<2;pass++)for(let i=0;i<=j;i++){const d=dot(V[i],w);h[i]=acc(h[i],[[1,d]]);w=w.map((v,k)=>acc(v,[[-d,V[i][k]]]));}
-    h[j+1]=norm(w);H.push(h.slice());
+    h[j+1]=norm(w);Z.push(z);H.push(h.slice());
     const happy=h[j+1]<=64*EPS*n*w0;
     if(!happy)V.push(w.map(v=>v/h[j+1]));
     const col=h.slice();

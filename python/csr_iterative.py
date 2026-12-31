@@ -130,12 +130,12 @@ def csr_gmres(a,rhs,restart=20,max_iterations=128,tolerance=1e-8,preconditioner=
             arnoldi=dict(basis=V,preconditionedBasis=Z,hessenberg=H)
             for j in range(restart):
                 if iterations>=max_iterations:break
-                iterations+=1;z=[divided(v,p['diag'][i]) if preconditioner=='diagonal' else v for i,v in enumerate(V[j])];Z.append(z)
+                iterations+=1;z=[divided(v,p['diag'][i]) if preconditioner=='diagonal' else v for i,v in enumerate(V[j])]
                 s.matvecs+=1;w=matvec(p['a'],z);w0=norm(w);h=[0.]*(j+2)
                 for _ in range(2):
                     for i in range(j+1):
                         d=dot(V[i],w);h[i]=acc(h[i],[(1.,d)]);w=[acc(v,[(-d,q)]) for v,q in zip(w,V[i])]
-                h[j+1]=norm(w);H.append(h.copy());happy=h[j+1]<=64*EPS*n*w0
+                h[j+1]=norm(w);Z.append(z);H.append(h.copy());happy=h[j+1]<=64*EPS*n*w0
                 if not happy:V.append([v/h[j+1] for v in w])
                 col=h.copy()
                 for i in range(j):
