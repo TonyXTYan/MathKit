@@ -1,0 +1,17 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","NeumannFem.wl"}]];
+nfCSV[a_]:=StringRiffle[a,","];
+nfRows[a_]:=StringRiffle[nfCSV/@a,";"];
+nfMaybe[x_]:=If[x===Null,"-",x];
+nfEncode[q_]:=Module[{a,s,t},
+ a={nfRows[q["elementLoads"]],nfCSV[q["stiffnessDiagonal"]],nfCSV[q["stiffnessOffDiagonal"]],nfCSV[q["sourceLoads"]],nfCSV[q["boundaryLoads"]],nfCSV[q["loads"]],q["sourceIntegral"],nfMaybe[q["compatibilityResidual"]],If[q["constantNullspace"],"1","0"],If[q["compatible"],"1","0"]};
+ s=q["solution"];If[s===Null,Return[StringRiffle[Append[a,"-"],"|"]]];
+ a=Join[a,{nfCSV[s["values"]],nfCSV[s["slopes"]],nfCSV[s["weakResidual"]],s["mean"],s["strainEnergy"],s["work"],s["energy"],nfRows[s["referenceCells"]],nfCSV[s["referenceDerivatives"]],s["referenceMean"],nfMaybe[s["meanZeroReferenceShift"]],s["derivativeErrorSquared"],s["referenceEnergyPrediction"]}];
+ t=s["trial"];a=Join[a,If[t===Null,{"-"},{t["energy"],t["energyGap"],t["variationEnergy"],t["mean"],nfCSV[t["weakResidual"]]}]];
+ StringRiffle[a,"|"]];
+nfReadInt[s_]:=If[StringStartsQ[s,"-"],-FromDigits[StringDrop[s,1]],FromDigits[s]];
+nfReadVec[s_]:=nfReadInt/@StringSplit[s,","];
+rows=Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","neumann-fem.tsv"}],"Lines"];
+report=TestReport[Join[Map[Function[line,With[{z=StringSplit[line,"\t"]},
+ VerificationTest[nfEncode[NeumannFem1D[nfReadVec[z[[4]]],z[[1]],nfReadInt[z[[2]]],nfReadInt[z[[3]]],If[z[[5]]=="-",Null,nfReadVec[z[[5]]]]]],z[[6]]]]],rows],
+ {VerificationTest[NeumannFem1D[{1,1},"DD",0,0],$Failed],VerificationTest[NeumannFem1D[{1,1},"DN",0,0,{1,2}],$Failed]}]];
+Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
