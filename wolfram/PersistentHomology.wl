@@ -1,0 +1,29 @@
+BeginPackage["MathKit`PersistentHomology`"];
+PersistentSimplicialHomology::usage="Exact bounded GF(2) filtered simplicial chain reduction with interval witnesses.";
+Begin["`Private`"];
+Get[FileNameJoin[{DirectoryName[$InputFileName],"SimplicialHomology.wl"}]];
+bit[i_]:=BitShiftLeft[1,i];
+top[m_]:=IntegerLength[m,2]-1;
+support[m_,n_]:=Select[Range[0,n-1],BitGet[m,#]==1&];
+apply[cols_,m_]:=Fold[BitXor,0,cols[[support[m,Length[cols]]+1]]];
+PersistentSimplicialHomology[fs_]:=Catch[Module[{facets,p,ss,n,index,d,rr={},vv={},pv,r,v,j,i,k,q,steps,intervals={},rep,death,finite,levels,betti,lev,s},
+ If[!ListQ[fs]||Length[fs]>32||!AllTrue[fs,Function[z,ListQ[z]&&Length[z]==2&&ListQ[z[[1]]]&&IntegerQ[z[[2]]]&&-1000<=z[[2]]<=1000]],Throw[$Failed,persistenceFailure]];
+ facets=({Sort[#[[1]]],#[[2]]}&/@fs);
+ p=MathKit`SimplicialHomology`SimplicialHomology[First/@facets];If[p===$Failed,Throw[$Failed,persistenceFailure]];
+ (* Flatten only grade/local structure, not simplex records. *)
+ ss=Sort[Join@@Table[Table[s=p["simplices"][[i,k]];{Min[Last/@Select[facets,Function[f,AllTrue[s,MemberQ[f[[1]],#]&]]]],i-1,s,k},{k,Length[p["simplices"][[i]]]}],{i,3}]];
+ n=Length[ss];If[n>120,Throw[$Failed,persistenceFailure]];
+ index=Association[MapIndexed[ToString[#1[[3]],InputForm]->(First[#2]-1)&,ss]];
+ d=Table[If[ss[[j,2]]==0,0,Fold[BitXor,0,Table[q=index[ToString[p["simplices"][[ss[[j,2]],e[[1]]+1]],InputForm]];If[q>=j-1,Throw[$Failed,persistenceFailure]];bit[q],{e,p["boundaryMatrices"][[ss[[j,2]],ss[[j,4]]]]}]]],{j,n}];
+ pv=ConstantArray[-1,n];
+ Do[r=d[[j+1]];v=bit[j];steps=0;If[apply[d,r]!=0,Throw[$Failed,persistenceFailure]];
+ While[r!=0&&pv[[top[r]+1]]!=-1,q=top[r];k=pv[[q+1]];r=BitXor[r,rr[[k+1]]];v=BitXor[v,vv[[k+1]]];steps++;If[(r!=0&&top[r]>=q)||steps>n,Throw[$Failed,persistenceFailure]]];
+ If[apply[d,v]!=r||top[v]!=j,Throw[$Failed,persistenceFailure]];
+ If[r!=0,i=top[r];If[i>=j||rr[[i+1]]!=0||ss[[i+1,2]]+1!=ss[[j+1,2]],Throw[$Failed,persistenceFailure]];pv[[i+1]]=j];AppendTo[rr,r];AppendTo[vv,v],{j,0,n-1}];
+ Do[If[rr[[i+1]]==0,j=pv[[i+1]];finite=j!=-1;rep=If[finite,rr[[j+1]],vv[[i+1]]];If[top[rep]!=i||apply[d,rep]!=0,Throw[$Failed,persistenceFailure]];
+ If[!finite,r=rep;While[r!=0&&pv[[top[r]+1]]!=-1,r=BitXor[r,rr[[pv[[top[r]+1]]+1]]]];If[r==0,Throw[$Failed,persistenceFailure]]];
+ death=If[finite,ss[[j+1,1]],Null];AppendTo[intervals,<|"dimension"->ss[[i+1,2]],"birthIndex"->i,"birthLevel"->ss[[i+1,1]],"deathIndex"->If[finite,j,Null],"deathLevel"->death,"status"->If[finite,If[death==ss[[i+1,1]],"ephemeral","finite"],"infinite"],"representative"->support[rep,n],"boundingWitness"->If[finite,support[vv[[j+1]],n],Null]|>]],{i,0,n-1}];
+ levels=Table[betti=Table[Count[intervals,b_/;b["dimension"]==k&&b["birthLevel"]<=lev&&(b["deathLevel"]===Null||lev<b["deathLevel"])],{k,0,2}];If[betti=!=MathKit`SimplicialHomology`SimplicialHomology[First/@Select[facets,Last[#]<=lev&]]["betti"],Throw[$Failed,persistenceFailure]];<|"level"->lev,"betti"->betti|>,{lev,DeleteDuplicates[First/@ss]}];
+ <|"simplices"->(<|"simplex"->#[[3]],"dimension"->#[[2]],"level"->#[[1]]|>&/@ss),"boundaryColumns"->(support[#,n]&/@d),"reducedColumns"->(support[#,n]&/@rr),"companionColumns"->(support[#,n]&/@vv),"intervals"->intervals,"bettiAtLevels"->levels|>],persistenceFailure];
+End[];
+EndPackage[];
