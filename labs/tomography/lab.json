@@ -1,0 +1,25 @@
+{
+  "line": "Edit signed discs, follow one ray, build an image from shadows, and solve a missing-view puzzle.",
+  "docs": [
+    "docs/tomography.md",
+    "",
+    "How the rays build a picture"
+  ],
+  "lean": [
+    [
+      "EuclideanFBP",
+      "interp_bounds",
+      "the finite interpolation stays between its endpoints"
+    ],
+    [
+      "EuclideanFBP",
+      "backproject_linearity",
+      "finite weighted sums are linear"
+    ],
+    [
+      "EuclideanFBP",
+      "chordSq_identity",
+      "the exact squared chord identity"
+    ]
+  ]
+}

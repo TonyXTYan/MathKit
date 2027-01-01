@@ -1,0 +1,143 @@
+<style>
+.tomography { --beam: #92f5df; --space: #091622; --hot: #ff9d56; --cold: #5cb4ff; }
+.tomography .stage, .tomography .panel { min-width: 0; }
+.tomography .stage { width: 100%; max-width: 920px; justify-self: center; container-type: inline-size; }
+.tomography .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.4vw, 18px); }
+.tomography .pair + .pair { margin-top: 14px; }
+.tomography .pair h2 { font: 600 1rem/1.3 var(--sans); margin: 0 0 6px; }
+.tomography .pair h2 span { float: none; display: block; margin-top: 2px; font-weight: 400; font-size: .89em; color: var(--soft); }
+.tomography canvas { background: var(--space); border-radius: var(--corner); aspect-ratio: 1; user-select: none; }
+.tomography #sinogram, .tomography #profile { aspect-ratio: 1.5; }
+.tomography #sinogram, .tomography #profile, .tomography #phantom, .tomography #reconstruction { cursor: crosshair; touch-action: pan-y pinch-zoom; }
+.tomography :is(.row, .key) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tomography .row { margin: 10px 0; }
+.tomography .stage .row { margin-top: 0; }
+.tomography .key { margin-top: 10px; font-size: .85rem; gap: 6px 14px; color: var(--soft); }
+.tomography .key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: var(--hot); border: 1px solid #0004; }
+.tomography .key i.minus { background: var(--cold); }
+.tomography .key i.beam { background: var(--beam); border-radius: 0; height: 4px; width: 14px; vertical-align: middle; }
+.tomography .control { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin-top: 10px; align-items: baseline; }
+.tomography input { width: 100%; min-width: 0; min-height: 44px; margin: 0; grid-column: 1 / -1; accent-color: var(--accent); }
+.tomography output { color: var(--accent); }
+.tomography :is(output, h2 span, #measurement) { font-variant-numeric: tabular-nums; }
+.tomography button, .tomography select { padding: 7px 13px; min-height: 44px; }
+.tomography #play { border-color: var(--accent); min-width: 6em; font-weight: 600; }
+[data-look="academic"] .tomography #play { border-color: currentColor; }
+.tomography button:enabled:hover { border-color: var(--accent); }
+.tomography button:disabled { opacity: .54; cursor: default; }
+.tomography button:focus-visible, .tomography input:focus-visible, .tomography select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tomography .panel h2 { font-size: 1.28rem; margin: 0; }
+.tomography .panel p { margin: 6px 0; color: var(--soft); font-size: .95rem; }
+.tomography .panel section + section { margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--line); }
+.tomography .axis-caption { display: flex; justify-content: space-between; gap: .65rem; font-size: .82rem; color: var(--soft); margin: 4px 0 0; }
+.tomography .key i.over { background: #ffecbc; border-radius: 0; }
+.tomography .key i.under { background: #c5eaff; border-radius: 0; }
+.tomography .numeric { color: var(--soft); font-size: .86rem; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tomography #measurement { color: var(--ink); }
+.tomography #measurement output { font-size: 1.25rem; }
+.tomography .lead { margin: 0 0 8px; font-size: 1rem; color: var(--ink); }
+.tomography .numeric { overflow-wrap: anywhere; }
+.tomography summary { cursor: pointer; font-weight: 600; min-height: 44px; padding: 9px 0; }
+.tomography .puzzle { border: 1px solid var(--line); padding: 12px; border-radius: var(--corner); margin-top: 16px; }
+.tomography #missing-profile { aspect-ratio: 2.4; }
+.tomography .candidates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 8px 0; gap: 10px; }
+.tomography .candidates svg { width: 100%; max-height: 122px; background:#091622; border-radius: var(--corner); }
+.tomography .candidates figure { margin:0; text-align:center; }
+.tomography .puzzle .key { margin-top: 4px; }
+.tomography .puzzle .key i.b { border-radius: 0; background: var(--beam); height: 3px; width: 14px; }
+.tomography .puzzle .key i.a { border-radius: 0; background: var(--hot); height: 3px; width: 14px; }
+.tomography .puzzle .axis-caption { align-items: start; }
+.tomography .stage .pair h2 { min-height: 2.4em; }
+.tomography .stage .pair > div { min-width:0; }
+.tomography .panel + .puzzle { grid-column: 1/-1; }
+@container (max-width: 470px) {
+  .tomography .pair { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .tomography .stage .pair h2 { min-height: auto; }
+  .tomography #sinogram, .tomography #profile { aspect-ratio: 1.7; }
+}
+@media (max-width: 33em) {
+  .tomography .pair { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .tomography .axis-caption span { overflow-wrap: anywhere; }
+  .tomography .control { gap: 4px; grid-template-columns: minmax(0,1fr) auto; }
+}
+@media (max-width: 760px) {
+  .tomography .pair h2 { font-size: .92rem; }
+  .tomography .pair h2 span { float: none; display: block; font-size: .84rem; margin-top: 2px; }
+  .tomography .row button { padding-inline: 10px; }
+  .tomography .row { gap: 6px; }
+  .tomography .key { font-size: .79rem; gap: 4px 10px; }
+}
+@media (max-width: 28em) {
+  .tomography .stage .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tomography .stage .row button { min-width: 0; }
+}
+</style>
+<section class="demo tomography" aria-label="Introductory synthetic parallel-beam tomography">
+  <div class="stage">
+    <p class="lead">Start with one synthetic view included in the reconstruction. Add more and watch streaks resolve into the original signed discs.</p>
+    <div class="row" aria-label="Scan controls">
+      <button id="play" type="button">Continue scan</button><button id="step" type="button">Add a view</button><button id="complete" type="button">Show all</button>
+      <button id="again" type="button">Reset</button><button id="export" type="button">Export data</button>
+    </div>
+    <p class="numeric" id="motion-status"></p>
+    <div class="pair">
+      <div><h2>1. Object <span id="direction"></span></h2><canvas id="phantom" role="img" aria-label="Editable signed discs crossed by parallel rays" aria-describedby="measurement"></canvas></div>
+      <div><h2>2. Projection <span id="integral"></span></h2><canvas id="profile" role="img" aria-label="Signed line integrals against detector position, with zero at the center" aria-describedby="measurement projection-scale ray-acquisition"></canvas><div class="axis-caption"><span>−1</span><span>detector t</span><span>+1</span></div></div>
+    </div>
+    <div class="pair">
+      <div><h2>3. Sinogram <span id="span-label"></span></h2><canvas id="sinogram" role="img" aria-label="The normal angle runs to the right and detector position increases upwards. A cross marks the selected ray." aria-describedby="sampling projection-scale acquisition-caption"></canvas><div class="axis-caption"><span>0°</span><span>normal angle θ</span><span id="span-end"></span></div><p class="numeric" id="acquisition-caption">Bright columns are synthetic views already included in the reconstruction. Dim columns preview model predictions that have not yet been included.</p></div>
+      <div><h2>4. Reconstruction <span id="progress"></span></h2><canvas id="reconstruction" role="img" aria-label="Image reconstructed from the projections. Use the pixel sliders to inspect its values." aria-describedby="reconstruction-values effect"></canvas><p class="numeric" id="reconstruction-values"></p></div>
+    </div>
+    <div class="key" aria-label="Image colour scale"><span><i class="minus"></i>−1</span><span>0 (navy)</span><span><i></i>+1</span><span><i class="under"></i>&lt;−1</span><span><i class="over"></i>&gt;+1</span><span><i class="beam"></i>Selected ray<span id="outside" hidden> outside view</span></span></div><p class="numeric" id="projection-scale"></p>
+    <p id="effect"></p>
+    <div class="row"><button id="challenge-open" type="button" aria-controls="missing-challenge">Try the missing-view puzzle</button></div>
+    <details class="puzzle" id="missing-challenge">
+      <summary>Missing-view puzzle</summary>
+      <p>Two different objects cast the same measured shadows at 45° and 135°. Could you tell which was hidden? Compare both profiles, then choose an extra view.</p>
+      <div class="candidates" aria-label="Two candidate objects">
+        <figure><svg viewBox="-0.65 -0.65 1.3 1.3" role="img" aria-label="Object A: horizontal pair"><g fill="#ffb56d"><circle cx="-.3" r=".13"/><circle cx=".3" r=".13"/></g></svg><figcaption>A · horizontal</figcaption></figure>
+        <figure><svg viewBox="-0.65 -0.65 1.3 1.3" role="img" aria-label="Object B: vertical pair"><g fill="#92f5df"><circle cy="-.3" r=".13"/><circle cy=".3" r=".13"/></g></svg><figcaption>B · vertical</figcaption></figure>
+      </div>
+      <div class="row" role="group" aria-label="Choose measured direction"><button id="puzzle-45" type="button" aria-pressed="true">45°</button><button id="puzzle-135" type="button" aria-pressed="false">135°</button><button id="puzzle-90" type="button" aria-pressed="false">Measure 90°</button></div>
+      <canvas id="missing-profile" role="img" aria-label="Two computed candidate projection profiles overlaid on the same scale" aria-describedby="puzzle-readout"></canvas>
+      <div class="axis-caption"><span>−1</span><span>detector t · integral 0 to 0.52</span><span>+1</span></div>
+      <div class="key"><span><i class="a"></i>A solid</span><span><i class="b"></i>B dashed</span></div>
+      <p id="puzzle-readout" role="status"></p>
+    </details>
+  </div>
+  <div class="panel">
+    <section>
+      <h2>Follow a ray</h2>
+      <p>Tap a point (or drag with a mouse) in the sinogram. Its column is one projection. The same ray is marked in the object and on the graph. Touch scrolling does not change your selection.</p>
+      <div class="control"><label for="selected">Projection angle</label><output for="selected" id="selected-out"></output><input id="selected" type="range" min="0" max="47" value="12" aria-describedby="ray-acquisition"></div>
+      <div class="control"><label for="detector">Detector position</label><output for="detector" id="detector-out"></output><input id="detector" type="range" min="0" max="127" value="64"></div>
+      <p id="measurement">Line integral <output for="detector selected" id="reading"></output></p><p id="ray-acquisition" class="numeric"></p>
+    </section>
+    <section>
+      <h2>Build the image</h2>
+      <div class="control"><label for="angles">Projections</label><output for="angles" id="angles-out"></output><input id="angles" type="range" min="12" max="96" step="4" value="48"></div>
+      <div class="control"><label for="coverage">Angular range</label><output for="coverage" id="coverage-out"></output><input id="coverage" type="range" min="15" max="180" step="5" value="180"></div>
+      <div class="control"><label for="filter">Filter</label><select id="filter"><option value="ramp">Ramp</option><option value="hann">Hann</option></select></div>
+      <div class="row"><button id="limited" type="button">Try 90°</button><button id="sparse" type="button">Try 12 views</button></div>
+      <p id="sampling"></p><p>Compare fixed detector spacing, the angular step, and the range of measured directions. A finer detector grid alone would not fix angular aliasing.</p><p id="export-status" role="status"></p>
+    </section>
+    <section>
+      <details id="edit-discs" open><summary>Edit the signed discs</summary>
+        <p>Select a disc, then move or resize it. Its dashed outline follows the edit; overlapping densities add. Every view and reconstruction is recalculated.</p>
+        <div class="control"><label for="disc">Disc</label><select id="disc"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option></select></div>
+        <div class="control"><label for="disc-x">Centre x</label><output id="disc-x-out" for="disc-x"></output><input id="disc-x" type="range" min="-.38" max=".38" step=".01"></div>
+        <div class="control"><label for="disc-y">Centre y</label><output id="disc-y-out" for="disc-y"></output><input id="disc-y" type="range" min="-.38" max=".38" step=".01"></div>
+        <div class="control"><label for="disc-r">Radius</label><output id="disc-r-out" for="disc-r"></output><input id="disc-r" type="range" min=".05" max=".24" step=".005"></div>
+        <div class="control"><label for="disc-a">Signed density</label><output id="disc-a-out" for="disc-a"></output><input id="disc-a" type="range" min="-1" max="1" step=".01"></div>
+        <div class="row"><button id="restore-discs" type="button">Restore discs</button></div>
+      </details>
+    </section>
+    <section>
+      <h2>Inspect a pixel</h2>
+      <p>Tap the reconstruction or use either slider. Pixel indices increase from left to right and bottom to top.</p>
+      <div class="control"><label for="pixel-x">Column (x)</label><output for="pixel-x" id="pixel-x-out"></output><input id="pixel-x" type="range" min="0" max="95" value="48"></div>
+      <div class="control"><label for="pixel-y">Row (y)</label><output for="pixel-y" id="pixel-y-out"></output><input id="pixel-y" type="range" min="0" max="95" value="48"></div>
+      <p id="pixel-reading"></p>
+    </section>
+  </div>
+</section>
