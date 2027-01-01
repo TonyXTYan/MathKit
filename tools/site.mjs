@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeDocs } from './docs.mjs';
 import { take } from './pages/assets.mjs';
+import { lasting } from './pages/lasting.mjs';
 import { labsOf, write as build } from './pages/site.mjs';
 
 export const KIT = 'MathKit';
@@ -77,5 +78,6 @@ export function write(out) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!process.argv[2]) throw new Error('usage: node tools/site.mjs OUT');
   const names = write(resolve(process.argv[2]));
+  lasting(resolve(process.argv[2])); // the last step: a visitor fetches each picture and clip once
   console.log(`${KIT}: ${names.length ? `${names.length} lab${names.length > 1 ? 's' : ''}` : 'no labs yet'}, written to ${process.argv[2]}`);
 }
