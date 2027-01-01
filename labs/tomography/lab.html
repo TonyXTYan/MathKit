@@ -74,7 +74,7 @@
 </style>
 <section class="demo tomography" aria-label="Introductory synthetic parallel-beam tomography">
   <div class="stage">
-    <p class="lead">Start with one measured view. Add more and watch streaks resolve into the original signed discs.</p>
+    <p class="lead">Start with one synthetic view included in the reconstruction. Add more and watch streaks resolve into the original signed discs.</p>
     <div class="row" aria-label="Scan controls">
       <button id="play" type="button">Continue scan</button><button id="step" type="button">Add a view</button><button id="complete" type="button">Show all</button>
       <button id="again" type="button">Reset</button><button id="export" type="button">Export data</button>
@@ -82,10 +82,10 @@
     <p class="numeric" id="motion-status"></p>
     <div class="pair">
       <div><h2>1. Object <span id="direction"></span></h2><canvas id="phantom" role="img" aria-label="Editable signed discs crossed by parallel rays" aria-describedby="measurement"></canvas></div>
-      <div><h2>2. Projection <span id="integral"></span></h2><canvas id="profile" role="img" aria-label="Signed line integrals against detector position, with zero at the center" aria-describedby="measurement projection-scale"></canvas><div class="axis-caption"><span>−1</span><span>detector t</span><span>+1</span></div></div>
+      <div><h2>2. Projection <span id="integral"></span></h2><canvas id="profile" role="img" aria-label="Signed line integrals against detector position, with zero at the center" aria-describedby="measurement projection-scale ray-acquisition"></canvas><div class="axis-caption"><span>−1</span><span>detector t</span><span>+1</span></div></div>
     </div>
     <div class="pair">
-      <div><h2>3. Sinogram <span id="span-label"></span></h2><canvas id="sinogram" role="img" aria-label="The normal angle runs to the right and detector position increases upwards. A cross marks the selected ray." aria-describedby="sampling projection-scale"></canvas><div class="axis-caption"><span>0°</span><span>normal angle θ</span><span id="span-end"></span></div></div>
+      <div><h2>3. Sinogram <span id="span-label"></span></h2><canvas id="sinogram" role="img" aria-label="The normal angle runs to the right and detector position increases upwards. A cross marks the selected ray." aria-describedby="sampling projection-scale acquisition-caption"></canvas><div class="axis-caption"><span>0°</span><span>normal angle θ</span><span id="span-end"></span></div><p class="numeric" id="acquisition-caption">Bright columns are synthetic views already included in the reconstruction. Dim columns preview model predictions that have not yet been included.</p></div>
       <div><h2>4. Reconstruction <span id="progress"></span></h2><canvas id="reconstruction" role="img" aria-label="Image reconstructed from the projections. Use the pixel sliders to inspect its values." aria-describedby="reconstruction-values effect"></canvas><p class="numeric" id="reconstruction-values"></p></div>
     </div>
     <div class="key" aria-label="Image colour scale"><span><i class="minus"></i>−1</span><span>0 (navy)</span><span><i></i>+1</span><span><i class="under"></i>&lt;−1</span><span><i class="over"></i>&gt;+1</span><span><i class="beam"></i>Selected ray<span id="outside" hidden> outside view</span></span></div><p class="numeric" id="projection-scale"></p>
@@ -109,9 +109,9 @@
     <section>
       <h2>Follow a ray</h2>
       <p>Tap a point (or drag with a mouse) in the sinogram. Its column is one projection. The same ray is marked in the object and on the graph. Touch scrolling does not change your selection.</p>
-      <div class="control"><label for="selected">Projection angle</label><output for="selected" id="selected-out"></output><input id="selected" type="range" min="0" max="47" value="12"></div>
+      <div class="control"><label for="selected">Projection angle</label><output for="selected" id="selected-out"></output><input id="selected" type="range" min="0" max="47" value="12" aria-describedby="ray-acquisition"></div>
       <div class="control"><label for="detector">Detector position</label><output for="detector" id="detector-out"></output><input id="detector" type="range" min="0" max="127" value="64"></div>
-      <p id="measurement">Line integral <output for="detector selected" id="reading"></output></p>
+      <p id="measurement">Line integral <output for="detector selected" id="reading"></output></p><p id="ray-acquisition" class="numeric"></p>
     </section>
     <section>
       <h2>Build the image</h2>

@@ -41,6 +41,10 @@ function trace() {
   $('selected').setAttribute('aria-valuetext', theta);
   $('detector').setAttribute('aria-valuetext', signed(t));
   $('integral').textContent = $('reading').value = value;
+  const included = angle < shown;
+  $('ray-acquisition').textContent = included
+    ? 'Selected projection: synthetic samples already included in the reconstruction.'
+    : 'Selected projection: model prediction only; this view has not yet been included.';
   $('outside').hidden = inView(data.angles[angle], t);
   const [c, w] = surface('phantom');
   draw.object(c, w, angle, detector, $('edit-discs').open ? selectedDisc : -1);
@@ -50,7 +54,7 @@ function trace() {
 function render() {
   trace();
   paintReconstruction();
-  $('progress').textContent = model.shown + ' of ' + model.angles + ' measured views';
+  $('progress').textContent = model.shown + ' of ' + model.angles + ' synthetic views included';
   $('complete').disabled = $('step').disabled = model.shown === model.angles;
 }
 function paintReconstruction() {
@@ -187,7 +191,7 @@ $('export').onclick = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = 'mathkit-tomography.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    $('export-status').textContent = 'Exported raw projections and current reconstruction.';
+    $('export-status').textContent = `Exported full model sinogram${model.shown < model.angles ? ' (including previews)' : ''} and current reconstruction (${model.shown} of ${model.angles} views included).`;
   } catch { $('export-status').textContent = 'Export unavailable in this browser. Try the shared link instead.'; }
 };
 $('complete').onclick = () => { flush(); model.shown = model.angles; pause(); render(); };

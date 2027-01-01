@@ -44,8 +44,14 @@ test('mounted first action, edited replay, actual export, puzzle and reduced mot
   await import('../../labs/tomography/lab.js?first');
   const e=m.elements;
   assert.equal(m.state().shown,'1');
-  assert.match(e.progress.textContent,/^1 of 48/);
+  assert.match(e.progress.textContent,/^1 of 48 synthetic views included/);
+  assert.match(html,/aria-describedby="sampling projection-scale acquisition-caption"/);
+  assert.match(e['ray-acquisition'].textContent,/already included/);
+  e.selected.oninput({target:{valueAsNumber:17}});
+  assert.match(e['ray-acquisition'].textContent,/model prediction only/);
+  assert.equal(m.state().shown,'1');
   e.step.onclick(); assert.equal(m.state().shown,'2');
+  assert.match(e['ray-acquisition'].textContent,/already included/);
   e.disc.onchange({target:{value:'2'}});
   e['disc-x'].oninput({target:{valueAsNumber:-.38}});
   // A second action before the coalesced frame must flush the changed data.
@@ -70,6 +76,7 @@ test('mounted first action, edited replay, actual export, puzzle and reduced mot
   assert.deepEqual(m.state(),before);
   e.export.onclick();
   const snapshot=JSON.parse(await m.exported().text());
+  assert.match(e['export-status'].textContent,/including previews/);
   assert.equal(snapshot.state.px,9);
   assert.equal(snapshot.state.shown,2);
   const expected=scan({...snapshot.state,phantom:snapshot.state.discs});
@@ -83,6 +90,7 @@ test('mounted first action, edited replay, actual export, puzzle and reduced mot
   assert.equal(replay.elements['pixel-reading'].textContent,e['pixel-reading'].textContent);
   const r=replay.elements;
   r.complete.onclick();assert.equal(r.step.disabled,true);
+  assert.match(r['ray-acquisition'].textContent,/already included/);
   r.step.onclick();assert.equal(replay.state().shown,'48');
   document.documentElement.dataset.motion='less'; replay.listeners.get('physics-kits-motion')();
   assert.match(r['motion-status'].textContent,/Less motion/);
