@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { kept } from '../tools/pages/kept.mjs';
 import { astray, changed } from '../tools/pages/take.mjs';
 import { wrong } from '../tools/pages/site.mjs';
 import { areaOf, faults, guides, html } from '../tools/docs.mjs';
@@ -126,11 +127,23 @@ test('pictures and films stay on the branch assets-only', () => {
   assert.deepEqual(files.filter(file => /\.(avif|gif|jpe?g|mov|mp4|png|webm|webp)$/i.test(file)), []);
 });
 
+test('each lab works without a network once it was opened, with all that it needs', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'site-'));
+  try {
+    for (const page of ['', ...write(out).map(name => `lab/${name}/`)]) {
+      const site = kept(out);
+      assert.deepEqual(await site.keep([page]), { kept: 1, of: 1, failed: 0 }, page);
+      assert.deepEqual(await site.lost(), [], page);
+    }
+  } finally { rmSync(out, { recursive: true }); }
+});
+
 test('a clip plays only while it is on the screen, and the button stops them all', () => {
   for (const less of [false, true]) {
     const heard = {}, made = () => ({ on: {}, plays: false, classList: { add() {} }, addEventListener(what, f) { this.on[what] = f; }, play() { this.plays = true; return Promise.resolve(); }, pause() { this.plays = false; } });
     const clips = [made(), made()], button = made();
-    const page = { document: { querySelector: () => button, querySelectorAll: () => clips }, matchMedia: () => ({ matches: less }), IntersectionObserver: class { constructor(f) { heard.seen = f; } observe() {} } };
+    const dataset = { motion: less ? 'less' : 'usual' };
+    const page = { document: { documentElement: { dataset }, querySelector: () => button, querySelectorAll: () => clips }, addEventListener: (what, f) => { heard[what] = f; }, IntersectionObserver: class { constructor(f) { heard.seen = f; } observe() {} } };
     new Function(...Object.keys(page), readFileSync(new URL('../tools/cards.js', import.meta.url), 'utf8'))(...Object.values(page));
     assert.equal(button.hidden, false);
     heard.seen([{ target: clips[0], isIntersecting: true }, { target: clips[1], isIntersecting: false }]);
@@ -141,5 +154,8 @@ test('a clip plays only while it is on the screen, and the button stops them all
     if (!less) button.on.click();
     heard.seen([{ target: clips[0], isIntersecting: false }, { target: clips[1], isIntersecting: true }]);
     assert.deepEqual(clips.map(it => it.plays), [false, true]);
+    dataset.motion = 'less';
+    heard['physics-kits-motion']();
+    assert.deepEqual(clips.map(it => it.plays), [false, false], 'less motion, chosen in the menu');
   }
 });
