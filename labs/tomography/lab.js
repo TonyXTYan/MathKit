@@ -1,5 +1,5 @@
-import { settings, scan, extent, detectors, inView, size } from './scan.js';
-import { drawings, projectionLimit } from './draw.js';
+import { settings, scan, extent, detectors, inView, size, editableDiscs, editDisc, copyDiscs, ambiguity } from './scan.js';
+import { drawings, projectionBound, puzzleProfile } from './draw.js';
 
 const $ = id => document.getElementById(id);
 const position = (x, n) => Math.min(n - 1, Math.max(0, Math.floor(x * n)));
@@ -8,9 +8,19 @@ const make = (width, height) => Object.assign(document.createElement('canvas'), 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const query = new URLSearchParams(location.search);
 const model = settings(query);
+// Old links already include shown; a new lab visit starts with a single view,
+// including when a URL has only appearance settings.
+if (!query.has('shown') && !['angles','angle','span','detector','filter'].some(k=>query.has(k))) {
+  model.shown=1; model.angle=0;
+}
+let phantom=editableDiscs(query);
+let selectedDisc=/^[0-4]$/.test(query.get('disc'))?+query.get('disc'):0;
+let puzzleAngle=['45','135','90'].includes(query.get('puzzle'))?+query.get('puzzle'):45;
+const puzzle=ambiguity();
+const editing=['disc-x','disc-y','disc-r','disc-a'];
 const readPixel = key => /^\d+$/.test(query.get(key)) && +query.get(key) < size ? +query.get(key) : Math.floor(size / 2);
 const probe = { x: readPixel('px'), y: readPixel('py') };
-const link = () => new URLSearchParams({ ...model, px: probe.x, py: probe.y }).toString();
+const link = () => new URLSearchParams({ ...model, px: probe.x, py: probe.y, discs: JSON.stringify(phantom), disc:selectedDisc, puzzle:puzzleAngle, challenge:$('missing-challenge').open?'1':'0' }).toString();
 let data, draw, frame, last, pending;
 
 function surface(id) {
@@ -33,15 +43,15 @@ function trace() {
   $('integral').textContent = $('reading').value = value;
   $('outside').hidden = inView(data.angles[angle], t);
   const [c, w] = surface('phantom');
-  draw.object(c, w, angle, detector);
+  draw.object(c, w, angle, detector, $('edit-discs').open ? selectedDisc : -1);
   draw.sinogram(...surface('sinogram'), angle, detector, shown);
   draw.profile(...surface('profile'), angle, detector);
 }
 function render() {
   trace();
   paintReconstruction();
-  $('progress').textContent = model.shown + ' of ' + model.angles;
-  $('complete').disabled = model.shown === model.angles;
+  $('progress').textContent = model.shown + ' of ' + model.angles + ' measured views';
+  $('complete').disabled = $('step').disabled = model.shown === model.angles;
 }
 function paintReconstruction() {
   const [c, w] = surface('reconstruction');
@@ -65,24 +75,64 @@ function build() {
   $('span-label').textContent = '0° to ' + span + '°';
   $('span-end').textContent = span + '°';
   $('sampling').textContent = `${detectors} detector centres (Δt = ${(2 / detectors).toFixed(5)}); ${angles} midpoint angles (Δθ = ${(span / angles).toFixed(3)}°); detector Nyquist = ${detectors / 4} cycles/unit. Image: ${size} × ${size} on [−${extent}, +${extent}]². Missing directions: ${180 - span}°.`;
-  $('projection-scale').textContent = `Projection and sinogram: fixed signed scale ±${projectionLimit.toFixed(3)} integral units, across all views. Detector range −1 (bottom/left) to +1 (top/right).`;
+  $('projection-scale').textContent = `Projection and sinogram: signed scale ±${projectionBound(phantom).toPrecision(4)} integral units, fixed for the current discs across all views. Detector range −1 (bottom/left) to +1 (top/right).`;
   $('selected').max = angles - 1; $('filter').value = filter;
   $('effect').textContent = span < 180 ? 'Some directions are missing. Try adding more views over the same range. Which streaks remain?'
     : angles <= 20 ? 'A few views leave spokes between the discs. Increase the number of projections to fill the gaps.'
     : filter === 'hann' ? 'The Hann window softens high frequencies. Compare the rims of the discs with the ramp filter.'
     : 'How many views do you need to separate the two blue discs? Play the scan or add one view at a time.';
-  data = scan(model);
+  data = scan({ ...model, phantom });
+  syncDiscs();
   draw = drawings(data, make);
   render();
 }
 // Coalesce slider events. Moving a ray only redraws the three panels that refer to it.
-function change(values) {
+function change(values, keepProgress = false) {
   const next = values.angles ?? model.angles;
   model.angle = position((model.angle + .5) / model.angles, next);
-  Object.assign(model, values, { shown: next });
+  Object.assign(model, values);
+  model.shown = values.shown ?? (keepProgress ? Math.min(next, model.shown) : next);
   pause();
   if (!pending) pending = requestAnimationFrame(() => { pending = null; build(); });
 }
+function syncDiscs() {
+  $('disc').value=selectedDisc;
+  editing.forEach((id,k)=>{
+    const value=phantom[selectedDisc][k];
+    $(id).value=value;
+    $(id+'-out').value=signed(value);
+    $(id).setAttribute('aria-valuetext',signed(value));
+  });
+}
+$('disc').onchange=e=>{
+  flush(); pause(); selectedDisc=+e.target.value; syncDiscs(); trace();
+};
+editing.forEach((id,k)=>$(id).oninput=e=>{
+  phantom=editDisc(phantom,selectedDisc,k,e.target.valueAsNumber);
+  // Keep the current partial acquisition, not a silently completed new scan.
+  syncDiscs(); change({},true);
+});
+$('restore-discs').onclick=()=>{phantom=copyDiscs();selectedDisc=0;change({},true);};
+$('edit-discs').ontoggle=()=>{if(data&&!pending) trace();};
+
+function renderPuzzle() {
+  const k=puzzle.angles.indexOf(puzzleAngle);
+  for(const theta of puzzle.angles) $('puzzle-'+theta).setAttribute('aria-pressed',String(theta===puzzleAngle));
+  const diff=puzzle.maxDifference[k];
+  $('puzzle-readout').textContent=puzzleAngle===90
+    ? 'The extra view separates the two candidates. Max detector difference: '+diff.toFixed(3)+'.'
+    : 'These two profiles agree to floating-point precision (max detector difference '+diff.toExponential(1)+'). Try measuring 90°.';
+  if(!$('missing-challenge').open) return;
+  puzzleProfile(...surface('missing-profile'),puzzle.rows.map(row=>row[k]));
+}
+for(const theta of puzzle.angles) $('puzzle-'+theta).onclick=()=>{puzzleAngle=theta;renderPuzzle();};
+$('missing-challenge').ontoggle=renderPuzzle;
+$('challenge-open').onclick=()=>{
+  $('missing-challenge').open=true; renderPuzzle();
+  $('missing-challenge').querySelector('summary').focus();
+  $('missing-challenge').scrollIntoView({block:'nearest'});
+};
+
 // A keyboard or pointer action can land before a queued slider update has painted.
 function flush() {
   if (!pending) return;
@@ -93,7 +143,7 @@ function flush() {
 function pause() {
   if (frame) cancelAnimationFrame(frame);
   frame = null;
-  $('play').textContent = model.shown === model.angles ? 'Play scan' : 'Continue';
+  $('play').textContent = model.shown === model.angles ? 'Replay scan' : 'Continue scan';
 }
 function advance() {
   flush();
@@ -121,14 +171,16 @@ $('limited').onclick = () => change({ span: 90, angles: 48 });
 $('sparse').onclick = () => change({ span: 180, angles: 12 });
 $('again').onclick = () => {
   probe.x = probe.y = Math.floor(size / 2);
-  change(settings(new URLSearchParams()));
+  phantom=copyDiscs(); selectedDisc=0;
+  puzzleAngle=45; $('missing-challenge').open=false; renderPuzzle();
+  change({ ...settings(new URLSearchParams()), shown:1,angle:0 });
 };
 $('pixel-x').oninput = e => inspect(e.target.valueAsNumber, probe.y);
 $('pixel-y').oninput = e => inspect(probe.x, e.target.valueAsNumber);
 $('export').onclick = () => {
   flush(); pause();
   try {
-    const snapshot = { kind: 'MathKit synthetic tomography', state: { ...model, px: probe.x, py: probe.y },
+    const snapshot = { kind: 'MathKit synthetic tomography', state: { ...model, px: probe.x, py: probe.y, discs:phantom.map(d=>[...d]), disc:selectedDisc, puzzle:puzzleAngle, challenge:$('missing-challenge').open },
       units: 'Detector half-range 1; density signed; projection angle radians; row order bottom to top.',
       detectorCentres: data.detectors, angleCentres: data.angles, projections: data.projections,
       reconstruction: { side: size, halfExtent: extent, rowMajorBottomToTop: Array.from(data.image(model.shown)) } };
@@ -139,7 +191,7 @@ $('export').onclick = () => {
   } catch { $('export-status').textContent = 'Export unavailable in this browser. Try the shared link instead.'; }
 };
 $('complete').onclick = () => { flush(); model.shown = model.angles; pause(); render(); };
-$('step').onclick = () => { advance(); pause(); };
+$('step').onclick = () => { flush(); if(model.shown < model.angles) advance(); pause(); };
 $('play').onclick = () => {
   if (frame) return pause();
   advance();
@@ -151,7 +203,7 @@ const preferSteps = () => {
   pause();
   const less = (document.documentElement.dataset.motion ?? (reduced.matches ? 'less' : 'usual')) === 'less';
   if (less) $('play').before($('step')); else $('play').after($('step'));
-  $('motion-status').textContent = less ? 'Less motion: use Step; Play remains an explicit choice.' : '';
+  $('motion-status').textContent = less ? 'Less motion: Add a view is available; playing remains an explicit choice.' : '';
 };
 reduced.addEventListener('change', preferSteps);
 addEventListener('physics-kits-motion', preferSteps);
@@ -189,5 +241,8 @@ for (const id of ['sinogram', 'phantom', 'profile', 'reconstruction']) {
   canvas.onpointercancel = canvas.onlostpointercapture = e => { if (contact?.id === e.pointerId) contact = null; };
 }
 build(); preferSteps();
-new ResizeObserver(() => { if (!pending) render(); }).observe($('phantom'));
+$('missing-challenge').open=query.get('challenge')==='1';
+renderPuzzle();
+const observer=new ResizeObserver(() => { if (!pending) { render(); renderPuzzle(); } });
+observer.observe($('phantom')); observer.observe($('missing-profile'));
 dispatchEvent(new CustomEvent('lab-ready', { detail: { link } }));

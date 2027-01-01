@@ -32,8 +32,55 @@ export function inView(theta, t) {
   return Math.abs(t) <= extent * (Math.abs(Math.cos(theta)) + Math.abs(Math.sin(theta)));
 }
 
-export function scan({ angles, span, filter }) {
-  const sino = diskParallelSinogram(discs, detectors, angles, 1, span * Math.PI / 180);
+// The editable domain always fits the bounded library field and the displayed square.
+export const discBounds = [[-.38,.38],[-.38,.38],[.05,.24],[-1,1]];
+export const copyDiscs = () => discs.map(d => [...d]);
+export function editableDiscs(query) {
+  const raw = query.get('discs');
+  if (raw === null || raw.length > 512) return copyDiscs();
+  try {
+    const value = JSON.parse(raw);
+    if (!Array.isArray(value) || value.length !== discs.length ||
+        value.some(d => !Array.isArray(d) || d.length !== 4 ||
+          d.some((v,k) => typeof v !== 'number' || !Number.isFinite(v) ||
+             v < discBounds[k][0] || v > discBounds[k][1]))) return copyDiscs();
+    return value.map(d => [...d]);
+  } catch { return copyDiscs(); }
+}
+
+export function editDisc(phantom, index, field, value) {
+  if (!Number.isInteger(index) || index < 0 || index >= phantom.length ||
+      !Number.isInteger(field) || field < 0 || field > 3 || !Number.isFinite(value))
+    throw new RangeError('disc edit');
+  const next = phantom.map(d => [...d]), [lo,hi] = discBounds[field];
+  next[index][field] = Math.min(hi, Math.max(lo, value));
+  return next;
+}
+export function densityAt(phantom, x, y) {
+  return phantom.reduce((sum,[cx,cy,r,a]) => sum + ((x-cx)**2 + (y-cy)**2 <= r*r ? a : 0),0);
+}
+
+// Two disks horizontal and vertical have the same 45° and 135° projected centres.
+// The third direction (90°) separates the cases. Both sets are evaluated using the
+// reviewed exact chord model, not a hand-drawn graph or a fabricated result.
+export const puzzleDiscs = [
+  [[-.30,0,.13,1],[.30,0,.13,1]],
+  [[0,-.30,.13,1],[0,.30,.13,1]]
+];
+export function ambiguity() {
+  const two = puzzleDiscs.map(ds => diskParallelSinogram(ds, detectors, 2, 1));
+  const three = puzzleDiscs.map(ds => diskParallelSinogram(ds, detectors, 3, 1));
+  const pair = (a,b) => a.map((v,i) => v-b[i]);
+  const differences = [pair(two[0].projections[0],two[1].projections[0]),
+    pair(two[0].projections[1],two[1].projections[1]),
+    pair(three[0].projections[1],three[1].projections[1])];
+  const rows = [0,1].map(k => [two[k].projections[0],two[k].projections[1],three[k].projections[1]]);
+  return { rows, angles:[45,135,90], detectorCentres:two[0].detectors,
+    maxDifference:differences.map(row=>Math.max(...row.map(Math.abs))) };
+}
+
+export function scan({ angles, span, filter, phantom = discs }) {
+  const sino = diskParallelSinogram(phantom, detectors, angles, 1, span * Math.PI / 180);
   const full = parallelFilteredBackprojection(sino.projections, 1, size, extent, sino.angleSpan, filter);
   const { grid, filteredProjections, angleStep, detectorSpacing } = full;
   const pixels = new Float64Array(size * size);
@@ -63,5 +110,5 @@ export function scan({ angles, span, filter }) {
     while (used < count) add(used++);
     return pixels;
   }
-  return { ...sino, image };
+  return { ...sino, image, discs: phantom.map(d=>[...d]) };
 }

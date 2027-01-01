@@ -1,10 +1,11 @@
 // The lab and the moving card use the same drawing functions. Orange and blue are signed values,
 // with a fixed scale for object and reconstruction. Mint always identifies the selected ray.
-import { detectors, discs, extent, ray, size } from './scan.js';
+import { detectors, discs, densityAt, extent, ray, size } from './scan.js';
 
 const space = '#091622', beam = '#92f5df', grid = '#243648';
 // Fixed bound for this phantom: sum of maximum absolute chords, independent of angle or count.
-export const projectionLimit = discs.reduce((total, d) => total + 2 * d[2] * Math.abs(d[3]), 0);
+export const projectionBound = phantom => Math.max(1e-12, phantom.reduce((total, d) => total + 2 * d[2] * Math.abs(d[3]), 0));
+export const projectionLimit = projectionBound(discs);
 export function imageStats(im) {
   let min = Infinity, max = -Infinity, below = 0, above = 0;
   for (const v of im) { min = Math.min(min, v); max = Math.max(max, v); if (v < -1) below++; else if (v > 1) above++; }
@@ -33,18 +34,27 @@ function mark(c, x, y) {
   c.fillStyle = beam; disc(c, x, y, 4);
 }
 
-export function object(c, w, theta, t) {
+export function object(c, w, theta, t, phantom = discs, sheet = null, selectedDisc = -1) {
   clear(c, w, w);
   c.save(); c.translate(w / 2, w / 2);
   const unit = w / (2 * extent);
+  if (sheet) {
+    c.imageSmoothingEnabled = false;
+    c.drawImage(sheet,-w/2,-w/2,w,w);
+  }
   c.strokeStyle = grid; c.lineWidth = .8;
   for (let i = -2; i <= 2; i++) {
     const p = i * unit / 4;
     line(c, -w / 2, p, w / 2, p); line(c, p, -w / 2, p, w / 2);
   }
-  for (const [x, y, r, value] of discs) {
+  if (!sheet) for (const [x, y, r, value] of phantom) {
     c.fillStyle = colour(value);
     disc(c, x * unit, -y * unit, r * unit);
+  }
+  if (selectedDisc >= 0) {
+    const [x,y,r] = phantom[selectedDisc];
+    c.beginPath(); c.arc(x*unit,-y*unit,r*unit,0,2*Math.PI);
+    c.strokeStyle = '#fff1b7'; c.lineWidth = 2; c.setLineDash([5,3]); c.stroke(); c.setLineDash([]);
   }
 
   // The angle is measured from the x axis to the normal, counter-clockwise in the object.
@@ -75,11 +85,14 @@ function raster(make, width, height, at) {
 }
 
 export function drawings(data, make) {
-  const views = data.angles.length, limit = projectionLimit;
+  const views = data.angles.length, limit = projectionBound(data.discs ?? discs);
+  const phantom = data.discs ?? discs;
+  const centre = index => extent*((index+.5)*2/size-1);
+  const source = raster(make,size,size,(x,y)=>densityAt(phantom,centre(x),centre(y)));
   const map = raster(make, views, detectors, (x, y) => data.projections[x][y] / limit);
   const px = i => (i + .5) / detectors;
   return {
-    object(c, w, angle, detector) { object(c, w, data.angles[angle], data.detectors[detector]); },
+    object(c, w, angle, detector, selectedDisc = -1) { object(c, w, data.angles[angle], data.detectors[detector], phantom, source, selectedDisc); },
     reconstruction(c, w, count, probe) {
       const im = data.image(count);
       const sheet = raster(make, size, size, (x, y) => im[y * size + x]);
@@ -123,4 +136,19 @@ export function drawings(data, make) {
       mark(c, x, y(row[detector]));
     },
   };
+}
+
+// Overlay both candidate detector rows on shared axes; dashed and solid distinguish them
+// even in monochrome. The plot's scale is fixed for the three-view puzzle.
+export function puzzleProfile(c,w,h,rows) {
+  clear(c,w,h);
+  const y=v=>h*(.87-.75*v/.52);
+  c.strokeStyle=grid; c.lineWidth=1;
+  for(let k=0;k<=4;k++) { line(c,w*k/4,0,w*k/4,h); line(c,0,h*k/4,w,h*k/4); }
+  rows.forEach((row,i)=>{
+    c.strokeStyle=i?'#92f5df':'#ffb56d'; c.lineWidth=i?1.8:3;
+    c.setLineDash(i?[5,3]:[]); c.beginPath();
+    row.forEach((v,k)=>k?c.lineTo((k+.5)*w/row.length,y(v)):c.moveTo((k+.5)*w/row.length,y(v)));
+    c.stroke(); c.setLineDash([]);
+  });
 }

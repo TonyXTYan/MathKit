@@ -1,5 +1,5 @@
 {
-  "line": "Follow one ray through five discs, then build the picture from its shadows.",
+  "line": "Edit signed discs, follow one ray, build an image from shadows, and solve a missing-view puzzle.",
   "docs": [
     "docs/tomography.md",
     "",
