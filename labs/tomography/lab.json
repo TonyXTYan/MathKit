@@ -1,0 +1,25 @@
+{
+  "line": "Follow one ray through five discs, then build the picture from its shadows.",
+  "docs": [
+    "docs/tomography.md",
+    "",
+    "How the rays build a picture"
+  ],
+  "lean": [
+    [
+      "EuclideanFBP",
+      "interp_bounds",
+      "the finite interpolation stays between its endpoints"
+    ],
+    [
+      "EuclideanFBP",
+      "backproject_linearity",
+      "finite weighted sums are linear"
+    ],
+    [
+      "EuclideanFBP",
+      "chordSq_identity",
+      "the exact squared chord identity"
+    ]
+  ]
+}
