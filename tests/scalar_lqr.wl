@@ -1,0 +1,9 @@
+Get[FileNameJoin[{DirectoryName[$InputFileName],"..","wolfram","ScalarLQR.wl"}]];
+slRead[x_]:=If[StringMatchQ[x,RegularExpression["-?[0-9]+"]],If[StringStartsQ[x,"-"],-FromDigits[StringDrop[x,1]],FromDigits[x]],$Failed];
+slSeq[x_]:=slRead/@StringSplit[x,","];
+slEnc[x_Integer]:=ToString[x]<>"/1";
+slEnc[x_List]:=StringRiffle[(If[ListQ[#],StringRiffle[ToString/@#,"/"],slEnc[#]]&)/@x,","];
+slEncPair[x_List]:=StringRiffle[ToString/@x,"/"];
+slFixture[line_]:=Module[{s=StringSplit[line,"\t"],z},z=scalarLqrExact[Sequence@@slSeq[s[[1]]],slSeq[s[[2]]]];If[z===$Failed,Return[False]];
+ Join[{slEnc[z["horizon"]],slEnc[Flatten[z["H"]]],slEnc[z["g"]]},slEnc/@Lookup[z,{"P","D","K","optimalControls","optimalStates","candidateStates","lambda","gradient"}],slEncPair/@Lookup[z,{"optimalCost","candidateCost","gap"}],{slEnc[z["bellman"]],slEncPair[z["quadraticGap"]]}]===Drop[s,2]];
+report=TestReport[Join[(VerificationTest[slFixture[#],True]&)/@Import[FileNameJoin[{DirectoryName[$InputFileName],"fixtures","scalar-lqr.tsv"}],"Lines"],{VerificationTest[scalarLqrExact[-2,2,4,4,1,-8,{8,8,8,8}],$Failed],VerificationTest[scalarLqrExact[1,1,1,1,0,0,{0}],$Failed],VerificationTest[scalarLqrExact[1,1,1,1,1,0,{}],$Failed]}]];Print[report];Exit[If[TrueQ[report["ReportSucceeded"]],0,1]];
