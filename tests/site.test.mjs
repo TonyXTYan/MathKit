@@ -127,7 +127,7 @@ test('pictures and films stay on the branch assets-only', () => {
   assert.deepEqual(files.filter(file => /\.(avif|gif|jpe?g|mov|mp4|png|webm|webp)$/i.test(file)), []);
 });
 
-test('each lab works without a network once it was opened, with all that it needs', async () => {
+test('each lab works without a network once it was opened, with all that it needs', { skip: !pandoc && 'needs pandoc' }, async () => {
   const out = mkdtempSync(join(tmpdir(), 'site-'));
   try {
     for (const page of ['', ...write(out).map(name => `lab/${name}/`)]) {
