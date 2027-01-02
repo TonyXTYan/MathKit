@@ -1,0 +1,116 @@
+// A digit network that learns, fast enough to be watched: the same gradient as digitBatchGradient, which the tests hold it to, in plain sums. That one is the
+// reference and keeps every sum exact to the last place. This one rounds as ordinary code does and is some hundred times faster.
+import { digitModel } from './digits.js?v=a3930a338a';
+
+const INPUTS = 64, CLASSES = 10;
+
+/** Numbers from 0 up to 1 from a seed, the same on every machine (mulberry32). */
+export function seeded(seed) {
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new RangeError('seed');
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Reads the scans of data/digits/scans.txt: lines of 64 marks, 0 to 9 and a to g for 0 to 16, then the digit. Lines that begin with # are words. */
+export function readScans(text) {
+  const lines = String(text).split(/\r?\n/).filter(line => line && !line.startsWith('#'));
+  if (!lines.length || lines.length > 4000) throw new RangeError('scans');
+  return lines.map(line => {
+    if (!/^[0-9a-g]{64}[0-9]$/.test(line)) throw new RangeError('scan');
+    return { cells: Array.from(line.slice(0, 64), mark => parseInt(mark, 17)), digit: Number(line[64]) };
+  });
+}
+
+export class DigitLearner {
+  #w; #b; #v; #c; #hidden; #random; #scans; #order = []; #next = 0;
+  steps = 0;
+
+  /** `scans` are what it practises on, as readScans gives them. The weights start at random: normal numbers of variance 2/inputs, and no bias. */
+  constructor({ scans, hidden = 20, seed = 1 }) {
+    if (!Number.isInteger(hidden) || hidden < 1 || hidden > 20) throw new RangeError('hidden');
+    if (!Array.isArray(scans) || !scans.length) throw new RangeError('scans');
+    this.#hidden = hidden;
+    this.#random = seeded(seed);
+    this.#scans = scans.map(({ cells, digit }) => ({ x: Float64Array.from(cells, a => a / 16), digit }));
+    const normal = () => Math.sqrt(-2 * Math.log(1 - this.#random())) * Math.cos(2 * Math.PI * this.#random());
+    this.#w = Float64Array.from({ length: hidden * INPUTS }, () => normal() * Math.sqrt(2 / INPUTS));
+    this.#b = new Float64Array(hidden);
+    this.#v = Float64Array.from({ length: CLASSES * hidden }, () => normal() * Math.sqrt(2 / hidden));
+    this.#c = new Float64Array(CLASSES);
+  }
+
+  get model() {
+    const rows = (all, wide) => Array.from({ length: all.length / wide }, (_, i) => Array.from(all.subarray(i * wide, (i + 1) * wide)));
+    return digitModel([{ weights: rows(this.#w, INPUTS), bias: Array.from(this.#b) }, { weights: rows(this.#v, this.#hidden), bias: Array.from(this.#c) }]);
+  }
+  /** Times round all its scans. */
+  get rounds() { return this.#seen / this.#scans.length; }
+  #seen = 0;
+
+  #run(x, h, p) {
+    const n = this.#hidden;
+    for (let j = 0; j < n; j++) {
+      let sum = this.#b[j];
+      for (let k = 0, at = j * INPUTS; k < INPUTS; k++) sum += this.#w[at + k] * x[k];
+      h[j] = sum > 0 ? sum : 0;
+    }
+    let most = -Infinity, all = 0;
+    for (let i = 0; i < CLASSES; i++) {
+      let sum = this.#c[i];
+      for (let j = 0, at = i * n; j < n; j++) sum += this.#v[at + j] * h[j];
+      p[i] = sum;
+      most = Math.max(most, sum);
+    }
+    for (let i = 0; i < CLASSES; i++) all += p[i] = Math.exp(p[i] - most);
+    for (let i = 0; i < CLASSES; i++) p[i] /= all;
+  }
+
+  /** One step downhill on the mean loss of the next `batch` scans. They come in a new random order each time round. */
+  step(rate, batch = 32) {
+    if (!(rate > 0 && rate <= 1)) throw new RangeError('rate');
+    if (!Number.isInteger(batch) || batch < 1 || batch > 64) throw new RangeError('batch');
+    const n = this.#hidden, count = Math.min(batch, this.#scans.length), h = new Float64Array(n), p = new Float64Array(CLASSES), back = new Float64Array(n);
+    const dw = new Float64Array(this.#w.length), db = new Float64Array(n), dv = new Float64Array(this.#v.length), dc = new Float64Array(CLASSES), used = [];
+    for (let m = 0; m < count; m++) {
+      if (this.#next >= this.#order.length) {
+        this.#order = this.#scans.map((_, i) => i);
+        for (let i = this.#order.length - 1; i > 0; i--) { const j = Math.floor(this.#random() * (i + 1)); [this.#order[i], this.#order[j]] = [this.#order[j], this.#order[i]]; }
+        this.#next = 0;
+      }
+      used.push(this.#order[this.#next]);
+      const { x, digit } = this.#scans[this.#order[this.#next++]];
+      this.#run(x, h, p);
+      back.fill(0);
+      for (let i = 0; i < CLASSES; i++) {
+        const off = p[i] - (i === digit ? 1 : 0);
+        dc[i] += off;
+        for (let j = 0, at = i * n; j < n; j++) { dv[at + j] += off * h[j]; back[j] += off * this.#v[at + j]; }
+      }
+      for (let j = 0; j < n; j++) if (h[j] > 0) {
+        db[j] += back[j];
+        for (let k = 0, at = j * INPUTS; k < INPUTS; k++) dw[at + k] += back[j] * x[k];
+      }
+    }
+    for (const [its, by] of [[this.#w, dw], [this.#b, db], [this.#v, dv], [this.#c, dc]]) for (let i = 0; i < its.length; i++) its[i] -= rate * by[i] / count;
+    this.#seen += count;
+    this.steps++;
+    return used;
+  }
+
+  /** How it does on `scans`: the share it gets right, and the mean loss, −ln of the chance that it gives the right digit. */
+  check(scans) {
+    const h = new Float64Array(this.#hidden), p = new Float64Array(CLASSES);
+    let right = 0, loss = 0;
+    for (const { cells, digit } of scans) {
+      this.#run(cells.map(a => a / 16), h, p);
+      if (p.indexOf(Math.max(...p)) === digit) right++;
+      loss -= Math.log(Math.max(p[digit], Number.MIN_VALUE));
+    }
+    return { right: right / scans.length, loss: loss / scans.length };
+  }
+}
