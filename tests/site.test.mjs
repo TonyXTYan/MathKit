@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { pathToFileURL } from 'node:url';
-import { kept } from '../tools/pages/kept.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { held, kept } from '../tools/pages/kept.mjs';
 import { astray, changed } from '../tools/pages/take.mjs';
 import { wrong } from '../tools/pages/site.mjs';
 import { areaOf, faults, guides, html } from '../tools/docs.mjs';
@@ -158,4 +158,16 @@ test('a clip plays only while it is on the screen, and the button stops them all
     heard['physics-kits-motion']();
     assert.deepEqual(clips.map(it => it.plays), [false, false], 'less motion, chosen in the menu');
   }
+});
+
+test('a visitor fetches each picture, clip and font once: the worker gives it again without the network, a clip in ranges too', { skip: !pandoc && 'needs pandoc' }, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'held-'));
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/site.mjs', import.meta.url)), out], { stdio: 'ignore' }); // as the workflow builds it
+    const { all, wrong } = await held(out);
+    assert.ok(all.some(it => it.includes('.mp4?c=')) && all.some(it => it.includes('.webp?c=')), all.join(' '));
+    assert.deepEqual(wrong, []);
+    const names = readdirSync(join(out, 'lab')).filter(it => existsSync(join(out, 'lab', it, 'index.html')));
+    assert.deepEqual(await kept(out).keep(names.map(it => `lab/${it}/`)), { kept: names.length, of: names.length, failed: 0 });
+  } finally { rmSync(out, { recursive: true }); }
 });
