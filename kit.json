@@ -6,8 +6,8 @@
  "use": "Use the library, in JavaScript and for the most part in Python, Rust, Julia and the Wolfram Language, or try it in {labs} that run in your browser.",
  "docs": "docs/",
  "checks": [
-  {"n": 79, "what": "theorems proved in Lean", "at": "tree/main/lean"},
-  {"n": 8, "what": "topics worked out again in SymPy", "at": "tree/main/symbolic"}
+  {"n": 159, "what": "theorems proved in Lean", "at": "tree/main/lean"},
+  {"n": 10, "what": "topics worked out again in SymPy", "at": "tree/main/symbolic"}
  ],
  "pictures": {"*": "media/labs/*"},
  "areas": {
@@ -25,9 +25,11 @@
   "Combinatorics, order and logic": "Counting, arranging and proving."
  },
  "labs": {
-  "diffusion": {"title": "When diffusion grows", "area": "Numerical analysis", "level": "first course", "tags": ["educational", "physics"], "related": ["ThermoKit/brownian", "QMKit/fourier-flight"]}
+  "diffusion": {"title": "When diffusion grows", "area": "Numerical analysis", "level": "first course", "tags": ["educational", "physics"], "related": ["ThermoKit/brownian", "QMKit/fourier-flight"]},
+  "digits": {"title": "A network reads your digit", "area": "Probability and statistics", "level": "first course", "tags": ["educational", "sandbox"], "related": ["ThermoKit/boltzmann"]}
  },
  "elsewhere": {
+  "ThermoKit/boltzmann": "Boltzmann distribution",
   "ThermoKit/brownian": "Brownian motion",
   "QMKit/fourier-flight": "Fourier flight"
  }

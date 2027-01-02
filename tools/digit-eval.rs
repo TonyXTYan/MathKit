@@ -1,0 +1,6 @@
+#[path="../rust/digits.rs"]mod digits;
+use std::{fs,io::{self,Read},time::Instant};
+fn run(m:&[digits::Parameters],data:&[(Vec<f64>,usize)])->Vec<Vec<f64>>{data.iter().map(|(x,y)|{let f=digits::digit_forward(m,x,None).unwrap();let mut a=vec![f.softmax.prediction as f64,-f.softmax.log_probabilities[*y]];a.extend(f.softmax.probabilities);a}).collect()}
+fn main(){let args:Vec<_>=std::env::args().collect();let model=digits::parse_digit_model(&fs::read_to_string(&args[1]).unwrap()).unwrap();let mut input=String::new();io::stdin().read_to_string(&mut input).unwrap();let data:Vec<_>=input.lines().map(|r|{let v:Vec<u8>=r.split(',').map(|s|{assert!(!s.is_empty()&&s.len()<=2&&s.bytes().all(|c|c.is_ascii_digit()));s.parse().unwrap()}).collect();assert_eq!(v.len(),65);assert!(v[64]<=9);(digits::normalize_digit_pixels(&v[..64]).unwrap(),v[64] as usize)}).collect();
+ let result=if args.iter().any(|a|a=="--bench"){let base=run(&model,&data);let(mut times,mut r)=(vec![],vec![]);for _ in 0..3{let t=Instant::now();r=run(&model,&data);times.push(t.elapsed().as_secs_f64()*1000.);assert_eq!(r,base)}times.sort_by(|a,b|a.partial_cmp(b).unwrap());eprintln!("median_ms={}",times[1]);r}else{run(&model,&data)};
+ for a in result{println!("{}",a.iter().map(|v|format!("{:.17e}",v)).collect::<Vec<_>>().join("\t"))}}

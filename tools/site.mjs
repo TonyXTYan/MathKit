@@ -8,7 +8,7 @@
 // temporary, until MathKit has one of its own.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeDocs } from './docs.mjs';
@@ -69,6 +69,7 @@ function inside(out, names) {
 export function write(out) {
   pictures();
   const names = build({ kit: KIT, root, out, film: FILM, code: CODE, links: [[`${REPO}/tree/main/docs`, 'Documentation'], [`${CODE}docs/subjects.md`, 'Subjects'], [REPO, 'Code']] });
+  if (names.length) cpSync(join(root, 'data'), join(out, 'data'), { recursive: true }); // what the labs fetch: weights and scans
   if (names.length) moving(out, names);
   inside(out, names);
   take({ root, out, files: [[FILM.film], [FILM.still], ...names.map(name => [`media/labs/${name}.mp4`, `lab/${name}/picture.mp4`])] });
