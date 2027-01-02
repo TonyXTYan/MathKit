@@ -5,7 +5,7 @@
 //
 // It writes OUT/<name>.mp4 and OUT/<name>.webp, drawn by the lab's own code in MATHKIT, a clone of main. The still is the first picture of
 // the clip, so nothing jumps when it begins, and the end fades into the beginning. It needs ffmpeg with libx264 and libwebp, and the words
-// of the diffusion lab need Arial, Helvetica or Liberation Sans in bold.
+// of the diffusion lab and the digits of the digit lab need Arial, Helvetica or Liberation Sans in bold.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -51,6 +51,76 @@ const labs = {
       const into = at % (ROUND * FPS);
       if (last && into && into <= BLEND) { c.globalAlpha = 1 - into / (BLEND + 1); c.drawImage(last, 0, 0, WIDTH, HEIGHT); c.globalAlpha = 1; }
       on();
+    } };
+  },
+  // A pen writes a 2 and then a 3, and each goes through the network as on the page: into 64 numbers, through the 20 hidden neurons, to the ten answers.
+  // The digits, the way through and every number are the lab's own. The clip begins where the 3 has been read.
+  async digits() {
+    const from = it => import(join(kit, it)), { readFileSync } = await import('node:fs');
+    const { countDots, digitForward, parseDigitModel, scanDots } = await from('js/probability/index.js'), { DIGITS, begun, placed } = await from('labs/digits/hand.js'), { length, passAt } = await from('labs/digits/pass.js'), { brushes } = await from('labs/digits/scene.js');
+    const model = parseDigitModel(readFileSync(join(kit, 'data/digits/mlp.tsv'), 'utf8')), PEN = 0.08;
+    const colours = { for: '#ff8a3d', against: '#3f9dff', ink: '#f1eff6', text: '#cfccd9', soft: '#a9a6b6', line: '#34323f', edge: '#5d5a6b', well: '#15131b', paper: '#000', accent: '#f29ac4', sans: 'Arial, sans-serif' };
+    const rgb = it => [1, 3, 5].map(i => parseInt(it.slice(i, i + 2), 16)), mix = (a, b, s) => a.map((v, i) => Math.round(v + (b[i] - v) * s)), well = rgb(colours.well);
+    const signed = (value, full) => mix(well, rgb(value < 0 ? colours.against : colours.for), Math.min(1, Math.abs(value) / full) ** 0.7), grey = cell => mix(well, rgb(colours.ink), (cell / 16) ** 0.9);
+    const { cells, text, fill } = brushes({ grey, signed, colour: () => colours });
+    const digits = [[2, 0], [3, 0]].map(([digit, way]) => {
+      const strokes = placed(DIGITS[digit][way], 0.76, 0.12, 0.04), ink = countDots(scanDots(strokes, PEN)), forward = digitForward(model, ink.map(a => a / 16));
+      if (forward.prediction !== digit) throw new Error(`the ${digit} is read as ${forward.prediction}`);
+      return { digit, way, ink, forward };
+    });
+    const WRITE = 1.1, WAY = 3.5, HOLD = 1.1, CLEAR = 0.3, ROUND = WRITE + WAY + HOLD + CLEAR; // seconds
+    const PAD = [26, 37, 150], SEEN = [41, 219, 120], tile = j => [232 + j % 4 * 56, 37 + Math.floor(j / 4) * 70, 46], row = i => 39 + i * 34.6 + 8;
+    let at = Math.round((2 * ROUND - CLEAR - HOLD + 0.1) * FPS);
+    return { seconds: 2 * ROUND, crf: 24, next(c) {
+      const seconds = at++ / FPS % (2 * ROUND), { digit, way, ink, forward } = digits[Math.floor(seconds / ROUND)], t = seconds % ROUND;
+      const gone = Math.max(0, (t - ROUND + CLEAR) / CLEAR), clock = (t - WRITE) / WAY * length(2), it = passAt(model, forward, Math.max(0, clock)), started = clock > 0;
+      fill(c, '#000', 0, 0, WIDTH, HEIGHT);
+      // the drawing, and its 64 numbers as far as the pen has come
+      fill(c, colours.well, PAD[0], PAD[1], PAD[2], PAD[2]);
+      const strokes = placed(begun(DIGITS[digit][way], Math.min(1, Math.max(0.02, t / (WRITE - 0.15)))), 0.76, 0.12, 0.04), faded = 1 - gone;
+      Object.assign(c, { strokeStyle: colours.ink, lineWidth: PEN * PAD[2], lineCap: 'round', lineJoin: 'round', globalAlpha: faded });
+      for (const stroke of strokes) {
+        c.beginPath();
+        stroke.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](PAD[0] + x * PAD[2], PAD[1] + y * PAD[2]));
+        if (stroke.length === 1) c.lineTo(PAD[0] + stroke[0][0] * PAD[2], PAD[1] + stroke[0][1] * PAD[2]);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+      const now = started ? ink : countDots(scanDots(strokes, PEN));
+      cells(c, now.map(a => a * faded), ...SEEN);
+      // what goes along the lines, the strongest only
+      const out = forward.layers[0].usedActivation, most = Math.max(...out), reach = it.phase === 'weigh' ? it.n : 64, added = it.phase === 'weigh' || it.phase === 'pass' ? 0 : it.phase === 'add' ? it.n : 20;
+      const curve = (ax, ay, bx, by, value, full, strong = 1) => {
+        const s = Math.min(1, Math.abs(value) / full);
+        if (s < 0.12) return;
+        Object.assign(c, { strokeStyle: value < 0 ? colours.against : colours.for, globalAlpha: (0.08 + 0.5 * s * s) * strong * faded, lineWidth: 0.6 + 1.8 * s });
+        c.beginPath(); c.moveTo(ax, ay); c.bezierCurveTo((ax + bx) / 2, ay, (ax + bx) / 2, by, bx, by); c.stroke();
+      };
+      if (started) {
+        for (let j = 0; j < 20; j++) for (let k = 0; k < reach; k++) {
+          const [x, y, w] = tile(j), fresh = it.phase === 'weigh' && k >= reach - 3, value = model[0].weights[j][k] * ink[k] / 16;
+          curve(SEEN[0] + SEEN[2] + 2, SEEN[1] + (k + 0.5) / 64 * SEEN[2], x - 2, y + w / 2, fresh ? value * 2 : value, fresh ? 1.4 : 3.2, fresh ? 1.3 : 0.8);
+        }
+        for (let j = 0; j < added; j++) for (let i = 0; i < 10; i++) { const [x, y, w] = tile(j); curve(x + w + 2, y + w / 2, 484, row(i), model[1].weights[i][j] * out[j], 7, it.done && i !== digit ? 0.3 : 1.2); }
+        c.globalAlpha = 1;
+      }
+      // the hidden neurons: what each finds, and the glow of what it passes on
+      for (let j = 0; j < 20; j++) {
+        const [x, y, w] = tile(j), lit = started && it.hidden[j].out !== null ? it.hidden[j].out / most * faded : 0;
+        fill(c, '#000', x - 2, y - 2, w + 4, w + 4);
+        if (lit > 0.02) { c.save(); Object.assign(c, { shadowColor: colours.for, shadowBlur: 26 * lit, globalAlpha: Math.min(1, lit * 1.2), fillStyle: colours.for }); c.fillRect(x - 1.5, y - 1.5, w + 3, w + 3); c.restore(); }
+        const weights = model[0].weights[j];
+        fill(c, '#000', x, y, w, w);
+        cells(c, weights.map((v, k) => started && k < reach ? v * (ink[k] / 16 * faded + 0.25 * gone) : v * 0.25), x, y, w, { full: 1.6 });
+      }
+      // the ten answers
+      const shares = it.shares;
+      for (let i = 0; i < 10; i++) {
+        const y = row(i), share = (shares?.[i] ?? 0) * faded, best = it.done && i === digit && gone < 0.5;
+        text(c, String(i), 498, y, { align: 'center', size: best ? 25 : 20, bold: best, paint: best ? colours.accent : colours.text });
+        fill(c, colours.well, 518, y - 6, 98, 12);
+        fill(c, best ? colours.accent : colours.soft, 518, y - 6, 98 * share, 12);
+      }
     } };
   },
 };
