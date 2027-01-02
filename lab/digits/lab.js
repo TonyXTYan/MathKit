@@ -1,8 +1,8 @@
-import { DigitEditor, DigitLearner, countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots } from '../../js/probability/index.js?v=b97ab1b837';
-import { DIGITS, begun, placed } from './hand.js?v=b97ab1b837';
-import { hoverHelp } from './help.js?v=b97ab1b837';
-import { INPUTS, length, passAt, running, stops } from './pass.js?v=b97ab1b837';
-import { SURE, TRIES } from './tries.js?v=b97ab1b837';
+import { DigitEditor, DigitLearner, countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots } from '../../js/probability/index.js?v=849a803734';
+import { DIGITS, begun, placed } from './hand.js?v=849a803734';
+import { hoverHelp } from './help.js?v=849a803734';
+import { INPUTS, length, passAt, running, stops } from './pass.js?v=849a803734';
+import { SURE, TRIES } from './tries.js?v=849a803734';
 
 const byId = id => document.getElementById(id);
 const demo = document.querySelector('.demo');

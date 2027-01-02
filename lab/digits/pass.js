@@ -1,6 +1,6 @@
 // How one digit goes through a network, in time. Every number that the page shows on the way is a real one: a sum after its first n parts, or the shares of the scores
 // turned up from nought to full. At the end stand the very numbers of digitForward. This knows nothing of the page.
-import { stableSoftmax } from '../../js/probability/index.js?v=b97ab1b837';
+import { stableSoftmax } from '../../js/probability/index.js?v=849a803734';
 
 export const INPUTS = 64;
 
@@ -18,7 +18,9 @@ export function passAt(model, forward, t) {
   const two = model.length === 2, all = phases(model.length);
   let index = 0, left = Math.max(0, t);
   while (index < all.length - 1 && left >= all[index][1]) left -= all[index++][1];
-  const [name, seconds] = all[index], part = Math.min(1, left / seconds), done = index === all.length - 1 && part === 1;
+  const over = t >= length(model.length) - 1e-9; // the rounding of the sum of the seconds must not keep it from its end
+  if (over) index = all.length - 1;
+  const [name, seconds] = all[index], part = over ? 1 : Math.min(1, left / seconds), done = index === all.length - 1 && part === 1;
   const last = model.at(-1), into = forward.layers.at(-1);
   const sums = ({ weights, bias }, layer, n) => n >= layer.input.length ? layer.preActivation.slice() : weights.map((row, i) => upTo(row, bias[i], layer.input, n));
   const at = { phase: name, part, done, n: 0, hidden: null, scores: null, shares: null };

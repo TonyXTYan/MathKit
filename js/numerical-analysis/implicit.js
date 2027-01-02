@@ -1,5 +1,5 @@
 // Centred differences, damped Newton and implicit vector steps. See docs/implicit.md.
-import { solveLinear } from '../linear-algebra/dense.js?v=b97ab1b837';
+import { solveLinear } from '../linear-algebra/dense.js?v=849a803734';
 
 function finite(x) {
   if (!Number.isFinite(x)) throw new RangeError('Expected finite numbers throughout');
