@@ -1,4 +1,4 @@
-import { DIGITS, HEART, placed } from './hand.js?v=dd2647f07f';
+import { DIGITS, HEART, placed } from './hand.js';
 
 /** What the two trained networks got right among the 1797 test scans, by how large their largest share was: in tenths from 0 to 1, [right, all]. It is a copy of the
  *  reliability table in data/digits/metadata.json, which the tests hold it to. */

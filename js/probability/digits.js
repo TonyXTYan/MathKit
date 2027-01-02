@@ -1,5 +1,5 @@
-import {denseLayer,stableSoftmax,softmaxCrossEntropy} from './softmax.js?v=dd2647f07f';
-import {compensatedSum} from './inference.js?v=dd2647f07f';
+import {denseLayer,stableSoftmax,softmaxCrossEntropy} from './softmax.js';
+import {compensatedSum} from './inference.js';
 const LIMIT=20,HISTORY=32;
 function real(x,lo,hi){if(!Number.isFinite(x)||x<lo||x>hi)throw new RangeError('numeric bound');return x;}
 function count(x,lo,hi){if(!Number.isInteger(x)||x<lo||x>hi)throw new RangeError('integer bound');return x;}

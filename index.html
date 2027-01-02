@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MathKit: mathematics labs in your browser</title>
-<meta name="description" content="MathKit is mathematics, digitised: written as code, backed by Lean proofs, and filed by mathematical subject. It begins with the mathematics that physics uses. Use the library, in JavaScript and for the most part in Python, Rust, Julia and the Wolfram Language, or try it in 2 labs that run in your browser.">
+<title>A network reads your digit</title>
+<meta name="claude:search" content="A preview of a MathKit lab on neural networks. Draw a digit with a pen or a finger and watch a small network read it, number by number, through 20 hidden neurons to ten answers. Switch neurons off, change weights, look at real scans that fool it, or train a network of your own and watch its maps form.">
+<meta name="description" content="Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own.">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -413,43 +414,230 @@
 </script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,500;1,400&amp;display=swap">
-<link rel="stylesheet" href="pages.css?v=dd2647f07f">
+<link rel="stylesheet" href="./pages.css">
 </head>
 <body>
-<a class="skip" href="#labs">Skip to the labs</a>
-<header class="top">
-<h1>MathKit</h1>
-<p>MathKit is mathematics, digitised: written as code, backed by Lean proofs, and filed by mathematical subject. It begins with the mathematics that physics uses. Use the library, in JavaScript and for the most part in Python, Rust, Julia and the Wolfram Language, or try it in 2 labs that run in your browser.</p>
-<ul class="checks" aria-label="How MathKit is checked">
-<li><a href="https://github.com/TonyXTYan/MathKit/tree/main/lean"><b>159</b> <span>theorems proved in Lean</span></a></li>
-<li><a href="https://github.com/TonyXTYan/MathKit/tree/main/symbolic"><b>10</b> <span>topics worked out again in SymPy</span></a></li>
-</ul>
-<button class="motion" type="button" hidden>Pause the pictures</button>
-<figure id="intro">
-<video muted playsinline preload="none" width="960" height="540" poster="media/intro-960.webp?c=f5db30bac1" src="media/intro-960.mp4?c=c691f680e0" aria-label="A cube turning about its long diagonal, without sound. After each third of a turn its three axes, red, green and blue, have changed places and the cube looks as it did."></video>
-<div class="over"><button type="button" hidden>Pause</button></div>
-</figure>
-</header>
-<div class="head">
-
-<nav class="kinds" aria-label="MathKit"><a class="link" href="docs/">Documentation</a></nav>
+<div class="head labbar">
+<a class="all" href="https://tonyxtyan.github.io/MathKit/" aria-label="All MathKit labs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span><i>All </i>MathKit<i> labs</i></span></a>
+<span class="told" role="status"></span>
+<a class="read" href="https://github.com/TonyXTYan/MathKit/blob/claude/issue-24-digit-lab-2027-01-02/docs/digit-network.md" title="Documentation: How the network reads a digit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg><span>Documentation</span></a>
+<button class="tool link" type="button" aria-label="Copy a link to the lab as it stands" title="Copy a link to the lab as it stands" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
+<button class="tool side" type="button" aria-label="Hide the settings (S)" title="Hide the settings (S)" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14"/></svg></button>
+<button class="tool full" type="button" aria-label="Full screen (F)" title="Full screen (F)" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 <button class="look" type="button" aria-label="View: colours, contrast, motion and style" title="View: colours, contrast, motion and style" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
 </div>
-<main>
-<div class="labs" id="labs" data-show="medium">
-<p class="found" role="status" hidden></p>
-<section id="all-labs" data-group>
-<h2>Labs</h2>
+<main class="lab">
+<h1>A network reads your digit</h1>
+<p class="line">Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own.</p>
+<style>
+.lab h1 { white-space: normal; }
+.demo { --for: #ff8a3d; --against: #3f9dff; }
+[data-theme="light"] .demo { --for: #d1480b; --against: #1265c4; }
+.demo .stage { text-align: left; container-type: inline-size; }
+.demo button { padding: 6px 12px; min-height: 40px; }
+.demo button:hover:not(:disabled), .demo button[aria-pressed="true"] { border-color: var(--accent); }
+.demo button[aria-pressed="true"] { color: var(--accent); }
+.demo button:disabled { opacity: 0.45; cursor: default; }
+.demo canvas { display: block; user-select: none; -webkit-user-select: none; }
+.demo .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.demo output, .demo .number { font-variant-numeric: tabular-nums; }
 
-<ul class="grid">
-<li data-name="diffusion" data-area="numerical-analysis" data-level="first-course" data-tags="educational physics" data-when="2027-01-01T13:52:12.000Z"><a class="card" href="lab/diffusion/"><span class="picture"><img src="lab/diffusion/picture.webp?c=d501202198" width="640" height="400" alt="" loading="lazy" decoding="async"><video src="lab/diffusion/picture.mp4?c=ba44b77d5b" width="960" height="600" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video></span>
-<h3>When diffusion grows</h3><p>Paint with heat, push the time step too far and save the picture. Then beat the limit in a puzzle.</p></a><time class="when" datetime="2027-01-01T13:52:12.000Z">Changed 2 January 2027</time></li>
-<li data-name="digits" data-area="probability-and-statistics" data-level="first-course" data-tags="educational sandbox"><a class="card" href="lab/digits/"><span class="picture"><img src="lab/digits/picture.webp?c=d501202198" width="640" height="400" alt="" loading="lazy" decoding="async"><video src="lab/digits/picture.mp4?c=ba44b77d5b" width="960" height="600" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video></span>
-<h3>A network reads your digit</h3><p>Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own.</p></a></li>
+/* The network, from the drawing on the left to the ten answers on the right. */
+.net { position: relative; display: grid; grid-template-columns: minmax(150px, 0.85fr) 12px minmax(0, 2fr) minmax(200px, 1fr); gap: 0 clamp(20px, 6cqw, 64px); align-items: center; }
+.net > #links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.net > div { position: relative; }
+.net > #strip { position: relative; width: 12px; height: 100%; margin-left: calc(-0.5 * clamp(20px, 6cqw, 64px)); }
+.net .name { margin: 0 0 6px; font-size: 14px; line-height: 1.3; color: var(--soft); }
+.net .name b { color: var(--text); font-weight: 600; }
+.ink { display: grid; gap: 14px; }
+.ink canvas { width: 100%; aspect-ratio: 1; background: var(--well); border-radius: var(--corner); }
+.ink #pad { cursor: crosshair; touch-action: none; border: 1px solid var(--edge); }
+.ink .seen { width: 74%; margin-left: auto; }
+.ink #seen { cursor: cell; }
+.ink .row { margin-top: 8px; }
+.ink .row { gap: 6px; }
+.demo .ink .row button { flex: 1; padding-inline: 4px; font-size: 15px; }
+.padbox { position: relative; }
+.padbox .hint { position: absolute; inset: auto 8px 8px; margin: 0; padding: 4px 8px; font-size: 14px; text-align: center; color: var(--ink); background: color-mix(in srgb, var(--paper) 80%, transparent); border-radius: var(--corner); pointer-events: none; }
+.padbox .hint[hidden] { display: none; }
+#hidden { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px clamp(8px, 1.6cqw, 18px); }
+#says { display: none; }
+#middle { width: fit-content; background: var(--paper); }
+#hidden:empty { aspect-ratio: 4 / 5.3; }
+.demo .tile { position: relative; display: block; width: 100%; min-height: 0; padding: 3px; line-height: 0; background: var(--paper); border: 1px solid var(--line); transition: box-shadow 0.12s; box-shadow: 0 0 calc(var(--on, 0) * 20px) calc(var(--on, 0) * 3px) color-mix(in srgb, var(--for) calc(var(--on, 0) * 90%), transparent); }
+.tile canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
+.tile .sum { position: relative; display: block; height: 5px; margin-top: 4px; background: var(--well); }
+.tile .sum::before { content: ""; position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--edge); }
+.tile .sum i, .answer .score i { position: absolute; top: 0; bottom: 0; }
+.demo .tile[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+.tile .which { position: absolute; left: 4px; top: 4px; padding: 2px 4px; font-size: 12px; line-height: 1; color: var(--text); background: var(--paper); opacity: 0.85; }
+.tile.off canvas { opacity: 0.18; }
+.tile.off::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)); }
+.demo .answer { position: relative; display: grid; grid-template-columns: 1.2em minmax(28px, 0.6fr) minmax(40px, 1fr) 2.9em; gap: 8px; align-items: center; width: 100%; min-height: 0; padding: 3px 6px; text-align: left; background: var(--paper); border-color: transparent; font-size: 15px; }
+.answer b { font: 500 1.35rem/1.35 var(--serif); }
+.answer .score, .answer .share { position: relative; display: block; height: 9px; background: var(--well); }
+.answer .score::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--edge); }
+.answer .share i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); }
+.answer .share u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--accent); }
+.answer .number { text-align: right; color: var(--soft); font-size: 14px; }
+.answer.best b, .answer.best .number { color: var(--ink); font-weight: 700; }
+.answer.best { border-color: var(--edge) !important; }
+.heads { display: grid; grid-template-columns: 1.2em minmax(28px, 0.6fr) minmax(40px, 1fr) 2.9em; gap: 8px; padding: 0 7px; font-size: 13px; color: var(--soft); }
+
+/* One under the other where the stage is narrow: the answers become ten columns. */
+@container (max-width: 640px) {
+  .net { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .net > #strip { width: 100%; height: 10px; margin: -16px 0 0; }
+  .ink { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+  .ink .seen { width: 100%; }
+  .ink #says { display: block; margin: 8px 0 0; font-size: 15px; line-height: 1.3; min-height: 2.6em; color: var(--text); }
+  #hidden { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 8px; }
+  #answers { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+  .demo .answer { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 2px 1px 4px; justify-items: center; }
+  .answer .score { width: 100%; height: 6px; }
+  .answer .share { width: 60%; height: 64px; }
+  .answer .share i { width: 100% !important; top: auto; height: var(--part); }
+  .answer .share u { left: -3px !important; right: -3px; width: auto; height: 2px; top: auto; bottom: var(--was); margin: 0; }
+  .answer .number { font-size: 12px; text-align: center; }
+  .answer .number small { display: none; }
+  .heads { display: none; }
+}
+
+.play { margin-top: 18px; }
+.play input[type="range"] { flex: 1 1 160px; min-height: 28px; margin: 0; accent-color: var(--accent); }
+.play #go { min-width: 5.6em; border-color: var(--accent); }
+.play .speed { display: flex; gap: 4px; }
+.play .speed button { padding: 6px 9px; }
+.demo h2 { font-size: 1.45rem; margin-top: 16px; }
+.demo .stage #why { margin-top: 6px; min-height: 4.6em; max-width: 78ch; }
+
+.demo .panel { display: grid; gap: 18px; align-content: start; }
+.demo .panel h3 { margin: 0 0 8px; font-size: 1.15rem; }
+.demo .panel p { margin-top: 6px; font-size: 15px; }
+.demo .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.demo .control { margin-top: 10px; }
+.demo .control > div:first-child { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 15px; }
+.demo .control output { color: var(--accent); }
+.demo .control input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: var(--accent); }
+.demo .pick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.demo .pick button { padding-inline: 4px; }
+.demo #tries { margin-top: 8px; gap: 6px; }
+.demo #tries button { padding: 5px 10px; font-size: 15px; }
+.demo .inside canvas { width: 100%; background: var(--well); border-radius: var(--corner); }
+.demo #map { max-width: 220px; margin: 8px auto 0; aspect-ratio: 1; cursor: pointer; }
+.demo #sum { height: 150px; margin-top: 10px; }
+.demo #curve { width: 100%; height: 200px; background: var(--well); border-radius: var(--corner); }
+.demo[data-mode="read"] .learn, .demo[data-mode="learn"] .read-only { display: none !important; }
+.demo .tick { display: flex; gap: 8px; align-items: center; min-height: 40px; }
+.demo .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.key { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 14px; color: var(--soft); }
+.key i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; }
+#tip { position: fixed; z-index: 9; max-width: 260px; margin: 0; padding: 8px 12px; font-size: 14px; line-height: 1.4; color: var(--ink); background: var(--paper); border: 1px solid var(--edge); border-radius: var(--corner); pointer-events: none; }
+#tip[hidden] { display: none; }
+@media (max-width: 760px) { .demo button { min-height: 44px; } .demo .tile, .demo .answer { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) { .demo .tile { transition: none; } }
+/* Where the browser gives no full screen, the lab fills the window, which doesn't scroll. On a phone on its side all of this is higher than that, so it scrolls in here. */
+:root[data-filled] .demo.bare.bare > .stage { align-content: safe center; overflow-y: auto; }
+</style>
+<section class="demo" data-mode="read">
+  <div class="stage">
+    <div class="net">
+      <canvas id="links" aria-hidden="true"></canvas>
+      <div class="ink">
+        <div>
+          <p class="name"><b id="what">Your drawing</b></p>
+          <div class="padbox"><canvas id="pad" role="img"></canvas><p class="hint" id="hint" hidden>Draw a digit here</p></div>
+          <div class="row"><button id="clear">Clear</button><button id="undo">Undo</button><button id="redo">Redo</button></div>
+        </div>
+        <div class="seen">
+          <p class="name"><b>64 numbers</b>, all that it gets</p>
+          <canvas id="seen" tabindex="0" role="application"></canvas>
+          <p id="says" aria-hidden="true"></p>
+        </div>
+      </div>
+      <canvas id="strip" aria-hidden="true"></canvas>
+      <div>
+        <p class="name" id="middle"></p>
+        <div id="hidden" role="group"></div>
+      </div>
+      <div>
+        <p class="name"><b>Ten answers</b></p>
+        <div class="heads" aria-hidden="true"><span></span><span>score</span><span>share</span></div>
+        <div id="answers" role="group" aria-label="The ten answers"></div>
+      </div>
+    </div>
+    <div class="row play">
+      <button id="go">Play</button><button id="next">Next step</button>
+      <input type="range" id="time" min="0" max="1000" step="1" value="1000" aria-label="How far the digit has come through the network">
+      <div class="speed" role="group" aria-label="Playback speed"><button data-speed="0.5">½×</button><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="5">5×</button></div>
+    </div>
+    <h2 id="state" aria-live="polite"></h2>
+    <p id="why"></p>
+    <div class="read-only"><h3>Something to try</h3><div class="row" id="tries"></div></div>
+  </div>
+  <div class="panel" id="panel">
+    <div class="tabs" role="group" aria-label="What to do"><button data-mode="read">Read</button><button data-mode="learn">Learn</button></div>
+
+    <div class="learn">
+      <div class="row"><button id="train">Start learning</button><button id="anew">Start over</button></div>
+      <div class="control" data-help="amount"><div><span>Practises on</span></div><div class="pick" role="group" aria-label="How many scans it practises on"><button data-amount="50">50</button><button data-amount="200">200</button><button data-amount="1000">1000 scans</button></div></div>
+      <div class="control" data-help="neurons"><div><span>Hidden neurons</span></div><div class="pick" role="group" aria-label="Hidden neurons"><button data-neurons="5">5</button><button data-neurons="10">10</button><button data-neurons="20">20</button></div></div>
+      <div class="control" data-help="rate"><div><label for="rate">Length of a step</label><output for="rate"></output></div><input type="range" id="rate" min="-2" max="0" step="0.05"></div>
+      <div class="control" data-help="pace"><div><span>Steps a second</span></div><div class="pick" role="group" aria-label="Steps a second"><button data-pace="5">5</button><button data-pace="60">60</button><button data-pace="600">600</button></div></div>
+      <div class="control" data-help="seed"><div><span>Start, by luck</span><output id="seed"></output></div><button id="luck">Another start</button></div>
+      <h3 style="margin-top: 18px">How many it gets right</h3>
+      <canvas id="curve" role="img"></canvas>
+      <p id="learnt"></p>
+    </div>
+
+    <div class="inside">
+      <h3 id="who"></h3>
+      <div class="pick read-only" role="group" aria-label="What the maps show" data-help="shows"><button data-shows="finds">What it finds</button><button data-shows="seeks">What it looks for</button></div>
+      <canvas id="map" role="img"></canvas>
+      <p class="key"><span><i style="background: var(--for)"></i>speaks for it</span><span><i style="background: var(--against)"></i>speaks against</span></p>
+      <canvas id="sum" role="img"></canvas>
+      <p id="formula"></p>
+      <div class="control" data-help="part"><div><label for="part" id="partname"></label><output for="part"></output></div><input type="range" id="part" min="0" step="1"></div>
+      <p id="product"></p>
+      <div class="read-only">
+        <div class="control" data-help="weight"><div><label for="weight">Its weight</label><output for="weight"></output></div><input type="range" id="weight" min="-6" max="6" step="0.05"></div>
+        <div class="control" data-help="bias"><div><label for="bias">Bias, where the sum begins</label><output for="bias"></output></div><input type="range" id="bias" min="-6" max="6" step="0.05"></div>
+      </div>
+      <div class="row" style="margin-top: 12px"><button id="silence" data-help="silence">Switch it off</button></div>
+    </div>
+
+    <div class="read-only">
+      <div class="control" data-help="layers"><div><span>Network</span></div><div class="pick" role="group" aria-label="Network"><button data-net="mlp">With hidden layer</button><button data-net="linear">Without</button></div></div>
+      <label class="tick control" data-help="fit"><input type="checkbox" id="fit"><span>Prepare the drawing like the scans</span></label>
+    </div>
+
+    <div class="read-only">
+      <button id="restore">Repair the network</button>
+      <p id="changes"></p>
+    </div>
+  </div>
+  <p id="tip" role="tooltip" hidden></p>
+</section>
+</main>
+<section class="read-more" aria-label="Read more">
+<dl>
+
+<dt>Documentation</dt><dd><a href="https://github.com/TonyXTYan/MathKit/blob/claude/issue-24-digit-lab-2027-01-02/docs/digit-network.md">How the network reads a digit</a></dd>
+<dt>Supported by Lean</dt><dd><a href="https://github.com/TonyXTYan/MathKit/blob/claude/issue-24-digit-lab-2027-01-02/lean/DigitDepth.lean#L53">A layer worked out in blocks gives the same sums as the whole layer</a><br>
+<a href="https://github.com/TonyXTYan/MathKit/blob/claude/issue-24-digit-lab-2027-01-02/lean/DigitDepth.lean#L103">The way back through a layer, by which a network learns, belongs to the way forward</a><br>
+<a href="https://github.com/TonyXTYan/MathKit/blob/claude/issue-24-digit-lab-2027-01-02/lean/DigitDepth.lean#L132">The ten shares add up to one</a><br>
+<small>Lean proves the formulas, in exact arithmetic. Tests check that the program follows them.</small></dd>
+
+
+</dl>
+</section>
+<section class="related" aria-labelledby="related-labs">
+<h2 id="related-labs">Related labs</h2>
+
+<ul class="elsewhere">
+<li><a href="https://tonyxtyan.github.io/ThermoKit/lab/boltzmann/">Boltzmann distribution</a> <span>ThermoKit</span></li>
 </ul>
 </section>
-</div>
-</main>
 <footer class="kits">
 <nav aria-label="Physics Kits">
 <a class="hub" href="https://tonyxtyan.github.io/PhysicsKits/">Physics Kits</a>
@@ -463,558 +651,227 @@
 <li><b aria-current="true">MathKit</b> <span>Mathematics</span></li>
 </ul>
 </nav>
-<p><a href="docs/">Documentation</a>
-<a href="docs/subjects.html">Subjects</a>
+<p><a href="https://tonyxtyan.github.io/MathKit/docs/">Documentation</a>
+<a href="https://tonyxtyan.github.io/MathKit/docs/subjects.html">Subjects</a>
 <a href="https://github.com/TonyXTYan/MathKit">Code</a></p>
-<p><button class="keep" type="button" hidden>Keep all labs on this device</button> <span class="kept" role="status"></span></p>
-<p><button class="speed" type="button" hidden>Test all labs on this device</button></p>
-<script data-kit="MathKit" data-lines="[&#34;Crunching the physics&#34;,&#34;Deriving the equations&#34;,&#34;Crossing out terms by hand&#34;,&#34;Assuming a spherical cow&#34;,&#34;Losing a minus sign, finding it again&#34;,&#34;Checking the units once more&#34;,&#34;Neglecting air resistance&#34;,&#34;Expanding to first order&#34;,&#34;Setting c to 1&#34;,&#34;Leaving the proof to the reader&#34;]">
-// The button "Test all labs on this device" at the bottom of a front page. It opens every lab of the list one after another, lets it play for a moment, and tells how
-// many frames a second came. Automatic graphics learns meanwhile, as in any visit, so afterwards each lab starts at the level that this device can do.
-// Nothing leaves the browser. The results can be saved as a file, a line of JSON for each lab.
-//
-// tools/devices.mjs in the branch labs-shared drives it on real devices, by its address:
-//     ?speed                       starts by itself
-//     &only=bell,tunnelling        these labs alone
-//     &levels=all                  on every level that a lab has, and not only as it is set
-//     &controls                    moves every slider of a lab to both ends, for the errors that come of it
-//     &seconds=2                   how long each is watched
-// `labSpeed` has what it found so far: { run, step, done, about, names, now, results }. `run` is what ?speed= says, `step` counts on with everything that is done, `names` are those of all
-// labs that it goes through, and `now` is the one that is open. In a line of the results `fps` is how often the browser could draw, and `pictures` how many new ones the lab had a second, where it says so and was playing.
-{
-  const { kit, lines } = document.currentScript.dataset;
-  const LINES = JSON.parse(lines);
-  const button = document.querySelector(".kits .speed");
-  const asked = new URLSearchParams(location.search);
-  const SECONDS = Math.min(Math.max(Number(asked.get("seconds")) || 2, 0.2), 60);
-  const PATIENCE = 20000; // ms that a lab may take to open
-  const WARM = 900; // ms at first that say nothing: shaders are compiled then
-  const GOOD = 45; // frames a second, below which automatic makes a picture coarser
-  const make = (tag, more = {}, ...inside) => {
-    const it = Object.assign(document.createElement(tag), more);
-    it.append(...inside);
-    return it;
-  };
-  const cards = () => [...document.querySelectorAll("#labs [data-name]")].map((card) => {
-    const link = card.querySelector("a");
-    return { name: card.dataset.name, title: card.querySelector("h3")?.textContent.trim() ?? card.dataset.name, href: link?.href.replace(/[?#].*$/, "") };
-  }).filter(({ name, href }) => href && !/\/xr\//.test(href) && (!asked.get("only") || asked.get("only").split(",").includes(name)));
-  /** What waits here breaks off once somebody stops it. */
-  const stoppable = (signal, f) => new Promise((yes, no) => {
-    const stop = () => no(new Error("stopped"));
-    if (signal.aborted) return stop();
-    signal.addEventListener("abort", stop, { once: true });
-    f((it) => (signal.removeEventListener("abort", stop), yes(it)));
-  });
-  const sleep = (ms, signal) => stoppable(signal, (done) => setTimeout(done, ms));
-  /** The times between the frames of a window, in ms, over so many ms. A window that stands still gives what it had. Once it has given them, or is stopped, no frame of its own still counts. */
-  const frames = (win, ms, signal, each = () => {}) => stoppable(signal, (done) => {
-    const times = [];
-    let first = null, last = 0, next = 0, over = false;
-    const end = () => {
-      over = true;
-      clearTimeout(late);
-      win.cancelAnimationFrame(next); // one that was asked for before the page was put away would come once it is back
-      signal.removeEventListener("abort", end);
-      done(times);
-    };
-    const late = setTimeout(end, ms + 5000);
-    signal.addEventListener("abort", end, { once: true });
-    const step = (t) => {
-      if (over) return;
-      if (first === null) first = t;
-      else times.push(t - last);
-      last = t;
-      each(t);
-      if (t - first < ms) next = win.requestAnimationFrame(step);
-      else end();
-    };
-    next = win.requestAnimationFrame(step);
-  });
-  const round = (v) => Math.round(v * 10) / 10;
-  /** The middle one of them and the slowest twentieth. */
-  const told = (times) => {
-    const all = [...times].sort((a, b) => a - b), at = (share) => all[Math.min(Math.floor(share * all.length), all.length - 1)] ?? null;
-    return all.length ? { fps: Math.round(1000 / at(0.5)), middle: round(at(0.5)), slow: round(at(0.95)), longest: round(at(1)), frames: all.length } : { fps: 0, frames: 0 };
-  };
-  const card = () => {
-    try {
-      const gl = document.createElement("canvas").getContext("webgl"), more = gl?.getExtension("WEBGL_debug_renderer_info");
-      return gl ? String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : null;
-    } catch { return null; }
-  };
-
-  /** Opens a lab in `stage` and gives what it found, a line for each level. `step` is told of everything that is done. */
-  async function test({ name, title, href }, stage, signal, step) {
-    const lines = [];
-    const before = { ...sessionStorage }; // the settings of the labs in this tab, which a lab in a frame shares
-    const frame = make("iframe", { title, src: href, tabIndex: -1 });
-    let page = null, ready = null, errors = [], restore = () => {};
-    /** The page once it is there, and what loading.js keeps in it. */
-    const look = () => {
-      try { page = frame.contentDocument?.URL === "about:blank" ? null : frame.contentDocument; } catch { page = null; /* not a page of this site */ }
-      if (page) ({ labReady: ready = null, labErrors: errors = [] } = frame.contentWindow);
-      return page;
-    };
-    stage.replaceChildren(frame);
-    try {
-      const began = performance.now(), failed = () => page?.querySelector(".failed:not([hidden])");
-      const other = () => page?.readyState === "complete" && !page.querySelector(".labbar .side, #lab-bar"); // a page of the list that is no lab, such as a benchmark, whose bar has no settings to hide
-      while (!(look() && (ready || failed() || other())) && performance.now() - began < PATIENCE) await sleep(20, signal);
-      step();
-      if (!ready && other()) return [];
-      const opened = Math.round(performance.now() - began), it = { lab: `${kit}/${name}`, title };
-      if (!ready) return [{ ...it, opened: null, error: failed() ? "did not start" : `was not there after ${PATIENCE / 1000} s`, errors }];
-      const win = frame.contentWindow, graphics = win.labGraphics, was = graphics?.get();
-      if (graphics) restore = () => { if (graphics.get() !== was) graphics.set(was); };
-      const all = asked.get("levels") === "all" && graphics ? graphics.levels : [was ?? null];
-      [...page.querySelectorAll(".demo button")].find((it) => it.textContent.trim() === "Play")?.click(); // one that waits, or has been asked for less motion
-      for (const level of all) {
-        if (all.length > 1) graphics.set(level);
-        const plays = () => ready.playing?.() ?? false;
-        let found, away, tries = 0, news = 0, time = 0, gap = 0; // new pictures, how long the lab was at work, and its longest time without a new one, in ms
-        const left = () => (away = true);
-        document.addEventListener("visibilitychange", left, { signal });
-        do { // a page that is put away draws nothing, so what was seen up to then is thrown away
-          while (document.visibilityState === "hidden") await sleep(200, signal);
-          away = false;
-          await sleep(WARM, signal);
-          step();
-          let had = ready.drawn?.(), works = plays(), last = null, since = 0;
-          news = time = gap = 0;
-          found = told(await frames(win, SECONDS * 1000, signal, (t) => {
-            const now = ready.drawn?.();
-            // The rest that a lab takes before it starts over is no part of this, and everything else is: a lab that stands still while it should move is a slow one.
-            if (last !== null && works && ready.drawn) {
-              time += t - last;
-              since += t - last;
-              gap = Math.max(gap, since);
-              if (now !== had) news++, since = 0;
-            }
-            if (!works) since = 0;
-            had = now;
-            works = plays();
-            last = t;
-          }));
-        } while (away || (ready.drawn && plays() && time < SECONDS * 250 && ++tries < 3)); // it may only have been about to start over
-        document.removeEventListener("visibilitychange", left);
-        const seen = time >= SECONDS * 250; // one that stands still has nothing new to draw, and says nothing about the computer
-        const pictures = seen ? Math.round((1000 * news) / time) : null;
-        const canvas = [...page.querySelectorAll(".demo canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-        lines.push({ ...it, opened, asked: level, level: graphics?.now() ?? null, ...found, pictures, gap: seen ? round(gap) : null, pixels: canvas ? [canvas.width, canvas.height] : null, how: ready.how?.() ?? null });
-        step();
-      }
-      restore();
-      if (asked.has("controls")) await shake(page, signal, step);
-      for (const line of lines) line.errors = errors;
-      return lines;
-    } finally {
-      restore(); // while the frame is still there: only a page that is open can write
-      frame.remove();
-      for (const key of Object.keys(sessionStorage)) if (!(key in before)) sessionStorage.removeItem(key);
-      for (const [key, value] of Object.entries(before)) sessionStorage.setItem(key, value);
-    }
-  }
-  async function shake(page, signal, step) {
-    for (const slider of page.querySelectorAll('.demo input[type="range"]')) {
-      if (slider.disabled || !slider.isConnected) continue;
-      const was = slider.value;
-      for (const value of [slider.min, slider.max, was]) {
-        slider.value = value;
-        slider.dispatchEvent(new slider.ownerDocument.defaultView.Event("input", { bubbles: true }));
-        await sleep(60, signal);
-        step();
-      }
-    }
-  }
-
-  /** New pictures a second: those of the lab where it counts them, and otherwise as many as the browser could draw. */
-  const rate = ({ fps = -1, pictures }) => Math.min(fps, pictures ?? Infinity);
-  const good = (it) => !it.error && !it.errors.length && rate(it) >= GOOD;
-  const words = (it) => (it.error ? ["", it.error] : [it.pictures == null ? `up to ${it.fps}` : String(rate(it)), `${it.slow} ms`]);
-  function table(results) {
-    const rows = [...results].sort((a, b) => rate(a) - rate(b)).map((it) => {
-      const [fps, slow] = words(it);
-      return make("tr", { className: good(it) ? "" : "low" }, make("td", { textContent: `${it.title}${it.errors.length ? `: ${it.errors.length} ${it.errors.length === 1 ? "error" : "errors"}, ${it.errors[0].slice(0, 160)}` : ""}` }), make("td", { textContent: fps }), make("td", { textContent: slow }), make("td", { textContent: it.level ?? "" }));
-    });
-    const head = make("tr", {}, ...["Lab", "Pictures a second", "Slowest twentieth", "Graphics"].map((it) => make("th", { textContent: it, scope: "col" })));
-    return make("table", {}, make("thead", {}, head), make("tbody", {}, ...rows));
-  }
-  const save = ({ about, results }) => {
-    const text = [about, ...results].map((it) => JSON.stringify(it)).join("\n");
-    const link = make("a", { href: URL.createObjectURL(new Blob([`${text}\n`], { type: "application/jsonl" })), download: `${kit}-speed.jsonl` });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  };
-
-  async function run() {
-    const all = cards(), results = [];
-    let joke = 0, wake = null, over = false;
-    const off = new AbortController(), { signal } = off;
-    const state = globalThis.labSpeed = { run: asked.get("speed"), step: 0, done: false, about: null, names: all.map(({ name }) => name), now: null, results };
-    const step = () => state.step++;
-    const [title, line, stage] = [make("h2", { id: "speed-title" }), make("p", { className: "fun", ariaHidden: "true" }), make("div", { className: "stage" })];
-    const bar = make("progress", { max: all.length, value: 0 });
-    const stop = make("button", { type: "button", textContent: "Stop" });
-    const top = make("div", { className: "row" }, title, stop);
-    const box = make("dialog", { className: "speedtest" }, top, bar, line, stage);
-    box.setAttribute("aria-labelledby", title.id);
-    bar.setAttribute("aria-label", "Labs tested");
-    stop.addEventListener("click", () => box.close());
-    box.addEventListener("close", () => { off.abort(); if (over) box.remove(); clearInterval(joke); wake?.release().catch(() => {}); for (const it of still) it.play().catch(() => {}); });
-    const still = [...document.querySelectorAll("video")].filter((it) => !it.paused);
-    for (const it of still) it.pause(); // the pictures of the list behind this would take their share
-    let k = Math.floor(Math.random() * LINES.length);
-    const fun = () => (line.textContent = `${LINES[k++ % LINES.length]}…`);
-    joke = (document.documentElement?.dataset?.motion ?? (matchMedia("(prefers-reduced-motion: reduce)").matches && "less")) === "less" ? 0 : setInterval(fun, 2200);
-    fun();
-    document.body.append(box);
-    title.textContent = "Measuring this screen";
-    box.showModal();
-    navigator.wakeLock?.request("screen").then((it) => (signal.aborted ? it.release() : (wake = it)), () => {}); // or a phone would go dark meanwhile
-    let screen = 0;
-    try {
-      screen = told(await frames(window, 1000, signal)).fps;
-      state.about = { kit, when: new Date().toISOString(), browser: navigator.userAgent, window: [innerWidth, innerHeight], pixelRatio: devicePixelRatio, rate: screen, processors: navigator.hardwareConcurrency ?? null, card: card(), seconds: SECONDS };
-      for (const [i, it] of all.entries()) {
-        state.now = it.name;
-        title.textContent = `${i + 1} of ${all.length}: ${it.title}`;
-        bar.value = i;
-        results.push(...await test(it, stage, signal, step).catch((e) => {
-          if (signal.aborted) throw e;
-          return [{ lab: `${kit}/${it.name}`, title: it.title, error: String(e?.message ?? e), errors: [] }];
-        }));
-        step();
-      }
-    } finally {
-      over = true;
-      if (signal.aborted) box.remove(); // only now, or the lab in it could not put back what it had
-    }
-    state.done = true;
-    clearInterval(joke);
-    const fine = results.filter(good), counted = fine.filter((it) => it.pictures != null).length, could = fine.length - counted;
-    title.textContent = `${counted} of ${results.length} had no error and ${GOOD} new pictures a second or more${could ? `, and ${could} could have had them` : ""}`;
-    const kept = make("button", { type: "button", textContent: "Save the results" });
-    kept.addEventListener("click", () => save(state));
-    stop.textContent = "Close";
-    line.className = "note";
-    line.ariaHidden = null;
-    line.textContent = `This screen shows ${screen} a second. “Up to” stands where a lab stood still or doesn't count its pictures: that is how often the browser could have drawn it. Where graphics is on automatic, each lab now starts at the level that it found here.`;
-    top.insertBefore(kept, stop);
-    bar.remove();
-    stage.remove();
-    box.append(table(results));
-    stop.focus();
-  }
-  if (button && cards().length) {
-    button.hidden = false;
-    // One at a time: a test that was stopped has first put everything back.
-    const start = async () => {
-      button.disabled = true;
-      try { await run(); } catch (e) { if (e?.message !== "stopped") throw e; } finally { button.disabled = false; }
-    };
-    button.addEventListener("click", start);
-    if (asked.has("speed")) start();
-  }
-}
-</script>
 </footer>
-<script>window.labWords = {"tags":{"educational":"Educational","game":"Games","sandbox":"Sandboxes","research":"Research","utility":"Utilities","webxr":"For a headset","physics":"Used in physics"},"levels":{"intro":"Introduction","first-course":"First course","second-course":"Second course","advanced":"Advanced"}};</script>
 <script>
-// The panel with the filters of a list: opens and closes it, says how many filters are on, and clears them. The list's own script goes by the form's "input" and
-// "cleared", and answers with "drawn": how many labs are shown, and how many filters are on that the panel doesn't have, as a course that a link asked for.
+// What the bar over a lab does: hide its settings, full screen, and copy a link to it as it stands, unless its panel
+// has a place for that. The page's own script sends "lab-ready" once the lab is there, with `link()`, which writes its settings as they stand in an address.
+// A workbench, which over() in parts.mjs gives this bar, keeps its own ways: it sends `url()`, the whole address, `side()`, which hides or shows its panel and
+// leaves data-panel="hidden" on the root of the page while it is hidden, and in `keys` those of S and F that it hears itself.
 {
-  const form = document.querySelector(".find");
-  const panel = form?.querySelector(".filters");
-  if (panel) {
-    const open = form.querySelector(".open");
-    const [n, clear, shut] = [open.querySelector("b"), panel.querySelector(".clear"), panel.querySelector(".shut")];
-    const show = (on, moves = false) => {
-      panel.hidden = !on;
-      open.setAttribute("aria-expanded", String(on));
-      if (!on) return;
-      const room = () => innerHeight - open.getBoundingClientRect().bottom - 16;
-      if (moves && panel.scrollHeight > room()) (form.closest(".head") ?? form).scrollIntoView({ block: "start" }); // on a phone, the row goes to the top to make room
-      panel.style.setProperty("--room", `${Math.max(220, room())}px`); // and the panel scrolls by itself where a window is too low for it
-    };
-    open.addEventListener("click", () => show(panel.hidden, true));
-    shut.addEventListener("click", () => { show(false); open.focus(); });
-    clear.addEventListener("click", () => {
-      for (const it of panel.querySelectorAll("[type=checkbox]")) it.checked = false;
-      form.dispatchEvent(new Event("cleared"));
-    });
-    addEventListener("pointerdown", ({ target }) => { if (!panel.hidden && !panel.contains(target) && !open.contains(target)) show(false); });
-    form.addEventListener("focusout", ({ relatedTarget }) => { if (relatedTarget && !form.contains(relatedTarget)) show(false); });
-    form.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || panel.hidden) return;
-      e.preventDefault();
-      show(false);
-      open.focus();
-    });
-    addEventListener("resize", () => { if (!panel.hidden) show(true); });
-    form.addEventListener("drawn", ({ detail: { labs, more = 0 } }) => {
-      const on = panel.querySelectorAll("[type=checkbox]:checked").length + more;
-      n.textContent = on;
-      n.hidden = clear.disabled = !on;
-      open.classList.toggle("on", on > 0);
-      open.setAttribute("aria-label", `${open.querySelector("span").textContent}${on ? `, ${on} on` : ""}`);
-      shut.textContent = `Show ${labs === 1 ? "1 lab" : `${labs} labs`}`;
-    });
-  }
-}
-</script>
-<script>
-// The list of labs on a front page: search, filters, how it is arranged and how large the pictures are. All of it stands in the address, as in
-// ?filter=game,first-course&group=level&show=list, so that a view can be sent to somebody. Without this script the list is there all the same.
-{
-  const list = document.querySelector("#labs");
-  const form = document.querySelector(".find");
-  const words = window.labWords;
-  const given = new URLSearchParams(location.search);
-  if (list && form) {
-    const all = [...list.querySelectorAll("[data-name]")];
-    const home = new Map([...list.querySelectorAll("[data-group]")].map((it) => [it, [...it.querySelectorAll("[data-name]")]]));
-    const found = list.querySelector(".found");
-    const { q, group, show } = form.elements;
-    const boxes = [...form.querySelectorAll("[type=checkbox]")];
-    const KEEP = "labs-list";
-    const sent = ["q", "filter", "group", "show"].some((it) => given.has(it)); // a view that somebody sent looks as it did for them
-    const kept = sent ? {} : (() => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } })();
-    const flat = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const searched = new Map(all.map((it) => [it, flat(`${it.querySelector("a")?.textContent} ${it.dataset.name} ${it.dataset.area} ${it.dataset.level} ${it.dataset.tags}`)]));
-
-    let more = []; // what an address asks for that the panel doesn't have: a lab's name, or a label that only a link has
-    const ask = (terms) => {
-      for (const it of boxes) it.checked = terms.includes(it.value);
-      more = terms.filter((term) => !boxes.some((it) => it.value === term));
-    };
-    // Links from before had the kinds as parts of the page: #games, #educational.
-    const OLD = { games: "game", educational: "educational", research: "research", utilities: "utility", webxr: "webxr" };
-    const part = location.hash.slice(1);
-    const terms = (given.get("filter") ?? "").toLowerCase().split(/[\s,+]+/).filter(Boolean);
-    ask(terms.length || document.getElementById(part) || !OLD[part] ? terms : [OLD[part]]);
-    q.value = given.get("q") ?? "";
-    for (const [radio, name] of [[group, "group"], [show, "show"]]) {
-      const usual = radio.value;
-      for (const value of [usual, kept[name], given.get(name)]) if ([...radio].some((it) => it.value === value)) radio.value = value;
-    }
-
-    // Within a row a lab has to have one of what is pressed there, and it has to fit every row.
-    const fits = (it) => {
-      const { area, level, tags, labels = "", name } = it.dataset;
-      const its = { area: [area], level: [level], tag: tags.split(" ") };
-      return Object.entries(its).every(([row, has]) => {
-        const asked = boxes.filter((box) => box.name === row && box.checked);
-        return !asked.length || asked.some((box) => has.includes(box.value));
-      }) && (!more.length || more.some((term) => name === term || labels.split(" ").includes(term)))
-        && flat(q.value).split(/\s+/).every((word) => searched.get(it).includes(word));
-    };
-    const parts = document.createElement("div");
-    list.append(parts);
-    const byName = (a, b) => a.querySelector("h3").textContent.localeCompare(b.querySelector("h3").textContent);
-    const byDate = (a, b) => (b.dataset.when ?? "").localeCompare(a.dataset.when ?? "");
-    /** Another order than the page's own: a part for each level or kind, or one for all. A few that were found stand together, with no headings, and still in the order that was asked for. */
-    const arranged = (few) => {
-      const inOrder = { name: byName, updated: byDate }[group.value];
-      if (few) return [["", inOrder ? [...all].sort(inOrder) : all]];
-      const rest = (its) => [...its, ["More labs", all.filter((it) => !its.some(([, some]) => some.includes(it)))]]; // what has no level or kind yet
-      if (group.value === "level") return rest(Object.entries(words.levels).map(([value, title]) => [title, all.filter((it) => it.dataset.level === value)]));
-      const first = ["webxr", "game", "sandbox", "research", "utility", "educational"]; // a lab with several stands under what sets it apart
-      if (group.value === "kind") return rest(Object.entries(words.tags).map(([value, title]) => [title, all.filter((it) => first.find((t) => it.dataset.tags.split(" ").includes(t)) === value)]));
-      return [[group.value === "updated" ? "Last updated" : "All labs", [...all].sort(inOrder)]];
-    };
-    let stands = "area";
-    const arrange = (few) => {
-      const next = few ? `few ${group.value}` : group.value;
-      if (next === stands) return;
-      stands = next;
-      parts.replaceChildren();
-      for (const [section, its] of home) {
-        section.hidden = stands !== "area";
-        if (stands === "area") section.querySelector(".grid").append(...its);
-      }
-      if (stands === "area") return;
-      for (const [title, its] of arranged(few)) {
-        if (!its.length) continue;
-        const section = document.createElement("section");
-        const heading = document.createElement("h2");
-        heading.textContent = title;
-        heading.hidden = !title;
-        const grid = Object.assign(document.createElement("ul"), { className: "grid" });
-        grid.append(...its);
-        section.append(heading, grid);
-        parts.append(section);
-      }
-    };
-    const draw = () => {
-      const narrowed = q.value.trim() || boxes.some((it) => it.checked) || more.length;
-      let n = 0;
-      for (const it of all) n += !(it.hidden = !fits(it));
-      arrange(narrowed && n < 13);
-      list.dataset.show = show.value;
-      list.dataset.by = group.value; // the dates show with the order that goes by them
-      for (const section of stands === "area" ? home.keys() : parts.children) section.hidden = !section.querySelector("[data-name]:not([hidden])");
-      found.hidden = !narrowed;
-      if (narrowed) {
-        const again = Object.assign(document.createElement("button"), { type: "button", textContent: "Show all labs" });
-        again.addEventListener("click", () => { q.value = ""; ask([]); changed(); q.focus(); });
-        const labs = `${n} ${n === 1 ? "lab" : "labs"}`;
-        found.replaceChildren(!n ? "No lab fits. " : more.length ? `This link shows a chosen set of ${labs}, out of ${all.length}. ` : `${labs} `, again);
-      }
-      form.dispatchEvent(new CustomEvent("drawn", { detail: { labs: n, more: more.length } }));
-    };
-    const changed = () => {
-      draw();
-      const url = new URL(location.href);
-      const filter = [...boxes.filter((it) => it.checked).map((it) => it.value), ...more].join(",");
-      for (const [name, value] of [["q", q.value.trim()], ["filter", filter], ["group", group.value === "area" ? "" : group.value], ["show", show.value === "medium" ? "" : show.value]]) {
-        if (value) url.searchParams.set(name, value);
-        else url.searchParams.delete(name);
-      }
-      if (OLD[url.hash.slice(1)]) url.hash = "";
-      history.replaceState(history.state, "", url.href.replaceAll("%2C", ","));
-      try { localStorage.setItem(KEEP, JSON.stringify({ group: group.value, show: show.value })); } catch { /* no storage here, so it lasts for this page */ }
-    };
-    form.addEventListener("submit", (e) => e.preventDefault());
-    form.addEventListener("input", ({ target }) => target.name !== "look" && changed()); // the style of the page is no part of the list, and dressed() sees to it
-    form.addEventListener("cleared", () => { more = []; changed(); });
-    form.hidden = false;
-    draw();
-  }
-}
-</script>
-<script data-up="">
-// Keeps this page for a time without a network, once it has loaded, and on a front page all labs where somebody asks for that. worker.js does the work. Where a
-// browser has no service worker, or a page is in a frame or opened from a file, nothing of this is there and nothing else changes.
-// The worker also holds the files that this page came with, so that the next visit need not fetch them, as holds.js asks for on a site whose labs are not kept.
-{
-  const up = document.currentScript.dataset.up;
-  const button = document.querySelector(".kits .keep"), told = document.querySelector(".kits .kept");
-  const pageOf = (card) => card.querySelector("a")?.href.replace(/[?#].*$/, "");
-  // The scenes for a headset are not kept, which worker.js sees to, and neither is a lab whose card says data-online, and its page <meta name="offline" content="none">, because it
-  // fetches too much as it runs.
-  const all = [...document.querySelectorAll("#labs [data-name]")], bound = (card) => /\/xr\//.test(pageOf(card)) || !!card.querySelector("[data-online]");
-  const cards = all.filter((card) => !bound(card)), rest = all.filter(bound);
-  const say = (words) => { if (told) told.textContent = words; };
-  const start = async () => {
-    await navigator.serviceWorker.register(new URL(`${up}sw.js`, location.href), { updateViaCache: "none" });
-    const worker = (await navigator.serviceWorker.ready).active;
-    // The worker may be newer than what this page asked for first, of which something may still be on its way. It takes each of those files out of the browser's own store.
-    const seen = () => new PerformanceObserver((list) => {
-      const seen = list.getEntries().filter(({ name, workerStart }) => !workerStart && /[?&][cv]=[0-9a-f]{10}\b/.test(name)).map(({ name }) => name);
-      if (seen.length) worker.postMessage({ seen });
-    }).observe({ type: "resource", buffered: true });
-    // which version this page itself was opened with, whose files it may still ask for
-    const marks = [...new Set([...document.documentElement.innerHTML.matchAll(/[?&]v=([0-9a-f]{10})\b/g)].map(([, it]) => it))];
-    const send = (message, hear = () => {}) => {
-      const { port1, port2 } = new MessageChannel();
-      port1.onmessage = ({ data }) => hear(data);
-      worker.postMessage(message.keep ? { ...message, marks } : message, [port2]);
-    };
-    /** Which labs of this list are kept, for the words below it, and with no network for the cards. */
-    const show = ({ pages }) => {
-      if (!pages || !cards.length) return;
-      const has = (card) => pages.includes(pageOf(card)), n = cards.filter(has).length;
-      const away = !navigator.onLine;
-      for (const card of all) card.classList.toggle("away", away && (bound(card) || !has(card)));
-      if (button) button.hidden = away || n === cards.length;
-      say(away ? `There is no network. ${n ? `${n === all.length ? "All" : n} of these labs ${n === 1 ? "works" : "work"} without it.` : "None of these labs is kept on this device."}`
-        : n === cards.length ? `All labs${rest.length ? ` but ${rest.length}` : ""} are kept on this device and work without a network.` : n ? `${n} of ${cards.length} labs ${n === 1 ? "works" : "work"} without a network. A lab that you open is kept.` : "A lab that you open is kept, and works without a network.");
-    };
-    // A lab that is open is kept. The list of labs, with all its pictures, only once there is a lab to go with it. Neither where somebody saves data.
-    const me = document.querySelector('meta[name="offline"][content="none"]') ? [] : [location.href.replace(/[?#].*$/, "")], frugal = navigator.connection?.saveData;
-    if (navigator.onLine && !cards.length && !frugal) { if (me.length) send({ keep: me }); }
-    else send({ list: true }, (data) => { show(data); if (navigator.onLine && !frugal && data.pages.length) send({ keep: me }, show); });
-    seen();
-    for (const type of ["online", "offline"]) addEventListener(type, () => send({ list: true }, show));
-    button?.addEventListener("click", () => {
-      button.disabled = true;
-      navigator.storage?.persist?.().catch(() => {});
-      send({ keep: [...cards.map(pageOf), ...me] }, (data) => {
-        if (data.of) say(`Keeping ${Math.min(data.kept, data.of - 1)} of ${data.of - 1} labs…`);
-        if (!data.pages) return;
-        button.disabled = false;
-        show(data);
-        if (!button.hidden) say(`${told.textContent} Some could not be fetched just now.`);
-      });
-    });
+  const [link, side, full] = ["link", "side", "full"].map((name) => document.querySelector(`.labbar .${name}`));
+  const told = document.querySelector(".labbar .told");
+  const section = document.querySelector(".demo");
+  let settings = () => "";
+  let why = () => ""; // the words for a state that no link can hold, a drawing by hand say
+  let bench = null;
+  let quiet = 0;
+  const say = (words) => {
+    told.textContent = words;
+    clearTimeout(quiet);
+    quiet = setTimeout(() => (told.textContent = ""), 4000);
   };
-  if (globalThis.top === globalThis.self && "serviceWorker" in navigator && isSecureContext && location.protocol !== "file:") {
-    const begin = () => setTimeout(() => start().catch(() => {}), 1500); // after the lab itself, which is what somebody came for
-    if (document.readyState === "complete") begin();
-    else addEventListener("load", begin);
-  }
-}
-</script>
-<script>
-// The short film beside a kit's name: parts.mjs has its markup. It plays by itself, twice, while it is on screen, and rests on its last picture. Someone who
-// asked for less motion, on their system or in the menu, gets the still alone, and can play it, and so can anyone whose browser won't start it. Nothing is fetched until it is on screen.
-{
-  const box = document.querySelector("#intro");
-  const film = box?.querySelector("video");
-  if (film) {
-    const button = box.querySelector(".over button");
-    const there = box.querySelector(".over a[data-at]"); // a page that goes on from the moment that the film is at
-    const device = matchMedia("(prefers-reduced-motion: reduce)"), root = document.documentElement;
-    const less = () => (root.dataset.motion ? root.dataset.motion === "less" : device.matches); // as the visitor chose in the menu, or as the device says
-    let wanted = !less(), seen = false, rounds = 0;
-    const show = () => { button.textContent = wanted ? "Pause" : film.ended ? "Play again" : "Play"; };
-    const follow = () => {
-      if (wanted && seen) film.play().catch((e) => { if (e.name === "NotAllowedError") { wanted = false; show(); } });
-      else film.pause();
-      show();
-    };
-    const turn = () => { wanted = !wanted; if (wanted) rounds = film.ended ? 1 : 0; follow(); };
-    film.addEventListener("ended", () => { wanted = ++rounds < 2; follow(); });
-    // Where the page has a button for all its pictures beside the name, that one holds for the film too, and there is no second one while it shows.
-    const all = box.parentElement.querySelector(":scope > .motion");
-    const moving = () => all.textContent.startsWith("Pause");
-    // A press on the film is a press on that button, unless the film alone rests: then it plays once more.
-    film.addEventListener("click", () => { if (all && !all.hidden && !(moving() && !wanted)) all.click(); else turn(); });
-    button.addEventListener("click", turn);
-    there?.addEventListener("click", () => {
-      const to = new URL(there.href);
-      to.searchParams.set("t", Math.min(film.currentTime, Math.max(0, (film.duration || 0) - 0.1)).toFixed(2));
-      there.href = to.href;
-    });
-    const calm = () => { if (less()) { wanted = false; follow(); } };
-    device.addEventListener("change", calm);
-    addEventListener("physics-kits-motion", calm);
-    new IntersectionObserver(([it]) => { seen = it.isIntersecting; follow(); }, { threshold: 0.25 }).observe(film);
-    show();
-    all?.addEventListener("click", () => setTimeout(() => { wanted = moving(); rounds = 0; follow(); }));
-    const own = () => { button.hidden = Boolean(all && !all.hidden); };
-    if (all && document.readyState !== "complete") addEventListener("load", own); // by then the page's own script has shown its button, or not
-    else own();
-  }
-}
-</script>
-<script>
-// The moving pictures of the labs on the front page. A clip is fetched and plays only while it is on the screen, over a still of its
-// first picture, which stays where a browser won't play it. Someone who asked for less motion, of their system or in the menu of the page, gets the stills. The button
-// under the name of the kit is for everyone else, or to change that.
-{
-  const button = document.querySelector('.top > .motion'), clips = [...document.querySelectorAll('.labs video')], seen = new Set();
-  const less = () => document.documentElement.dataset.motion === 'less'; // as the device says, or as the visitor chose in the menu
-  let moving = !less();
-  const follow = clip => { if (moving && seen.has(clip)) clip.play().catch(() => {}); else clip.pause(); };
-  const show = () => { button.textContent = moving ? 'Pause the pictures' : 'Play the pictures'; };
-  const watch = new IntersectionObserver(all => {
-    for (const { target, isIntersecting } of all) {
-      seen[isIntersecting ? 'add' : 'delete'](target);
-      follow(target);
+  const label = (button, words) => { button.title = words; button.setAttribute("aria-label", words); };
+  const isBare = () => (bench ? document.documentElement.dataset.panel === "hidden" : section.classList.contains("bare"));
+  // A lab with a place of its own for its link, `.share` in its panel, has the button for it here only while that is hidden.
+  const linked = () => {
+    const was = link.hidden;
+    link.hidden = Boolean(document.querySelector(".share")) && !isBare();
+    if (own && was !== link.hidden) fit(); // the bar has more or less room now
+  };
+  const tell = () => {
+    linked();
+    side.setAttribute("aria-pressed", String(isBare()));
+    label(side, isBare() ? "Show the settings (S)" : "Hide the settings (S)");
+  };
+  const bare = (on) => {
+    if (bench) return bench.side();
+    section.classList.toggle("bare", on);
+    tell();
+    dispatchEvent(new Event("resize"));
+  };
+  // Where the browser gives no full screen, as on an iPhone, the picture of a lab fills the window instead. A workbench has a layout of its own, and no such button there. The settings have no place in it, so to show them is to leave it: `data-filled` on the root of the page says so, as it does in full screen.
+  const root = document.documentElement;
+  let before = null; // whether the settings were hidden before the lab filled the window
+  const isFull = () => Boolean(document.fullscreenElement);
+  const isFilled = () => isFull() || before !== null;
+  const window_ = (on) => {
+    if (on) {
+      before = isBare();
+      root.dataset.filled = "window";
+      if (!before) bare(true);
+      globalThis.scrollTo?.(0, 0);
+    } else {
+      const was = before;
+      before = null;
+      delete root.dataset.filled;
+      if (isBare() !== was) bare(was);
     }
-  }, { rootMargin: '80px' });
-  for (const clip of clips) {
-    clip.addEventListener('playing', () => clip.classList.add('on'), { once: true });
-    watch.observe(clip);
+    filled();
+    dispatchEvent(new Event("resize"));
+  };
+  // A picture straight in the stage, with no box that it fits itself to, keeps its shape in there: pages.css makes it as wide as the height allows for this.
+  const shapes = () => {
+    for (const it of section?.querySelectorAll?.(".stage > canvas, .stage > svg") ?? []) {
+      const { width, height } = it.getBoundingClientRect();
+      if (width && height) it.style.setProperty("--shape", String(width / height));
+    }
+  };
+  const fill = async () => {
+    if (before !== null) return window_(false);
+    if (!isFull()) shapes();
+    try {
+      if (isFull()) await document.exitFullscreen();
+      else if (document.fullscreenEnabled || bench) await root.requestFullscreen();
+      else window_(true);
+    } catch { if (bench) say("This browser keeps its bars"); else window_(true); }
+  };
+  // The few buttons that are left over a picture that has the whole screen go after a while in which nobody touches anything.
+  let idle = 0;
+  const wake = () => {
+    if (root.dataset.idle) delete root.dataset.idle;
+    clearTimeout(idle);
+    if (isFilled()) idle = setTimeout(() => (root.dataset.idle = "yes"), 3000);
+  };
+  for (const type of ["pointermove", "pointerdown", "keydown", "focusin"]) addEventListener(type, wake, { passive: true });
+  link.addEventListener("click", async () => {
+    if (why()) return say(why());
+    const query = [settings(), isBare() ? "panel=off" : "", document.documentElement.dataset.look === "academic" ? "look=academic" : ""].filter(Boolean).join("&");
+    const url = bench ? String(bench.url()) : `${location.origin}${location.pathname}${query ? `?${query}` : ""}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      say("Link copied");
+    } catch {
+      history.replaceState(history.state, "", url);
+      dispatchEvent(new Event("lab-linked")); // so that the page takes it away again once a setting changes
+      say("The link is in the address bar");
+    }
+  });
+  const turnSide = () => {
+    if (before === null) return bare(!isBare());
+    before = false;
+    window_(false);
+  };
+  side.addEventListener("click", turnSide);
+  full.addEventListener("click", fill);
+  const heard = (key) => Boolean(bench?.keys?.includes(key));
+  const filled = () => {
+    full.setAttribute("aria-pressed", String(isFilled()));
+    label(full, `${isFilled() ? "Leave full screen" : "Full screen"}${heard("f") ? "" : " (F)"}`);
+    wake();
+  };
+  document.addEventListener("fullscreenchange", () => {
+    if (isFull()) root.dataset.filled = "screen";
+    else if (before === null) delete root.dataset.filled;
+    filled();
+  });
+  // S and F count only once the lab is there, and only while the focus is in the lab or in its bar: somebody who speaks to the computer types letters without meaning a key.
+  // No key is taken from a lab that uses it, or from somebody who is typing.
+  addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.("input:not([type=range], [type=checkbox], [type=radio]), textarea, select, dialog, [contenteditable]")) return;
+    const here = Boolean(e.target.closest?.(bench ? "main, #lab-bar" : ".demo, .labbar"));
+    if ((e.key === "s" || e.key === "S") && here && !heard("s") && !side.hidden) turnSide();
+    else if ((e.key === "f" || e.key === "F") && here && !heard("f") && !full.hidden) fill();
+    else if (e.key === "Escape" && before !== null) window_(false);
+    else if (e.key === "Escape" && !bench && isBare() && !isFull()) bare(false);
+  });
+  // What only this lab has stands in the bar, and under it where the bar is too narrow for it.
+  const bar = document.querySelector(".labbar");
+  const own = globalThis.ResizeObserver && document.querySelector(".labbar .own");
+  const fit = () => {
+    if (own.contains(document.activeElement) && own.parentElement !== bar) return; // not from under somebody's fingers
+    link.before(own);
+    if (bar.scrollWidth > bar.clientWidth) bar.after(own);
+  };
+  if (own) {
+    let wide = 0;
+    new ResizeObserver(() => { if (wide !== (wide = bar.clientWidth)) fit(); }).observe(bar);
+    // What it could not do from under somebody's fingers, once the focus has gone on. It is in its next place only after this event.
+    own.addEventListener("focusout", () => setTimeout(() => own.contains(document.activeElement) || fit()));
   }
-  const turn = () => { moving = !moving; clips.forEach(follow); show(); };
-  button.addEventListener('click', turn);
-  addEventListener('physics-kits-motion', () => { if (less() && moving) turn(); });
-  show();
-  button.hidden = !clips.length;
+  addEventListener("lab-ready", ({ detail }) => {
+    if (detail.url) {
+      bench = detail;
+      new MutationObserver(tell).observe(document.documentElement, { attributes: true, attributeFilter: ["data-panel"] });
+      tell();
+      filled();
+    } else settings = detail.link;
+    why = detail.why ?? why;
+    linked();
+    side.hidden = false;
+    full.hidden = Boolean(bench) && !document.fullscreenEnabled;
+    if (own) fit();
+    if (!bench && new URLSearchParams(location.search).get("panel") === "off") bare(true);
+  });
 }
 </script>
+<script data-lines="{&#34;all&#34;:[&#34;Crunching the physics&#34;,&#34;Deriving the equations&#34;,&#34;Crossing out terms by hand&#34;,&#34;Assuming a spherical cow&#34;,&#34;Losing a minus sign, finding it again&#34;,&#34;Checking the units once more&#34;,&#34;Neglecting air resistance&#34;,&#34;Expanding to first order&#34;,&#34;Setting c to 1&#34;,&#34;Leaving the proof to the reader&#34;],&#34;QMKit&#34;:[&#34;Asking the cat&#34;,&#34;Normalising the wave&#34;,&#34;Collapsing something, gently&#34;],&#34;SRKit&#34;:[&#34;Synchronising the clocks&#34;,&#34;Contracting some rulers&#34;,&#34;Waiting for the light to arrive&#34;],&#34;GRKit&#34;:[&#34;Parallel transporting a vector&#34;,&#34;Raising an index, lowering another&#34;,&#34;Falling freely for a moment&#34;],&#34;EMKit&#34;:[&#34;Looking for a magnetic monopole&#34;,&#34;Fixing the gauge&#34;,&#34;Untangling the field lines&#34;],&#34;ThermoKit&#34;:[&#34;Counting the microstates&#34;,&#34;Paying the demon&#34;,&#34;Waiting for equilibrium&#34;],&#34;CMKit&#34;:[&#34;Looking for a frictionless plane&#34;,&#34;Varying the action&#34;,&#34;Balancing a top&#34;]}">
+// While a lab is on its way: a bar that goes by what has really arrived, a word on what is happening, and a line to smile at, from lines.json. It comes only where
+// the lab takes longer than a moment, and goes with the first picture. A lab that sends `drawn()` in "lab-ready", how many pictures it has had so far, keeps the
+// bar until there is one. Without that the bar goes when the lab is ready.
+// It also keeps what "lab-ready" had, as window.labReady, and in a frame the errors of the page, as window.labErrors: speed.js, which has the lab in a frame, may look a moment too late
+// to hear either. This script stands before the lab's own, which waits for the whole page.
+if (globalThis.top !== globalThis.self) {
+  const errors = (globalThis.labErrors = []), { error } = console;
+  addEventListener("error", (e) => errors.push(String(e.message ?? `${e.target?.src ?? e.target?.href} did not load`)), true);
+  addEventListener("unhandledrejection", (e) => errors.push(String(e.reason?.message ?? e.reason)));
+  console.error = (...words) => (errors.push(words.map(String).join(" ")), error.apply(console, words));
+}
+{
+  const { all, [document.documentElement.dataset.kit]: own = [] } = JSON.parse(document.currentScript.dataset.lines);
+  const LINES = [...own, ...all];
+  const SOON = 500; // ms that a lab may take before anything is said
+  const LONG = 2200; // ms that a line stays
+  const make = (tag, className, parent) => parent.appendChild(Object.assign(document.createElement(tag), { className }));
+  let box = null, bar, told, fun, drawn = null, ready = false;
+  let k = Math.floor(Math.random() * LINES.length);
+  const began = performance.now();
+  /** How many of the files that the page names for its lab are here, and how many there are. */
+  const files = () => {
+    const here = new Set(performance.getEntriesByType("resource").filter((it) => it.responseEnd > 0).map((it) => it.name));
+    const need = [...document.querySelectorAll('link[rel="modulepreload"]')].map((it) => it.href);
+    return [need.filter((it) => here.has(it)).length, need.length];
+  };
+  const show = () => {
+    if (!box) {
+      box = make("div", "lab-loading", document.body);
+      fun = make("p", "fun", box);
+      fun.setAttribute("aria-hidden", "true");
+      bar = make("progress", "", box);
+      bar.setAttribute("aria-label", "The lab is on its way");
+      told = make("small", "", box);
+    }
+    const [n, of] = files();
+    // Two thirds are the files, and what is left is the start of the lab and its first picture.
+    bar.value = ready ? 0.85 : of ? (0.66 * n) / of : 0;
+    told.textContent = ready ? "Working out the first picture" : n < of ? `${n} of ${of} files are here` : "Starting the lab";
+    const lines = (document.documentElement?.dataset?.motion ?? (matchMedia("(prefers-reduced-motion: reduce)").matches && "less")) === "less" ? 0 : Math.floor((performance.now() - began) / LONG);
+    fun.textContent = `${LINES[(k + lines) % LINES.length]}…`;
+    const { left, top, width, height } = (document.querySelector(".demo .stage") ?? document.querySelector(".demo") ?? document.body).getBoundingClientRect();
+    const seen = [Math.max(top, 0), Math.min(top + height, innerHeight)];
+    box.style.left = `${left + width / 2}px`;
+    box.style.top = `${seen[1] - seen[0] > 80 ? (seen[0] + seen[1]) / 2 : innerHeight / 2}px`;
+  };
+  const end = () => {
+    clearInterval(look);
+    box?.remove();
+    box = null;
+  };
+  const failed = () => document.querySelector(".failed:not([hidden])");
+  const look = setInterval(() => {
+    if (failed() || drawn?.()) end();
+    else if (performance.now() - began > SOON) show();
+  }, 100);
+  addEventListener("lab-ready", ({ detail }) => {
+    ready = true;
+    globalThis.labReady = detail ?? {};
+    drawn = detail?.drawn;
+    if (!drawn || drawn()) end();
+  });
+}
+</script>
+<script type="module" src="./lab/digits/lab.js"></script>
 </body>
 </html>

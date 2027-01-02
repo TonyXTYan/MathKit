@@ -1,8 +1,8 @@
-import { DigitEditor, DigitLearner, countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots } from '../../js/probability/index.js?v=dd2647f07f';
-import { DIGITS, begun, placed } from './hand.js?v=dd2647f07f';
-import { hoverHelp } from './help.js?v=dd2647f07f';
-import { INPUTS, length, passAt, running, stops } from './pass.js?v=dd2647f07f';
-import { SURE, TRIES } from './tries.js?v=dd2647f07f';
+import { DigitEditor, DigitLearner, countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots } from '../../js/probability/index.js';
+import { DIGITS, begun, placed } from './hand.js';
+import { hoverHelp } from './help.js';
+import { INPUTS, length, passAt, running, stops } from './pass.js';
+import { SURE, TRIES } from './tries.js';
 
 const byId = id => document.getElementById(id);
 const demo = document.querySelector('.demo');
@@ -13,7 +13,7 @@ const PRACTICE = 1000; // the first scans are for practice, and the other 797 ar
 const ENOUGH = 20000; // steps, after which learning stops by itself
 const KEPT = 60; // states that Undo goes back to
 
-const file = name => fetch(new URL(`../../data/digits/${name}`, import.meta.url)).then(it => { if (!it.ok) throw new Error(`${name} did not come`); return it.text(); });
+const file = name => fetch(new URL(`../../data/digits/${name.replace(/\.\w+$/, '.csv')}`, import.meta.url)).then(it => { if (!it.ok) throw new Error(`${name} did not come`); return it.text(); });
 let trained, scans, ready = false;
 
 // ---- what the lab is doing ----
@@ -307,7 +307,7 @@ function drawInside(at) {
   silence.hidden = mode === 'learn' || !first || !two();
   setText('silence', off ? 'Switch it on' : 'Switch it off');
   silence.setAttribute('aria-pressed', off);
-  map.setAttribute('aria-label', `What neuron ${row + 1} finds in each of the 64 cells, or looks for there`);
+  map.setAttribute('aria-label', `What ${two() ? `hidden neuron ${row + 1}` : `the answer ${row}`} ${mode === 'learn' || shows === 'seeks' ? 'looks for' : 'finds'} in each of the 64 cells`);
   sumPlot.setAttribute('aria-label', `The sum grows from the bias, ${nice(bias[row])}, over its ${count} parts to ${nice(z)}`);
 }
 
@@ -381,7 +381,7 @@ function speak(at) {
     else if (before) why += before.prediction === best ? ` The network as it was trained says ${best} too. The marks on the bars are its shares.` : ` As it was trained, the network says ${before.prediction}. The marks on the bars are its shares.`;
     else {
       const [right, all] = SURE[now.net][Math.min(9, Math.floor(top * 10))];
-      if (all >= 20) why += ` Of the ${all} test scans that it was about this sure of, it got ${right} right. Nobody has counted that for drawings like yours.`;
+      if (all >= 20) why += ` Of the ${all} test scans that it was about this sure of, it got ${right} right.${truth === null ? ' Nobody has counted that for drawings like yours.' : ''}`;
     }
     said = [sure, why];
   }

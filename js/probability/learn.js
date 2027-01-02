@@ -1,6 +1,6 @@
 // A digit network that learns, fast enough to be watched: the same gradient as digitBatchGradient, which the tests hold it to, in plain sums. That one is the
 // reference and keeps every sum exact to the last place. This one rounds as ordinary code does and is some hundred times faster.
-import { digitModel } from './digits.js?v=dd2647f07f';
+import { digitModel } from './digits.js';
 
 const INPUTS = 64, CLASSES = 10;
 
