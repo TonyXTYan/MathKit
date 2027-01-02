@@ -354,7 +354,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
   new ResizeObserver(() => draw()).observe(byId('lesson'));
 
   return {
-    draw, go,
+    draw, go, toTop,
     get step() { return step; },
     begin(its, first) { scans = its; practice = its.slice(0, first); test = its.slice(first); },
     rest() { practising = false; shown = ''; },

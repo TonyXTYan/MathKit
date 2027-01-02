@@ -673,9 +673,9 @@ function turnTo(next) {
   }
   think();
 }
-for (const button of demo.querySelectorAll('.tabs [data-mode]')) button.onclick = () => turnTo(button.dataset.mode);
+for (const button of demo.querySelectorAll('.tabs [data-mode]')) button.onclick = () => { turnTo(button.dataset.mode); if (mode === 'tutorial') lesson.toTop(); };
 const lesson = tutorial({ sheet, grey, still, colour: () => colour, leave: () => turnTo('learn') });
-byId('begin').onclick = () => { turnTo('tutorial'); lesson.go(0); };
+byId('begin').onclick = () => { turnTo('tutorial'); lesson.go(0); lesson.toTop(); };
 byId('train').onclick = () => {
   if (learning) { learning = false; draw(); return; }
   if (learner.steps >= ENOUGH) newLearner();
