@@ -79,3 +79,11 @@ test('the digits that write themselves are read right from their last stroke, an
     assert.ok(begun(strokes, 0.3).flat().length < strokes.flat().length);
   }
 });
+
+test('the strip of 64 numbers takes the height of its row and never makes it', () => {
+  const rules = [...read('labs/digits/lab.html').matchAll(/\.net > #strip \{([^}]*)\}/g)].map(it => it[1]);
+  assert.equal(rules.length, 2);
+  assert.match(rules[0], /(^|[ ;])height: 0;/); // with 100% the page grew without end wherever a pixel isn't a whole number of dots
+  assert.match(rules[0], /min-height: 100%;/);
+  assert.match(rules[1], /(^|[ ;])height: 10px; min-height: 0;/);
+});
