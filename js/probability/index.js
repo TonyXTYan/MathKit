@@ -1,5 +1,5 @@
-export { gaussianMeanLikelihood, gaussianMeanFit, poissonMeanLikelihood, poissonMeanFit } from './inference.js?v=a3930a338a';
-export * from './softmax.js?v=a3930a338a';
-export * from './digits.js?v=a3930a338a';
-export * from './ink.js?v=a3930a338a';
-export * from './learn.js?v=a3930a338a';
+export { gaussianMeanLikelihood, gaussianMeanFit, poissonMeanLikelihood, poissonMeanFit } from './inference.js?v=b97ab1b837';
+export * from './softmax.js?v=b97ab1b837';
+export * from './digits.js?v=b97ab1b837';
+export * from './ink.js?v=b97ab1b837';
+export * from './learn.js?v=b97ab1b837';

@@ -1,12 +1,12 @@
-import { DigitEditor, DigitLearner, countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots } from '../../js/probability/index.js?v=a3930a338a';
-import { DIGITS, begun, placed } from './hand.js?v=a3930a338a';
-import { hoverHelp } from './help.js?v=a3930a338a';
-import { INPUTS, length, passAt, running, stops } from './pass.js?v=a3930a338a';
-import { SURE, TRIES } from './tries.js?v=a3930a338a';
+import { DigitEditor, DigitLearner, countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots } from '../../js/probability/index.js?v=b97ab1b837';
+import { DIGITS, begun, placed } from './hand.js?v=b97ab1b837';
+import { hoverHelp } from './help.js?v=b97ab1b837';
+import { INPUTS, length, passAt, running, stops } from './pass.js?v=b97ab1b837';
+import { SURE, TRIES } from './tries.js?v=b97ab1b837';
 
 const byId = id => document.getElementById(id);
 const demo = document.querySelector('.demo');
-const [pad, seen, links, map, sumPlot, curve, time] = ['pad', 'seen', 'links', 'map', 'sum', 'curve', 'time'].map(byId);
+const [pad, seen, strip, links, map, sumPlot, curve, time] = ['pad', 'seen', 'strip', 'links', 'map', 'sum', 'curve', 'time'].map(byId);
 const query = new URLSearchParams(location.search);
 const PEN = 0.08; // the width of the pen, against the side of the pad
 const PRACTICE = 1000; // the first scans are for practice, and the other 797 are never practised on
@@ -121,6 +121,20 @@ function drawSeen(at) {
   if (document.activeElement === seen && seen.matches(':focus-visible')) ring(cursor, colour.ink, 2.5);
 }
 
+/** The same 64 numbers in one line, as the network has them: it doesn't know which cells are neighbours. */
+function drawStrip(at) {
+  const { c, width, height } = sheet(strip), across = width > height, size = (across ? width : height) / INPUTS;
+  cells.forEach((a, i) => { c.fillStyle = css(grey(a)); if (across) c.fillRect(i * size, 0, size + 0.3, height); else c.fillRect(0, i * size, width, size + 0.3); });
+  c.strokeStyle = colour.edge;
+  c.lineWidth = 1;
+  c.strokeRect(0.5, 0.5, width - 1, height - 1);
+  if (at.phase === 'weigh' && !at.done && at.n < INPUTS) {
+    c.strokeStyle = colour.for;
+    c.lineWidth = 2;
+    if (across) c.strokeRect(at.n * size - 1, 1, size + 2, height - 2); else c.strokeRect(1, at.n * size - 1, width - 2, size + 2);
+  }
+}
+
 /** What the map of a neuron of the first layer shows in cell k, at this moment of the way: [value, the value with the whole colour]. */
 function inMap(row, k, at) {
   const w = model[0].weights[row][k];
@@ -176,13 +190,13 @@ function drawAnswers(at) {
 let places = null;
 function measure() {
   const net = links.parentElement.getBoundingClientRect(), of = it => { const r = it.getBoundingClientRect(); return { x: r.left - net.left, y: r.top - net.top, w: r.width, h: r.height }; };
-  places = { seen: of(seen), tiles: [...byId('hidden').children].map(it => of(it.querySelector('canvas'))), answers: [...byId('answers').children].map(of) };
+  places = { strip: of(strip), tiles: [...byId('hidden').children].map(it => of(it.querySelector('canvas'))), answers: [...byId('answers').children].map(of) };
   places.tall = places.tiles.length > 0 && places.answers[0].y > places.tiles.at(-1).y; // one under the other, on a phone
 }
 function drawLinks(at) {
   const { c } = sheet(links);
   if (!places) measure();
-  const { seen: from, tiles, answers, tall } = places, x = forward.layers[0].input, size = from.w / 8;
+  const { strip: from, tiles, answers, tall } = places, x = forward.layers[0].input, start = k => tall ? [from.x + (k + 0.5) / INPUTS * from.w, from.y + from.h] : [from.x + from.w, from.y + (k + 0.5) / INPUTS * from.h];
   const line = (ax, ay, bx, by, value, full, strong) => {
     const s = Math.min(1, Math.abs(value) / full);
     if (s < 0.04 && !strong) return;
@@ -202,7 +216,7 @@ function drawLinks(at) {
       if (!x[k]) continue;
       const value = model[0].weights[row][k] * x[k], fresh = newest && k >= reach - 3;
       if (!strong && !fresh && Math.abs(value) < 0.35) continue;
-      line(from.x + (k % 8 + 0.5) * size, from.y + (Math.floor(k / 8) + 0.5) * size, tall ? to.x + to.w / 2 : to.x, tall ? to.y : to.y + to.h / 2, fresh ? value * 2 : value, strong ? 1.6 : fresh ? 1.2 : 3, strong);
+      line(...start(k), tall ? to.x + to.w / 2 : to.x, tall ? to.y : to.y + to.h / 2, fresh ? value * 2 : value, strong ? 1.6 : fresh ? 1.2 : 3, strong);
     }
   });
   const best = forward.prediction, into = (i, side) => tall ? [answers[i].x + answers[i].w / 2, answers[i].y] : [answers[i].x + side, answers[i].y + answers[i].h / 2];
@@ -383,6 +397,7 @@ function draw() {
   if (!places) measure();
   drawPad();
   drawSeen(at);
+  drawStrip(at);
   drawTiles(at);
   drawAnswers(at);
   drawLinks(at);
@@ -460,7 +475,7 @@ function write(passed) {
   const [digit, way] = SCRIPT[show.i % SCRIPT.length], strokes = DIGITS[digit][way];
   if (show.t < 1.8) {
     settle();
-    now = { ...PLAIN, strokes: placed(begun(strokes, Math.max(0.02, show.t / 1.6)), 0.8, 0.1, 0.1) };
+    now = { ...PLAIN, strokes: placed(begun(strokes, Math.max(0.02, show.t / 1.6)), 0.76, 0.12, 0.04) };
     think();
   } else if (!show.through) {
     show.through = true;
