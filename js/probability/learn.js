@@ -102,6 +102,12 @@ export class DigitLearner {
     return used;
   }
 
+  /** The digit that it reads in each of `scans`. */
+  answers(scans) {
+    const h = new Float64Array(this.#hidden), p = new Float64Array(CLASSES);
+    return scans.map(({ cells }) => { this.#run(cells.map(a => a / 16), h, p); return p.indexOf(Math.max(...p)); });
+  }
+
   /** How it does on `scans`: the share it gets right, and the mean loss, −ln of the chance that it gives the right digit. */
   check(scans) {
     const h = new Float64Array(this.#hidden), p = new Float64Array(CLASSES);

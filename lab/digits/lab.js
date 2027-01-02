@@ -3,6 +3,8 @@ import { DIGITS, begun, placed } from './hand.js';
 import { hoverHelp } from './help.js';
 import { INPUTS, length, passAt, running, stops } from './pass.js';
 import { SURE, TRIES } from './tries.js';
+import { a as one } from './lessons.js';
+import { tutorial } from './tutorial.js';
 
 const byId = id => document.getElementById(id);
 const demo = document.querySelector('.demo');
@@ -373,10 +375,10 @@ function speak(at) {
   } else if (!cells.some(Boolean)) {
     said = ['Draw a digit', `With an empty box the network still has to give one of its ten answers. All it has are its biases, and it says ${best}.`];
   } else {
-    const sure = top > 0.9 ? `It reads a ${best}` : top > 0.5 ? `Perhaps a ${best}` : 'It can’t decide';
+    const sure = top > 0.9 ? `It reads ${one(best)}` : top > 0.5 ? `Perhaps ${one(best)}` : 'It can’t decide';
     const truth = now.scan !== null && mode === 'read' ? scans[now.scan].digit : null;
     let why = `The ${best} gets ${percent(top)}% of the shares and the ${order[1]} comes next with ${percent(shares[order[1]])}%.`.replace('<1%', 'less than 1%').replace('>99%', 'more than 99%');
-    if (truth !== null) why += truth === best ? ` The writer meant a ${truth}.` : ` But the writer meant a ${truth}.`;
+    if (truth !== null) why += truth === best ? ` The writer meant ${one(truth)}.` : ` But the writer meant ${one(truth)}.`;
     if (mode === 'learn') why += ` This is your own network, after ${learner.steps.toLocaleString('en-GB')} step${learner.steps === 1 ? '' : 's'}.`;
     else if (before) why += before.prediction === best ? ` The network as it was trained says ${best} too. The marks on the bars are its shares.` : ` As it was trained, the network says ${before.prediction}. The marks on the bars are its shares.`;
     else {
@@ -395,6 +397,11 @@ function draw() {
   if (!ready) return;
   const end = length(model.length), at = passAt(model, forward, Math.min(clock, end));
   demo.dataset.mode = mode;
+  if (mode === 'tutorial') {
+    for (const button of demo.querySelectorAll('.tabs [data-mode]')) button.setAttribute('aria-pressed', button.dataset.mode === mode);
+    lesson.draw();
+    return;
+  }
   tiles();
   if (!places) measure();
   drawPad();
@@ -422,7 +429,7 @@ function draw() {
   rate.value = Math.log10(setup.rate);
   rate.closest('.control').querySelector('output').value = setup.rate.toPrecision(2).replace(/0+$/, '').replace(/\.$/, '');
   byId('seed').value = `number ${setup.seed}`;
-  pad.setAttribute('aria-label', now.scan !== null ? `A scan of a ${scans[now.scan].digit}` : now.strokes.length ? 'Your drawing' : 'An empty box to draw a digit in');
+  pad.setAttribute('aria-label', now.scan !== null ? `A scan of ${one(scans[now.scan].digit)}` : now.strokes.length ? 'Your drawing' : 'An empty box to draw a digit in');
   seen.setAttribute('aria-label', `The 64 numbers, 8 rows of 8. Row ${Math.floor(cursor / 8) + 1}, column ${cursor % 8 + 1} has ${cells[cursor]} of 16. Arrow keys move, space fills or empties, plus and minus change it by one.`);
   byId('hint').hidden = !(show && !show.still) && (now.strokes.length > 0 || now.cells !== null);
 }
@@ -650,10 +657,12 @@ for (const button of demo.querySelectorAll('[data-speed]')) button.onclick = () 
 for (const button of demo.querySelectorAll('[data-shows]')) button.onclick = () => { shows = button.dataset.shows; draw(); };
 for (const button of demo.querySelectorAll('button[data-net]')) button.onclick = () => { takeOver(); settle(); if (now.net !== button.dataset.net) set({ net: button.dataset.net, edits: [], held: [] }); };
 
-for (const button of demo.querySelectorAll('.tabs [data-mode]')) button.onclick = () => {
+function turnTo(next) {
   takeOver();
   settle();
-  mode = button.dataset.mode;
+  lesson.rest();
+  mode = next;
+  places = null; // the network had no place while the tutorial stood there
   learning = false;
   if (mode === 'learn') {
     now = { ...now, held: [], edits: [] };
@@ -663,7 +672,10 @@ for (const button of demo.querySelectorAll('.tabs [data-mode]')) button.onclick 
     if (!cells.some(Boolean)) now = { ...now, strokes: DIGITS[3][0], cells: null, scan: null };
   }
   think();
-};
+}
+for (const button of demo.querySelectorAll('.tabs [data-mode]')) button.onclick = () => turnTo(button.dataset.mode);
+const lesson = tutorial({ sheet, grey, still, colour: () => colour, leave: () => turnTo('learn') });
+byId('begin').onclick = () => { turnTo('tutorial'); lesson.go(0); };
 byId('train').onclick = () => {
   if (learning) { learning = false; draw(); return; }
   if (learner.steps >= ENOUGH) newLearner();
@@ -714,6 +726,7 @@ hoverHelp(byId('panel'), byId('tip'), key => HELP[key]);
 const MARKS = '0123456789abcdefg';
 function link() {
   const it = new URLSearchParams();
+  if (mode === 'tutorial') return new URLSearchParams({ mode, step: lesson.step + 1 }).toString();
   if (mode === 'learn') {
     it.set('mode', 'learn');
     for (const [key, value] of Object.entries(setup)) it.set(key, key === 'rate' ? value.toPrecision(3) : String(value));
@@ -725,7 +738,7 @@ function link() {
   it.set('neuron', `${chosen.layer}.${chosen.row}`);
   return it.toString();
 }
-const why = () => now.edits.length > 40 ? 'A link can’t hold so many changed numbers' : '';
+const why = () => mode !== 'tutorial' && now.edits.length > 40 ? 'A link can’t hold so many changed numbers' : '';
 /** The state in an address. What makes no sense is left out. */
 function read() {
   const next = { ...PLAIN }, whole = (text, low, high) => /^\d{1,10}$/.test(text ?? '') && Number(text) >= low && Number(text) <= high ? Number(text) : null;
@@ -765,8 +778,13 @@ new ResizeObserver(() => draw()).observe(byId('panel'));
 Promise.all([file('mlp.tsv'), file('linear.tsv'), file('scans.txt')]).then(([mlp, linear, all]) => {
   trained = { mlp: parseDigitModel(mlp), linear: parseDigitModel(linear) };
   scans = readScans(all);
+  lesson.begin(scans, PRACTICE);
   ready = true;
-  if (!read()) {
+  if (query.get('mode') === 'tutorial') {
+    mode = 'tutorial';
+    now = { ...PLAIN, strokes: DIGITS[3][0] };
+    lesson.go(Number(query.get('step')) - 1);
+  } else if (!read()) {
     if (still()) now = { ...PLAIN, strokes: DIGITS[3][0] };
     else show = { t: 0, i: 0 };
   }
