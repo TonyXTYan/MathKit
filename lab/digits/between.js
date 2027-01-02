@@ -9,13 +9,13 @@ export const PARTS = [
     tells: 'Here are just two cells, each empty or full. The neuron should say yes when exactly one of them is full. Pull its two weights and its bias. Can you get all four cases right?',
   }, {
     name: 'Two neurons in between',
-    tells: 'Now two neurons stand between the cells and the answer. Both add up the two cells, but the second starts from −1, so it only speaks up when both are full. The answer takes the first, less twice the second.',
+    tells: 'Now two neurons stand between the cells and the answer. Both add up the two cells, but the second starts from −1, so it only speaks up when both are full. The answer takes the first, less twice the second, with a bias of −0.5.',
   }, {
     name: 'Odd or even?',
     tells: 'The same happens with real scans. Is the digit odd or even? An odd one may be a 1, a 3 or a 7, and those don’t share one shape. Let one neuron practise on that question, and then a network with 20 neurons in between.',
   }, {
     name: 'What each one picks up',
-    tells: 'These are the 20 hidden neurons of the network from chapter 1. Nobody told them what to look for. Press one to see which digits make it speak up, and the scans that it answers to most strongly.',
+    tells: 'These are the 20 hidden neurons of the network from chapter 1. Nobody told them what to look for, and their maps still have some of the random start in them. Press one to see which digits make it speak up, and the scans that it answers to most strongly.',
   }, {
     name: 'The answers add up votes',
     tells: 'Each of the ten answers is a neuron too. Its 64 cells are now the 20 hidden neurons: it gives each of them a weight, and adds up what they pass on. So every hidden neuron votes for some answers and against others. Choose an answer to see its votes.',
@@ -31,6 +31,16 @@ export const CASES = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => ({ a, b, y
 export function pair({ a, b }, second = true) {
   const first = Math.max(0, a + b), other = second ? Math.max(0, a + b - 1) : 0;
   return { first, other, sum: first - 2 * other - 0.5 };
+}
+/** The part of a square where `sum`, which changes evenly over it, is above nought: its corners, in order. */
+export function side(sum, low, high) {
+  const corners = [[low, low], [high, low], [high, high], [low, high]], out = [];
+  corners.forEach((p, i) => {
+    const q = corners[(i + 1) % 4], a = sum(...p), b = sum(...q);
+    if (a > 0) out.push(p);
+    if (a > 0 !== b > 0) { const s = a / (a - b); out.push([p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s]); }
+  });
+  return out;
 }
 const parity = scans => scans.map(({ cells, digit }) => ({ cells, digit: digit % 2 }));
 /** Odd or even: what one neuron makes of it, or a network with 20 in between, after the same number of steps. `said` has true for odd. */
@@ -65,11 +75,16 @@ export function between({ practice, test, colour, draw, button, slider, words, b
   const plane = (title, sum, where, [low, high], [across, up]) => ({
     title, min: 230, max: 280, high: w => w,
     draw(c, x, y, w) {
-      const left = x + 28, size = w - 34, top = y + 4, X = v => left + (v - low) / (high - low) * size, Y = v => top + size - (v - low) / (high - low) * size, fine = 46;
+      const left = x + 28, size = w - 34, top = y + 4, X = v => left + (v - low) / (high - low) * size, Y = v => top + size - (v - low) / (high - low) * size;
       fill(c, colour().well, left, top, size, size);
-      c.globalAlpha = 0.3;
-      for (let i = 0; i < fine; i++) for (let j = 0; j < fine; j++) { const s = size / fine; if (sum(low + (i + 0.5) / fine * (high - low), low + (j + 0.5) / fine * (high - low)) > 0) fill(c, colour().for, left + i * s, top + size - (j + 1) * s, s + 0.4, s + 0.4); }
-      c.globalAlpha = 1;
+      const edge = side(sum, low, high);
+      if (edge.length) {
+        Object.assign(c, { globalAlpha: 0.3, fillStyle: colour().for });
+        c.beginPath();
+        edge.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](X(a), Y(b)));
+        c.fill();
+        c.globalAlpha = 1;
+      }
       for (const it of CASES) {
         const [px, py] = [X(where(it)[0]), Y(where(it)[1])];
         dot(c, px, py, 9, colour().ink);
@@ -133,7 +148,7 @@ export function between({ practice, test, colour, draw, button, slider, words, b
     ];
     if (step === 1) return [
       table('The four cases', [['first', it => String(pair(it, second).first)], ['second', it => second ? String(pair(it).other) : 'gone'], ['answer’s sum', it => nice(pair(it, second).sum, 1)], ['says', it => pair(it, second).sum > 0 ? 'yes' : 'no']], it => pair(it, second).sum > 0 === it.yes),
-      plane('What the answer sees', (a, b) => a - 2 * b - 0.5, it => [pair(it, second).first, pair(it, second).other], [-0.4, 2.4], ['first neuron', 'second neuron']),
+      plane('What the answer sees, shaded for yes', (a, b) => a - 2 * b - 0.5, it => [pair(it, second).first, pair(it, second).other], [-0.4, 2.4], ['first neuron', 'second neuron']),
     ];
     if (step === 2) {
       if (!asked) return [gallery('Some of the examples', practice.slice(0, 20), it => it.digit % 2 ? 'odd' : 'even')];
@@ -145,7 +160,7 @@ export function between({ practice, test, colour, draw, button, slider, words, b
     }
     if (step === 3) return [
       tiles('Their weights', { ring: chosen, press: (x, y, w) => { chosen = tileAt(x, y, w); looked = true; draw(); } }),
-      { title: `What neuron ${chosen + 1} passes on for each digit, on average`, lines: 1, min: 280, max: 420, high: 180, draw: (c, x, y, w, h) => bars(c, means[chosen], x, y, w, h, { names: digits.map(String), low: 0, high: Math.max(0.5, ...means[chosen]), tell: v => v >= 0.05 ? nice(v, 1) : '' }) },
+      { title: `What neuron ${chosen + 1} passes on, on average`, min: 280, max: 420, high: 180, draw: (c, x, y, w, h) => bars(c, means[chosen], x, y, w, h, { names: digits.map(String), low: 0, high: Math.max(0.5, ...means[chosen]), tell: v => v >= 0.05 ? nice(v, 1) : '' }) },
       gallery(most().length ? 'The scans that it answers to most strongly' : 'No scan makes it speak up', most()),
     ];
     if (step === 4) {
@@ -153,20 +168,20 @@ export function between({ practice, test, colour, draw, button, slider, words, b
       return [
         { title: 'The scan', min: 110, max: 170, high: w => w, draw: (c, x, y, w) => cells(c, practice[shown].cells, x, y, w) },
         { title: `The votes of the 20 neurons on the answer ${answer}`, min: 290, high: 210, draw: (c, x, y, w, h) => bars(c, its, x, y, w, h, { names: its.map((_, j) => j % 2 && w < 420 ? '' : String(j + 1)), low: Math.min(-1, ...its), high: Math.max(1, ...its) }) },
-        { title: 'What all ten answers come to', anew: false, min: 290, high: 210, press: (x, y, w) => { answer = Math.min(9, Math.floor(x / w * 10)); voted = true; draw(); }, draw: (c, x, y, w, h) => bars(c, logits, x, y, w, h, { names: digits.map(String), mark: answer, paint: i => i === prediction ? colour().accent : colour().soft, tell: v => nice(v, 0) }) },
+        { title: 'What all ten answers come to', min: 290, high: 210, press: (x, y, w) => { answer = Math.min(9, Math.floor(x / w * 10)); voted = true; draw(); }, draw: (c, x, y, w, h) => bars(c, logits, x, y, w, h, { names: digits.map(String), mark: answer, paint: i => i === prediction ? colour().accent : colour().soft, tell: v => nice(v, 0) }) },
       ];
     }
     const { each } = exam();
     return [
       tiles('Press one to switch it off or on', { ring: at, dim: off, press: (x, y, w) => toggle(tileAt(x, y, w)) }),
-      { title: 'The share of each digit that it reads', min: 290, max: 460, high: 210, draw: (c, x, y, w, h) => bars(c, each, x, y, w, h, { low: 0, high: 1, names: digits.map(String), paint: () => colour().soft, tell: v => percent(Math.round(v * 1000), 1000).replace('%', '') }) },
+      { title: 'How much of each digit it reads, in per cent', min: 290, max: 460, high: 210, draw: (c, x, y, w, h) => bars(c, each, x, y, w, h, { low: 0, high: 1, names: digits.map(String), paint: () => colour().soft, tell: v => percent(Math.round(v * 1000), 1000).replace('%', '') }) },
     ];
   }
 
   function came() {
     if (step === 0) {
       const its = CASES.map(own_), good = solved();
-      if (!pulled) return '';
+      if (!pulled) return 'Full dots should lie in the shade, and empty ones outside it.';
       return `${good} of 4 are right.${good === 3 ? ` That is the most there is. The sums of the two cases that should be yes come to ${nice(its[1] + its[2])} together, and those of the other two come to ${nice(its[0] + its[3])}. They are always the same. So they can’t both be above nought on one side and not on the other, whatever you pull. One straight line can’t part the full dots from the empty ones.` : ' Full dots should lie in the shade, and empty ones outside it.'}`;
     }
     if (step === 1) return second
@@ -201,7 +216,7 @@ export function between({ practice, test, colour, draw, button, slider, words, b
     () => [button('One neuron', () => ask('one'), { on: asked === 'one' }), button('20 in between', () => ask('twenty'), { on: asked === 'twenty' })],
     () => [button('Previous neuron', () => { chosen = (chosen + 19) % 20; looked = true; draw(); }), button('Next neuron', () => { chosen = (chosen + 1) % 20; looked = true; draw(); })],
     () => [words('The answer'), ...digits.map(d => button(d, () => { answer = d; voted = true; draw(); }, { digit: true, on: d === answer })), button('Another scan', () => { shown = Math.floor(Math.random() * practice.length); answer = passed[shown].prediction; draw(); })],
-    () => off.size ? [button('Switch them all on', () => { off = new Set(); draw(); })] : [],
+    () => [Object.assign(button('Switch them all on', () => { off = new Set(); draw(); }), { disabled: !off.size })],
   ][step]();
 
   return {

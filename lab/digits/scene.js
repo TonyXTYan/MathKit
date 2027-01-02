@@ -11,7 +11,7 @@ export function flow(boxes, width, gap = 24, under = 22) {
   let line = [], used = 0;
   for (const box of boxes) {
     const min = Math.min(box.min, width);
-    if (line.length && (used + gap + min > width || box.anew)) { lines.push(line); line = []; used = 0; }
+    if (line.length && (used + gap + min > width)) { lines.push(line); line = []; used = 0; }
     used += min + (line.length ? gap : 0);
     line.push({ box, w: min, most: Math.min(box.max ?? width, width) });
   }
@@ -26,7 +26,7 @@ export function flow(boxes, width, gap = 24, under = 22) {
     }
     let x = 0, low = 0;
     for (const { box, w } of its) {
-      const h = typeof box.high === 'function' ? box.high(w) : box.high, head = box.title ? 20 * (box.lines ?? 1) + 4 : 0;
+      const h = typeof box.high === 'function' ? box.high(w) : box.high, head = box.title ? 24 : 0;
       places.push({ box, x, y: y + head, w, h, head });
       x += w + gap;
       low = Math.max(low, head + h);
@@ -117,7 +117,7 @@ export function picture(canvas, { sheet, colour }, brush) {
     canvas.style.height = `${all.height}px`;
     const { c } = sheet(canvas, all.height);
     for (const { box, x, y, w, h, head } of places) {
-      if (box.title) [box.title].flat().forEach((words, i) => brush.text(c, words, x, y - head + 9 + 20 * i, { paint: i ? colour().soft : colour().text, most: w }));
+      if (box.title) brush.text(c, box.title, x, y - head + 9, { paint: colour().text, most: w });
       box.draw(c, x, y, w, h);
     }
   };

@@ -1,7 +1,7 @@
 // The second chapter of the tutorial, on one neuron: what it says, what it works out, and its pictures.
 import { NeuronLearner, digitForward } from '../../js/probability/index.js';
-import { a as one, average, number, network, right } from './lessons.js';
-import { cellOf, nice, signedNice, walk } from './scene.js';
+import { a as one, average, number, network } from './lessons.js';
+import { cellOf, nice, walk } from './scene.js';
 
 export const STEPS = 300; // of practice for one neuron
 export const PAIRS = [[0, 1], [4, 9], [1, 7], [3, 8]];
@@ -66,7 +66,7 @@ export function neuron({ practice, still, colour, wake, draw, button, slider, wo
     draw(c, x, y, w, h) {
       const all = [...above, ...below], far = Math.max(2, ...all.map(Math.abs)) * 1.04, bins = Math.max(20, Math.round(w / 9)) | 1, wide = w / bins, mid = y + h / 2 - 4;
       const count = its => { const out = new Array(bins).fill(0); for (const s of its) out[Math.min(bins - 1, Math.floor((s + far) / (2 * far) * bins))]++; return out; };
-      const [up, down] = [count(above), count(below)], room = h / 2 - 34, most = Math.max(1, ...up, ...down), X = s => x + (s + far) / (2 * far) * w;
+      const [up, down] = [count(above), count(below)], room = h / 2 - 48, most = Math.max(1, ...up, ...down), X = s => x + (s + far) / (2 * far) * w;
       fill(c, colour().well, x, y, w, h - 22);
       for (const [its, dir, good, scale] of [[up, -1, 1, even ? Math.max(1, ...up) : most], [down, 1, -1, even ? Math.max(1, ...down) : most]]) its.forEach((many, i) => {
         if (!many) return;

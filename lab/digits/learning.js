@@ -1,7 +1,7 @@
 // The fourth chapter of the tutorial, on one step of learning: what it says, what it works out, and its pictures.
 import { DigitLearner, digitBatchGradient, digitForward } from '../../js/probability/index.js';
-import { RATE, SEED, a as one, number, percent, practised, right } from './lessons.js';
-import { nice, signedNice } from './scene.js';
+import { RATE, SEED, a as one, number, practised, right } from './lessons.js';
+import { nice } from './scene.js';
 
 export const EARLY = 30;  // steps of practice before this chapter begins
 export const BATCH = 32;
@@ -53,20 +53,20 @@ export function learning({ practice, still, colour, wake, draw, button, slider, 
   const shares = (title, its, right_, more = {}) => ({ title, min: 270, max: 430, high: 200, draw: (c, x, y, w, h) => bars(c, its, x, y, w, h, { low: 0, high: 1, names: digits.map(String), mark: right_, paint: i => i === right_ ? colour().accent : colour().soft, tell: v => (100 * v).toFixed(0), ...more }) });
   const picture = (title, i, size = 170) => ({ title, min: 110, max: size, high: w => w, draw: (c, x, y, w) => cells(c, practice[i].cells, x, y, w) });
   /** A curve of the loss, with dots on it. */
-  const curve = (title, low, high, f, its, { foot, roof, slope, steps = 90 } = {}) => ({
+  const curve = (title, low, high, f, its, { foot, roof, base = 0, slope, steps = 90, ends = [low, high].map(v => nice(v, high - low > 3 ? 0 : 1)) } = {}) => ({
     title, min: 290, high: 250,
     draw(c, x, y, w, h) {
       const points = Array.from({ length: steps + 1 }, (_, i) => { const v = low + i / steps * (high - low); return [v, f(v)]; }), top = roof ?? Math.max(...points.map(p => p[1])) * 1.05;
-      const X = v => x + 40 + (v - low) / (high - low) * (w - 50), Y = v => y + h - 40 - Math.min(top, v) / top * (h - 52), unit = top > 3 ? 1 : 0.5;
+      const X = v => x + 40 + (v - low) / (high - low) * (w - 50), Y = v => y + h - 40 - (Math.min(top, v) - base) / (top - base) * (h - 52), unit = top > 3 ? 1 : 0.5;
       fill(c, colour().well, x + 40, y + 6, w - 50, h - 46);
-      for (let v = 0; v <= top; v += unit) { line(c, [[X(low), Y(v)], [X(high), Y(v)]]); text(c, nice(v, 1), x + 32, Y(v), { align: 'right' }); }
+      for (let v = base; v <= top; v += unit) { line(c, [[X(low), Y(v)], [X(high), Y(v)]]); text(c, nice(v, 1), x + 32, Y(v), { align: 'right' }); }
       c.save(); c.beginPath(); c.rect(x + 40, y, w - 50, h - 38); c.clip();
       line(c, points.map(([v, s]) => [X(v), s > top ? y - 5 : Y(s)]), { paint: colour().text, wide: 2.4 });
-      if (slope) { const [v, s, m] = slope, far = (high - low) * 0.13; line(c, [[X(v - far), Y(0) - (s - m * far) / top * (h - 52)], [X(v + far), Y(0) - (s + m * far) / top * (h - 52)]], { paint: colour().for, wide: 2.5 }); }
+      if (slope) { const [v, s, m] = slope, far = (high - low) * 0.13; line(c, [[X(v - far), Y(s - m * far)], [X(v + far), Y(s + m * far)]], { paint: colour().for, wide: 2.5 }); }
       for (const [v, s, main] of its) if (main) dot(c, X(v), Y(s), 7, colour().accent); else dot(c, X(v), Y(s), 4, colour().soft);
       c.restore();
-      text(c, nice(low, high - low > 3 ? 0 : 1), X(low), y + h - 24);
-      text(c, nice(high, high - low > 3 ? 0 : 1), X(high), y + h - 24, { align: 'right' });
+      text(c, ends[0], X(low), y + h - 24);
+      text(c, ends[1], X(high), y + h - 24, { align: 'right' });
       text(c, foot, X((low + high) / 2), y + h - 8, { align: 'center', paint: colour().text });
     },
   });
@@ -84,13 +84,13 @@ export function learning({ practice, still, colour, wake, draw, button, slider, 
       return [
         picture('The scan', scan),
         shares(`Its shares in per cent. The answer is ${digit}`, its, digit),
-        curve('The loss, by the share of the right answer', 0, 1, v => -Math.log(Math.max(v, 1e-4)), [[share, -Math.log(share), true]], { foot: 'share of the right answer', roof: 5 }),
+        curve('The loss, by the share of the right answer', 0, 1, v => -Math.log(Math.max(v, 1e-4)), [[share, -Math.log(share), true]], { foot: 'share of the right answer', roof: 5, ends: ['0%', '100%'] }),
       ];
     }
     if (step === 1) {
       const f = along('one', v => loss(withWeight(model, v), batch)), m = slopeOne();
       return [
-        curve('The loss over 32 scans, by this one weight', -3, 4, f, [[start, f(start), false], [weight, f(weight), true]], { foot: `weight from hidden neuron ${WEIGHT.column + 1} to the answer ${WEIGHT.row}`, slope: [weight, f(weight), m] }),
+        curve('The loss over 32 scans, by this one weight', -3, 4, f, [[start, f(start), false], [weight, f(weight), true]], { foot: `weight from hidden neuron ${WEIGHT.column + 1} to the answer ${WEIGHT.row}`, slope: [weight, f(weight), m], base: 0.5 }),
       ];
     }
     if (step === 2) {

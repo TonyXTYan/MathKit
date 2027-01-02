@@ -76,7 +76,7 @@ export function tutorial({ sheet, grey, signed, still, colour, leave }) {
         return it;
       }));
     }
-    [...byId('chapters').querySelectorAll('ol button')].forEach((it, i) => { if (i === step) it.setAttribute('aria-current', 'step'); else it.removeAttribute('aria-current'); });
+    [...byId('chapters').querySelectorAll(':scope ol button')].forEach((it, i) => { if (i === step) it.setAttribute('aria-current', 'step'); else it.removeAttribute('aria-current'); });
   }
 
   function go(to, next = chapter) {
