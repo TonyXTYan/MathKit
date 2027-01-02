@@ -4,6 +4,7 @@ import test from 'node:test';
 import { countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots, stableSoftmax } from '../../js/probability/index.js';
 import { DIGITS, begun } from '../../labs/digits/hand.js';
 import { length, passAt, phases, running, stops } from '../../labs/digits/pass.js';
+import { AMOUNTS, LONG, PARTS, average, counts, percent, practised, right, wall, without } from '../../labs/digits/lessons.js';
 import { SURE, TRIES } from '../../labs/digits/tries.js';
 
 const read = name => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
@@ -86,4 +87,65 @@ test('the strip of 64 numbers takes the height of its row and never makes it', (
   assert.match(rules[0], /(^|[ ;])height: 0;/); // with 100% the page grew without end wherever a pixel isn't a whole number of dots
   assert.match(rules[0], /min-height: 100%;/);
   assert.match(rules[1], /(^|[ ;])height: 10px; min-height: 0;/);
+});
+
+// ---- the tutorial ----
+
+const practice = scans.slice(0, 1000), test_ = scans.slice(1000);
+
+test('the tutorial says what is so of the two sets', () => {
+  assert.equal(test_.length, 797);
+  assert.deepEqual(scans.slice(0, 10).map(it => it.digit), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]); // ten scans are one of each digit
+  const many = counts(practice);
+  assert.equal(many.reduce((all, n) => all + n), 1000);
+  assert.ok(Math.min(...many) >= 95 && Math.max(...many) <= 104, String(many)); // a fair mix, which also fits two rows of the wall
+  const mean = average(practice.filter(it => it.digit === 1));
+  assert.ok(mean.length === 64 && mean[3 * 8 + 4] > 12 && mean[3 * 8] < 2); // ones are dark in the middle and white at the side
+  assert.equal(64 * 20 + 20 + 20 * 10 + 10, 1510);
+  assert.ok(PARTS[3].tells.includes('1,510') && PARTS[4].tells.includes('797'));
+});
+
+test('practice lifts a network from guessing to nearly all of its own scans, and fewer of the new ones', () => {
+  const before = practised(practice, 0), after = practised(practice, LONG);
+  assert.ok(right(before, practice) < 150);
+  assert.ok(right(after, practice) > 980);
+  assert.ok(right(after, test_) / 797 > 0.9 && right(after, test_) / 797 < right(after, practice) / 1000);
+});
+
+test('the guide gives the numbers of the tutorial as they are', () => {
+  const guide = read('docs/digit-network.md'), after = practised(practice, LONG), shares = AMOUNTS.map(n => percent(right(practised(practice.slice(0, n)), test_), 797));
+  assert.ok(guide.includes(`${right(after, practice)} of 1000 and ${right(after, test_)} of 797`));
+  assert.ok(guide.includes(`${shares.slice(0, 3).join(', ')} and ${shares[3]} of the test`), shares.join());
+  assert.ok(guide.includes(`between ${Math.min(...counts(practice))} and ${Math.max(...counts(practice))} examples`));
+});
+
+test('with more examples the gap between known and new scans gets smaller', () => {
+  const fresh = AMOUNTS.map(n => { const it = practised(practice.slice(0, n)); assert.equal(right(it, practice.slice(0, n)), n); return right(it, test_); });
+  for (let i = 1; i < fresh.length; i++) assert.ok(fresh[i] > fresh[i - 1], String(fresh));
+  assert.ok(fresh[0] / 797 > 0.5 && fresh[0] / 797 < 0.7 && fresh.at(-1) / 797 > 0.9);
+});
+
+test('a digit left out of practice is never read, and the others still are', () => {
+  for (let digit = 0; digit < 10; digit++) {
+    const it = without(digit, practice, test_);
+    assert.equal(it.read[digit], 0);
+    assert.equal(it.read.reduce((all, n) => all + n), it.all);
+    assert.ok(it.most !== digit && it.others / it.rest > 0.9, `${digit}: ${it.others} of ${it.rest}`);
+  }
+});
+
+test('every scan has a place of its own on the wall, in the row of its digit', () => {
+  for (const width of [320, 460, 700, 1100]) {
+    const ids = practice.map((_, i) => i), it = wall([{ title: 'One', ids, row: id => scans[id].digit }, { title: 'Two', ids: test_.map((_, i) => 1000 + i) }], width);
+    assert.equal(it.place.size, 1797);
+    assert.equal(new Set([...it.place.values()].map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`)).size, 1797);
+    for (const [x, y] of it.place.values()) assert.ok(x >= 26 && x + it.size <= width + 1e-6 && y >= 24 && y + it.size <= it.height + 1e-6);
+    assert.equal(it.names.length, 10);
+    const top = d => Math.min(...ids.filter(id => scans[id].digit === d).map(id => it.place.get(id)[1])), low = d => Math.max(...ids.filter(id => scans[id].digit === d).map(id => it.place.get(id)[1]));
+    for (let d = 1; d < 10; d++) assert.ok(top(d) > low(d - 1));
+  }
+});
+
+test('a share is 100% only of all, and 0% only of none', () => {
+  assert.deepEqual([percent(999, 1000), percent(1000, 1000), percent(1, 1000), percent(0, 1000), percent(735, 797)], ['99%', '100%', '1%', '0%', '92%']);
 });

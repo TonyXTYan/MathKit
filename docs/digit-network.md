@@ -75,6 +75,22 @@ w \leftarrow w - \eta \frac{\partial L}{\partial w}, \qquad \frac{\partial L}{\p
 
 The numbers depend on the random start. The same start always gives the same run.
 
+## The tutorial on the training set
+
+Under **Tutorial** the lab takes the same scans apart in seven short parts, each with something to press:
+
+1. **Examples with answers.** A training set is 1000 pictures, each with the digit that its writer meant.
+2. **What the network gets.** 64 numbers from 0 to 16. Try to read them yourself.
+3. **A fair mix.** Sorted, each digit has between 98 and 104 examples. All scans of a digit can be laid over each other.
+4. **Practice.** A network goes through the set about 16 times, in 500 steps, and the scans that it misreads are marked all the while.
+5. **Scans kept back.** The same network takes the test on the other 797 scans.
+6. **How many examples?** New networks practise on 10, 50, 200 or 1000 scans, with 1000 steps each.
+7. **What it was never shown.** One digit is taken out of practice, and the test shows what the network makes of it.
+
+Nothing there is a recording. Each network is trained in the page as you press, always from the start number 1 with $\eta = 0.3$, so everybody sees the same
+numbers: 992 of 1000 and 735 of 797 in parts 4 and 5, and 61%, 79%, 86% and 94% of the test in part 6. Another start gives somewhat different ones.
+In part 7 none of the ten networks ever says the digit that it wasn't shown, and each still reads more than 90% of the others.
+
 ## What was checked
 
 | What | Against | How close |
@@ -86,6 +102,7 @@ The numbers depend on the random start. The same start always gives the same run
 | The sums on the way, and the end of it | Plain sums, and `digitForward` | $10^{-12}$, and the same |
 | Several neurons switched off | The network with their outgoing weights at 0 | The same |
 | What the lab says of each of its examples | The network | The same |
+| What the tutorial says of its networks | The same networks, trained in the tests | The bounds that its words need |
 
 **Not done:** the preparation of a drawing and the fast learner are in JavaScript, and the first in Python too. They have no version in Rust, Julia or the Wolfram Language, and no
 proof in Lean. There is no graphics card version: one pass is 1480 products, and a step of learning took about 0.2 milliseconds in Node on a cloud computer.
