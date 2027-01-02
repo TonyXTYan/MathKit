@@ -30,8 +30,10 @@ export class DigitLearner {
   #w; #b; #v; #c; #hidden; #random; #scans; #order = []; #next = 0;
   steps = 0;
 
-  /** `scans` are what it practises on, as readScans gives them. The weights start at random: normal numbers of variance 2/inputs, and no bias. */
-  constructor({ scans, hidden = 20, seed = 1 }) {
+  /** `scans` are what it practises on, as readScans gives them. The weights start at random: normal numbers of variance 2/inputs, and no bias. With a `model`
+   *  of two layers it starts from that one's numbers instead. */
+  constructor({ scans, hidden = 20, seed = 1, model = null }) {
+    if (model) { model = digitModel(model); if (model.length !== 2 || model[0].weights[0].length !== INPUTS || model[1].weights.length !== CLASSES) throw new RangeError('model'); hidden = model[0].weights.length; }
     if (!Number.isInteger(hidden) || hidden < 1 || hidden > 20) throw new RangeError('hidden');
     if (!Array.isArray(scans) || !scans.length) throw new RangeError('scans');
     this.#hidden = hidden;
@@ -42,6 +44,7 @@ export class DigitLearner {
     this.#b = new Float64Array(hidden);
     this.#v = Float64Array.from({ length: CLASSES * hidden }, () => normal() * Math.sqrt(2 / hidden));
     this.#c = new Float64Array(CLASSES);
+    if (model) [this.#w, this.#b, this.#v, this.#c] = model.flatMap(({ weights, bias }) => [Float64Array.from(weights.flat()), Float64Array.from(bias)]);
   }
 
   get model() {
@@ -119,4 +122,33 @@ export class DigitLearner {
     }
     return { right: right / scans.length, loss: loss / scans.length };
   }
+}
+
+/** One neuron by itself, which learns to say yes to some scans and no to the others: yes where its sum is above 0. It starts from nothing but zeros, and each step
+ *  goes downhill on the mean loss of all its scans, −ln of the chance 1/(1 + e^−sum) that it gives the right word. */
+export class NeuronLearner {
+  #x; #yes;
+  steps = 0; weights = new Array(INPUTS).fill(0); bias = 0;
+  constructor({ scans, yes }) {
+    if (!Array.isArray(scans) || !scans.length || typeof yes !== 'function') throw new RangeError('scans');
+    this.#x = scans.map(({ cells }) => Float64Array.from(cells, a => a / 16));
+    this.#yes = scans.map(it => yes(it) ? 1 : 0);
+  }
+  step(rate = 1) {
+    if (!(rate > 0 && rate <= 1)) throw new RangeError('rate');
+    const by = new Float64Array(INPUTS), n = this.#x.length;
+    let all = 0;
+    this.#x.forEach((x, i) => {
+      let sum = this.bias;
+      for (let k = 0; k < INPUTS; k++) sum += this.weights[k] * x[k];
+      const off = 1 / (1 + Math.exp(-sum)) - this.#yes[i];
+      all += off;
+      for (let k = 0; k < INPUTS; k++) by[k] += off * x[k];
+    });
+    this.weights = this.weights.map((w, k) => w - rate * by[k] / n);
+    this.bias -= rate * all / n;
+    this.steps++;
+  }
+  /** Its sum for each of `scans`. */
+  sums(scans) { return scans.map(({ cells }) => cells.reduce((sum, a, k) => sum + this.weights[k] * a / 16, this.bias)); }
 }
