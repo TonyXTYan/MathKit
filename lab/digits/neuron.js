@@ -1,6 +1,6 @@
 // The second chapter of the tutorial, on one neuron: what it says, what it works out, and its pictures.
 import { NeuronLearner, digitForward } from '../../js/probability/index.js';
-import { a as one, average, number, network } from './lessons.js';
+import { a as one, average, later, number, network } from './lessons.js';
 import { cellOf, nice, walk } from './scene.js';
 
 export const STEPS = 300; // of practice for one neuron
@@ -47,17 +47,17 @@ export function neuron({ practice, still, colour, wake, draw, button, slider, wo
   let step = 0;
 
   // the first part
-  const zero = finder(practice, 0);
+  const zero = later(() => finder(practice, 0));
   let scan = 10, cell = 27, n = 0, adding = false, added = false;
   // the second
   let pair = 0, mine = PAIRS.map(() => new Array(64).fill(0)), tool = 1, at = 27, helped = PAIRS.map(() => false);
   // the third
-  const eight = finder(practice, 8);
+  const eight = later(() => finder(practice, 8));
   let bias = 0, pulled = false;
   // the fourth
   let digit = 0, learner = null, going = false, owed = 0;
   // the fifth
-  const model = network(practice).model, each = practice.map(it => digitForward(model, ink(it)).layers[0]);
+  const model = later(() => network(practice).model), each = later(() => { const its = model(); return practice.map(it => digitForward(its, ink(it)).layers[0]); });
   let shown = 4, moved = false;
 
   /** The sums of two kinds of scans: those that should be above nought stand on the line, and the others hang from it. */
@@ -86,15 +86,15 @@ export function neuron({ practice, still, colour, wake, draw, button, slider, wo
   });
   const grid = (title, its, options = {}) => ({ title, min: 130, max: 200, high: w => w, draw: (c, x, y, w) => cells(c, its, x, y, w, options), ...options.box });
 
-  const products = () => practice[scan].cells.map((a, k) => a / 16 * zero.weights[k]);
+  const products = () => practice[scan].cells.map((a, k) => a / 16 * zero().weights[k]);
   function boxes() {
     if (step === 0) {
-      const all = products(), until = adding || n ? n : 0, sums = [zero.bias];
+      const all = products(), until = adding || n ? n : 0, sums = [zero().bias];
       for (const v of all) sums.push(sums.at(-1) + v);
       const box = { press: (x, y, w) => { cell = cellOf(x, y, w); draw(); } }, ring = adding ? Math.min(63, n) : cell;
       return [
         grid('The ink', practice[scan].cells, { ring, box }),
-        grid('times its weights', zero.weights, { full: strongest(zero.weights), ring, box }),
+        grid('times its weights', zero().weights, { full: strongest(zero().weights), ring, box }),
         grid('is what each cell adds', all.map((v, k) => k < until ? v : 0), { full: 1.6, ring, box }),
         { title: 'The sum so far', min: 250, high: 200, draw(c, x, y, w, h) {
           const low = Math.min(-1, ...sums), high = Math.max(1, ...sums), X = i => x + 34 + i / 64 * (w - 42), Y = v => y + h - 24 - (v - low) / (high - low) * (h - 36);
@@ -119,8 +119,8 @@ export function neuron({ practice, still, colour, wake, draw, button, slider, wo
     if (step === 2) {
       const others = practice.filter(it => it.digit !== 8);
       return [
-        grid('What it looks for', eight.weights, { full: strongest(eight.weights) }),
-        heaps('The sums of all 1,000 scans', of(8).map(it => sumOf(eight.weights, bias, it)), others.map(it => sumOf(eight.weights, bias, it)), ['each 8 should be here', 'all others should be here'], { even: true }),
+        grid('What it looks for', eight().weights, { full: strongest(eight().weights) }),
+        heaps('The sums of all 1,000 scans', of(8).map(it => sumOf(eight().weights, bias, it)), others.map(it => sumOf(eight().weights, bias, it)), ['each 8 should be here', 'all others should be here'], { even: true }),
       ];
     }
     if (step === 3) {
@@ -130,10 +130,10 @@ export function neuron({ practice, still, colour, wake, draw, button, slider, wo
         heaps('The sums of all 1,000 scans', its.sums(of(digit)), its.sums(others), [`each ${digit} should be here`, 'all others should be here'], { even: true }),
       ];
     }
-    const sums = each.map(it => it.preActivation[SHOWN]), sum = sums[shown];
+    const sums = each().map(it => it.preActivation[SHOWN]), sum = sums[shown];
     return [
       grid('The ink', practice[shown].cells),
-      grid(`Hidden neuron ${SHOWN + 1}`, model[0].weights[SHOWN], { full: strongest(model[0].weights[SHOWN]) }),
+      grid(`Hidden neuron ${SHOWN + 1}`, model()[0].weights[SHOWN], { full: strongest(model()[0].weights[SHOWN]) }),
       { title: 'What it passes on, against its sum', min: 270, high: 210, draw(c, x, y, w, h) {
         const low = Math.min(...sums) - 0.3, high = Math.max(...sums) + 0.3, X = v => x + 8 + (v - low) / (high - low) * (w - 16), Y = v => y + h - 44 - Math.max(0, v) / high * (h - 62);
         fill(c, colour().well, x, y, w, h);
@@ -153,9 +153,9 @@ export function neuron({ practice, still, colour, wake, draw, button, slider, wo
 
   function came() {
     if (step === 0) {
-      const sum = sumOf(zero.weights, zero.bias, practice[scan]), one_ = practice[scan].digit;
+      const sum = sumOf(zero().weights, zero().bias, practice[scan]), one_ = practice[scan].digit;
       if (adding) return '';
-      const part = `Row ${Math.floor(cell / 8) + 1}, column ${cell % 8 + 1}: ${practice[scan].cells[cell]}/16 ink × ${nice(zero.weights[cell])} = ${nice(products()[cell])}.`;
+      const part = `Row ${Math.floor(cell / 8) + 1}, column ${cell % 8 + 1}: ${practice[scan].cells[cell]}/16 ink × ${nice(zero().weights[cell])} = ${nice(products()[cell])}.`;
       return n ? `The sum is ${nice(sum)}, so it says ${sum > 0 ? 'yes' : 'no'}, and the scan is ${one(one_)}. ${part} Press any cell to see what it adds.` : `${part} Press any cell to see its part of the sum.`;
     }
     if (step === 1) {
@@ -164,15 +164,15 @@ export function neuron({ practice, still, colour, wake, draw, button, slider, wo
       return `It gets ${x} of the ${A.length} scans of ${one(a)} and ${y} of the ${B.length} scans of ${one(b)} on the right side, ${x + y} of ${all} together.${x + y === all ? ' Every one of them. That is a working neuron.' : helped[pair] ? ' These are the cells where one of the two digits clearly has more ink. Can you do better?' : x + y > 0.95 * all ? ' Hardly any are left.' : ''}`;
     }
     if (step === 2) {
-      const A = of(8), B = practice.filter(it => it.digit !== 8), [x, y] = split(eight.weights, bias, A, B);
-      return `With a bias of ${nice(bias)}, it finds ${x} of the ${A.length} scans of an 8, and rightly says no to ${y} of the ${B.length} others.${pulled ? ` Every step to the right wins some of the first and loses some of the second. Practice had settled on ${nice(eight.bias)}.` : ''}`;
+      const A = of(8), B = practice.filter(it => it.digit !== 8), [x, y] = split(eight().weights, bias, A, B);
+      return `With a bias of ${nice(bias)}, it finds ${x} of the ${A.length} scans of an 8, and rightly says no to ${y} of the ${B.length} others.${pulled ? ` Every step to the right wins some of the first and loses some of the second. Practice had settled on ${nice(eight().bias)}.` : ''}`;
     }
     if (step === 3) {
       if (!learner?.steps) return '';
       const B = practice.filter(it => it.digit !== digit), [x, y] = split(learner.weights, learner.bias, of(digit), B);
       return `It finds ${x} of the ${of(digit).length} scans of ${one(digit)}, and rightly says no to ${y} of the ${B.length} others.${learner.steps >= STEPS ? ' Orange is where ink speaks for this digit, and blue is where ink speaks against it. Blue matters as much: it is how the neuron rules the others out.' : ''}`;
     }
-    const sum = each[shown].preActivation[SHOWN], silent = each.filter(it => it.preActivation[SHOWN] <= 0).length;
+    const sum = each()[shown].preActivation[SHOWN], silent = each().filter(it => it.preActivation[SHOWN] <= 0).length;
     return `For this ${practice[shown].digit} its sum is ${nice(sum)}. ${sum > 0 ? 'That is above nought, so it passes it on as it is.' : 'That is below nought, so it passes on 0.'} The marks under the line are all 1,000 scans: for ${number(silent)} of them it stays silent. This is one of the 20 hidden neurons of the network from chapter 1.`;
   }
 
@@ -199,7 +199,7 @@ export function neuron({ practice, still, colour, wake, draw, button, slider, wo
     () => [
       words('Look for'), ...Array.from({ length: 10 }, (_, d) => button(d, () => { digit = d; start(); }, { digit: true, on: learner ? d === digit : false })),
     ],
-    () => [button('Another scan', () => { let next; do next = Math.floor(Math.random() * practice.length); while (each[next].preActivation[SHOWN] > 0 === each[shown].preActivation[SHOWN] > 0); shown = next; moved = true; draw(); }, { main: !moved })],
+    () => [button('Another scan', () => { let next; do next = Math.floor(Math.random() * practice.length); while (each()[next].preActivation[SHOWN] > 0 === each()[shown].preActivation[SHOWN] > 0); shown = next; moved = true; draw(); }, { main: !moved })],
   ][step]();
   function start() {
     learner = new NeuronLearner({ scans: practice, yes: it => it.digit === digit });

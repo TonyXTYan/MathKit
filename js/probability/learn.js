@@ -1,8 +1,18 @@
 // A digit network that learns, fast enough to be watched: the same gradient as digitBatchGradient, which the tests hold it to, in plain sums. That one is the
-// reference and keeps every sum exact to the last place. This one rounds as ordinary code does and is some hundred times faster.
+// reference and keeps every sum exact to almost the last place. This one rounds as ordinary code does and is some hundred times faster.
 import { digitModel } from './digits.js';
 
-const INPUTS = 64, CLASSES = 10;
+const INPUTS = 64, CLASSES = 10, LIMIT = 20; // no number of a model goes beyond the last, as in digits.js
+
+/** The scans as they can be learned from: 64 whole numbers from 0 to 16 each, and a digit. */
+function checked(scans) {
+  if (!Array.isArray(scans) || !scans.length) throw new RangeError('scans');
+  for (const it of scans) {
+    if (!Array.isArray(it?.cells) || it.cells.length !== INPUTS || !it.cells.every(a => Number.isInteger(a) && a >= 0 && a <= 16)) throw new RangeError('scan');
+    if (!Number.isInteger(it.digit) || it.digit < 0 || it.digit >= CLASSES) throw new RangeError('digit');
+  }
+  return scans;
+}
 
 /** Numbers from 0 up to 1 from a seed, the same on every machine (mulberry32). */
 export function seeded(seed) {
@@ -35,7 +45,7 @@ export class DigitLearner {
   constructor({ scans, hidden = 20, seed = 1, model = null }) {
     if (model) { model = digitModel(model); if (model.length !== 2 || model[0].weights[0].length !== INPUTS || model[1].weights.length !== CLASSES) throw new RangeError('model'); hidden = model[0].weights.length; }
     if (!Number.isInteger(hidden) || hidden < 1 || hidden > 20) throw new RangeError('hidden');
-    if (!Array.isArray(scans) || !scans.length) throw new RangeError('scans');
+    checked(scans);
     this.#hidden = hidden;
     this.#random = seeded(seed);
     this.#scans = scans.map(({ cells, digit }) => ({ x: Float64Array.from(cells, a => a / 16), digit }));
@@ -73,7 +83,8 @@ export class DigitLearner {
     for (let i = 0; i < CLASSES; i++) p[i] /= all;
   }
 
-  /** One step downhill on the mean loss of the next `batch` scans. They come in a new random order each time round. */
+  /** One step downhill on the mean loss of the next `batch` scans. They come in a new random order each time round. A step that would take a number beyond 20 is
+   *  not taken: it throws a RangeError, and the network stays as it was. */
   step(rate, batch = 32) {
     if (!(rate > 0 && rate <= 1)) throw new RangeError('rate');
     if (!Number.isInteger(batch) || batch < 1 || batch > 64) throw new RangeError('batch');
@@ -99,7 +110,9 @@ export class DigitLearner {
         for (let k = 0, at = j * INPUTS; k < INPUTS; k++) dw[at + k] += back[j] * x[k];
       }
     }
-    for (const [its, by] of [[this.#w, dw], [this.#b, db], [this.#v, dv], [this.#c, dc]]) for (let i = 0; i < its.length; i++) its[i] -= rate * by[i] / count;
+    const all = [[this.#w, dw], [this.#b, db], [this.#v, dv], [this.#c, dc]];
+    for (const [its, by] of all) for (let i = 0; i < its.length; i++) if (!(Math.abs(by[i] = its[i] - rate * by[i] / count) <= LIMIT)) throw new RangeError('step');
+    for (const [its, by] of all) its.set(by);
     this.#seen += count;
     this.steps++;
     return used;
@@ -113,6 +126,7 @@ export class DigitLearner {
 
   /** How it does on `scans`: the share it gets right, and the mean loss, −ln of the chance that it gives the right digit. */
   check(scans) {
+    if (!scans.length) throw new RangeError('scans');
     const h = new Float64Array(this.#hidden), p = new Float64Array(CLASSES);
     let right = 0, loss = 0;
     for (const { cells, digit } of scans) {
@@ -130,21 +144,22 @@ export class NeuronLearner {
   #x; #yes;
   steps = 0; weights = new Array(INPUTS).fill(0); bias = 0;
   constructor({ scans, yes }) {
-    if (!Array.isArray(scans) || !scans.length || typeof yes !== 'function') throw new RangeError('scans');
-    this.#x = scans.map(({ cells }) => Float64Array.from(cells, a => a / 16));
+    if (typeof yes !== 'function') throw new RangeError('yes');
+    this.#x = checked(scans).map(({ cells }) => Float64Array.from(cells, a => a / 16));
     this.#yes = scans.map(it => yes(it) ? 1 : 0);
   }
   step(rate = 1) {
     if (!(rate > 0 && rate <= 1)) throw new RangeError('rate');
-    const by = new Float64Array(INPUTS), n = this.#x.length;
+    const by = new Float64Array(INPUTS), w = Float64Array.from(this.weights), b = this.bias, its = this.#x, yes = this.#yes, n = its.length;
     let all = 0;
-    this.#x.forEach((x, i) => {
-      let sum = this.bias;
-      for (let k = 0; k < INPUTS; k++) sum += this.weights[k] * x[k];
-      const off = 1 / (1 + Math.exp(-sum)) - this.#yes[i];
+    for (let i = 0; i < n; i++) {
+      const x = its[i];
+      let sum = b;
+      for (let k = 0; k < INPUTS; k++) sum += w[k] * x[k];
+      const off = 1 / (1 + Math.exp(-sum)) - yes[i];
       all += off;
       for (let k = 0; k < INPUTS; k++) by[k] += off * x[k];
-    });
+    }
     this.weights = this.weights.map((w, k) => w - rate * by[k] / n);
     this.bias -= rate * all / n;
     this.steps++;

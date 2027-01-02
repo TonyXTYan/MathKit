@@ -147,11 +147,11 @@ export function learning({ practice, still, colour, wake, draw, button, slider, 
       if (!race) return 'Both start from the same random numbers, and their steps have the same length.';
       const at = race.many.length - 1;
       if (racing) return '';
-      return `After ${at} steps the loss is ${nice(race.many[at])} with 32 scans at a time and ${nice(race.lone[at])} with one. Always the same answer for all ten digits would give about 2.30. One scan at a time can work too, with much shorter steps. ${number(at * BATCH)} scans were looked at for the one line, and only ${at} for the other.`;
+      return `After ${at} steps the loss is ${nice(race.many[at])} with 32 scans at a time and ${nice(race.lone[at])} with one. Giving all ten answers the same share would be a loss of 2.30. One scan at a time can work too, with much shorter steps. ${number(at * BATCH)} scans were looked at for the one line, and only ${at} for the other.`;
     }
     const f = along(here, reach), next = f(length), now = trail.at(-1);
     if (lost) return 'Its numbers grew out of hand, and it can’t go on from there. That happens with steps that are too long. Start over with a shorter one.';
-    return `A step of ${nice(length)} would take the loss from ${nice(now)} to ${next > 90 ? 'nowhere' : nice(next)}. ${next > now ? 'That is worse than before: it jumps right across the valley.' : next > now - 0.03 ? 'That is hardly a change.' : 'That is a good step.'} The steps in this tutorial have a length of ${RATE}, and then the next 32 scans are looked at.`;
+    return `A step of ${nice(length)} would take the loss from ${nice(now)} to ${next > 90 ? 'nowhere' : nice(next)}. ${next > now ? 'That is worse than before: it jumps right across the valley.' : next > now - 0.03 ? 'That is hardly a change.' : 'That is a good step.'} The network of chapter 1 took steps of ${RATE}, and looked at 32 other scans each time.`;
   }
 
   function race_() {
@@ -191,6 +191,6 @@ export function learning({ practice, still, colour, wake, draw, button, slider, 
       if (racing) { for (owed += passed * 14; owed >= 1 && race.many.length <= RACE; owed--) forward(); if (race.many.length > RACE) racing = false; }
       return racing;
     },
-    rest() { if (racing) { while (race.many.length <= RACE) forward(); racing = false; } },
+    rest() { if (racing) { racing = false; race = null; } },
   };
 }

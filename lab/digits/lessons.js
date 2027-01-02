@@ -4,6 +4,8 @@ import { DigitLearner } from '../../js/probability/index.js';
 export const RATE = 0.3, SEED = 1, LONG = 500; // steps of practice in the fourth part
 export const AMOUNTS = [10, 50, 200, 1000], SAME = 1000; // the scans to choose from, and the steps that each of them gets
 
+/** Worked out when somebody first asks for it, and then kept: a chapter shouldn't make the page wait for what its later parts need. */
+export const later = make => { let it; return () => it ??= make(); };
 export const number = n => n.toLocaleString('en-GB');
 /** A share in whole per cent that says 100 only of all, and 0 only of none. */
 export const percent = (part, all) => `${part === all ? 100 : part === 0 ? 0 : Math.max(1, Math.min(99, Math.round(100 * part / all)))}%`;

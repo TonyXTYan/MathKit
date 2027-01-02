@@ -94,9 +94,10 @@ export function picture(canvas, { sheet, colour }, brush) {
     const it = places.find(p => p.box.press && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
     return it && { it, x: x - it.x, y: y - it.y };
   };
-  let held = null;
+  let held = null, hand = ''; // `hand` is what pressed last: older browsers don't say it of a click
   canvas.addEventListener('pointerdown', event => {
-    if (event.button || event.pointerType === 'touch') return;
+    hand = event.pointerType;
+    if (event.button || hand === 'touch') return;
     const hit = at(event);
     if (!hit) return;
     held = hit.it.box.drag ? hit.it.box.name : null;
@@ -108,7 +109,7 @@ export function picture(canvas, { sheet, colour }, brush) {
     if (held && event.buttons && hit?.it.box.name === held) hit.it.box.press(hit.x, hit.y, hit.it.w, hit.it.h, false);
   });
   for (const name of ['pointerup', 'pointercancel']) addEventListener(name, () => { held = null; });
-  canvas.addEventListener('click', event => { if (event.pointerType === 'touch') { const hit = at(event); hit?.it.box.press(hit.x, hit.y, hit.it.w, hit.it.h, true); } });
+  canvas.addEventListener('click', event => { if (hand === 'touch') { const hit = at(event); hit?.it.box.press(hit.x, hit.y, hit.it.w, hit.it.h, true); } });
   return boxes => {
     const width = canvas.clientWidth;
     if (!width) return;

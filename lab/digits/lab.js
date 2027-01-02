@@ -27,6 +27,8 @@ let past = [], future = [];
 let mode = 'read', shows = 'finds', chosen = { layer: 0, row: 0 }, part = 27;
 let clock = Infinity, playing = false, speed = 1, goal = Infinity; // where the digit is on its way, in seconds, and where it stops
 let show = null; // the pen that writes by itself until a hand takes over
+let aside = null; // the network under Read, with its changes and its Undo, while somebody is at Learn
+let tooLong = false; // learning stopped, because a step would have taken a number out of hand
 let learner = null, learning = false, pace = 60, owed = 0, record = [], setup = { amount: PRACTICE, neurons: 20, rate: 0.3, seed: 1 };
 let model, plain, forward, before, cells; // worked out from the above by think()
 
@@ -351,7 +353,7 @@ function drawCurve() {
     c.fillText(name, x + 28, 20);
   });
   const last = record.at(-1);
-  setText('learnt', last ? `After ${last.steps.toLocaleString('en-GB')} step${last.steps === 1 ? '' : 's'}: ${(100 * last.unseen).toFixed(0)}% of the ${scans.length - PRACTICE} scans that it has never seen, and ${(100 * last.practice).toFixed(0)}% of those it practises on. Guessing gets about 10%.` : '');
+  setText('learnt', last ? `After ${last.steps.toLocaleString('en-GB')} step${last.steps === 1 ? '' : 's'}: ${(100 * last.unseen).toFixed(0)}% of the ${scans.length - PRACTICE} scans that it has never seen, and ${(100 * last.practice).toFixed(0)}% of those it practises on. Guessing gets about 10%.${tooLong ? ' It stopped here, because its numbers grew out of hand. That happens when the steps are too long. Make them shorter, or start over.' : ''}` : '');
   curve.setAttribute('aria-label', byId('learnt').textContent);
 }
 
@@ -387,6 +389,7 @@ function speak(at) {
     }
     said = [sure, why];
   }
+  byId('state').setAttribute('aria-live', show || playing || learning ? 'off' : 'polite'); // a screen reader hears where it ends, and not every moment on the way
   setText('state', said[0]);
   setText('why', said[1]);
   setText('says', at.done && cells.some(Boolean) ? `${said[0]}: ${percent(top)}% of the shares` : said[0]); // near the pad on a phone, where the answers are further down
@@ -424,7 +427,7 @@ function draw() {
   byId('restore').disabled = !altered();
   const off = now.held.length, edits = now.edits.length;
   setText('changes', !off && !edits ? 'The network is as it was trained.' : `You have ${[off && `switched off ${some(off)} neuron${off > 1 ? 's' : ''}`, edits && `changed ${some(edits)} number${edits > 1 ? 's' : ''}`].filter(Boolean).join(' and ')}.`);
-  setText('train', learning ? 'Pause' : learner?.steps ? 'Go on learning' : 'Start learning');
+  setText('train', learning ? 'Pause' : learner?.steps >= ENOUGH ? 'Learn again from the start' : learner?.steps ? 'Go on learning' : 'Start learning');
   const rate = byId('rate');
   rate.value = Math.log10(setup.rate);
   rate.closest('.control').querySelector('output').value = setup.rate.toPrecision(2).replace(/0+$/, '').replace(/\.$/, '');
@@ -499,11 +502,19 @@ function takeOver() {
   settle();
   think();
 }
+/** Somebody asked for less motion while the pen was writing by itself: a whole digit stays. */
+function calm() {
+  if (!show || !still()) return;
+  show = null;
+  settle();
+  now = { ...PLAIN, strokes: DIGITS[3][0] };
+  think();
+}
 
 // ---- learning ----
 
 function newLearner() {
-  learning = false;
+  learning = tooLong = false;
   learner = new DigitLearner({ scans: scans.slice(0, setup.amount), hidden: setup.neurons, seed: setup.seed });
   record = [];
   note();
@@ -518,12 +529,15 @@ function learn(passed) {
   const due = () => checked + Math.max(1, Math.floor(checked * 0.04)); // the curve has its steps close together where it begins
   const until = performance.now() + 9;
   while (owed >= 1 && performance.now() < until) {
-    learner.step(setup.rate);
+    try { learner.step(setup.rate); } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      tooLong = true;
+      break;
+    }
     owed--;
     if (learner.steps >= due()) note();
   }
-  const model = learner.model;
-  if (learner.steps >= ENOUGH || model.some(l => l.weights.some(row => row.some(w => Math.abs(w) > 15)))) { learning = false; note(); }
+  if (tooLong || learner.steps >= ENOUGH) { learning = false; if (checked !== learner.steps) note(); }
   think();
 }
 
@@ -533,11 +547,12 @@ const place = (canvas, event) => { const r = canvas.getBoundingClientRect(); ret
 let pen = null;
 pad.addEventListener('pointerdown', event => {
   if (event.button || pen !== null) return;
+  const shown = show !== null; // the digit that is there was written by the pen that writes by itself
   takeOver();
   pad.setPointerCapture(event.pointerId);
   pen = event.pointerId;
   settle();
-  const fresh = now.scan !== null || now.cells !== null; // a scan, or numbers set by hand, make room for the pen
+  const fresh = shown || now.scan !== null || now.cells !== null; // so do a scan, and numbers set by hand: they make room for the pen
   set({ strokes: [...(fresh ? [] : now.strokes), [place(pad, event)]], cells: null, scan: null });
 });
 pad.addEventListener('pointermove', event => {
@@ -552,9 +567,10 @@ for (const name of ['pointerup', 'pointercancel']) pad.addEventListener(name, ev
 /** Sets one of the 64 numbers by hand. */
 const shade = (k, to, options) => { const next = cells.slice(); next[k] = Math.max(0, Math.min(16, to)); settle(); set({ cells: next, scan: null }, options); };
 const cellAt = (canvas, event) => { const [x, y] = place(canvas, event); return Math.min(7, Math.floor(y * 8)) * 8 + Math.min(7, Math.floor(x * 8)); };
-let filling = null;
+let filling = null, hand = ''; // `hand` is what pressed last: older browsers don't say it of a click
 seen.addEventListener('pointerdown', event => {
-  if (event.button || event.pointerType === 'touch') return; // a finger may be scrolling past: a tap is heard below
+  hand = event.pointerType;
+  if (event.button || hand === 'touch') return; // a finger may be scrolling past: a tap is heard below
   takeOver();
   seen.setPointerCapture(event.pointerId);
   cursor = cellAt(seen, event);
@@ -568,7 +584,7 @@ seen.addEventListener('pointermove', event => {
 });
 for (const name of ['pointerup', 'pointercancel']) seen.addEventListener(name, () => { filling = null; });
 seen.addEventListener('click', event => {
-  if (event.pointerType !== 'touch') return;
+  if (hand !== 'touch') return;
   takeOver();
   cursor = cellAt(seen, event);
   shade(cursor, cells[cursor] > 7 ? 0 : 16);
@@ -628,31 +644,34 @@ function silence(row) {
   set({ held: now.held.includes(row) ? now.held.filter(j => j !== row) : [...now.held, row] });
 }
 byId('silence').onclick = () => silence(chosen.row);
-/** A slider of a weight or a bias. One pull is one step for Undo, and a number that is back where it was is no change. */
+/** A slider of a weight or a bias. One pull is one step for Undo, and pulled back to where it was, as near as the slider gets, it is no change. */
 for (const id of ['weight', 'bias']) {
   const it = byId(id);
   let pulling = false;
   it.oninput = () => {
+    const value = it.valueAsNumber; // before the picture is brought up to date, which sets the slider too
     takeOver();
     settle();
-    const edit = [chosen.layer, chosen.row, id === 'bias' ? null : part, it.valueAsNumber], rest = now.edits.filter(other => !sameEdit(other, edit));
+    const edit = [chosen.layer, chosen.row, id === 'bias' ? null : part, value], rest = now.edits.filter(other => !sameEdit(other, edit));
     const was = id === 'bias' ? plain[edit[0]].bias[edit[1]] : plain[edit[0]].weights[edit[1]][edit[2]];
-    set({ edits: was === edit[3] ? rest : [...rest, edit] }, { undo: !pulling });
+    set({ edits: Math.abs(was - value) <= 0.025 ? rest : [...rest, edit] }, { undo: !pulling });
     pulling = true;
   };
   it.onchange = () => { pulling = false; };
 }
 byId('restore').onclick = () => { takeOver(); settle(); set({ edits: [], held: [] }); };
-byId('fit').onchange = event => { takeOver(); settle(); set({ fit: event.target.checked, ...(now.scan === null ? { cells: null } : {}) }); };
+byId('fit').onchange = event => { const fit = event.target.checked; takeOver(); settle(); set({ fit, ...(now.scan === null && now.strokes.length ? { cells: null } : {}) }); };
 
-byId('go').onclick = () => { takeOver(); if (playing) { playing = false; draw(); } else play(); };
+// Each of these asks where the digit is before it stops the pen that writes by itself, because that sends the digit to the end.
+byId('go').onclick = () => { const was = playing, at = clock; takeOver(); if (was) { playing = false; clock = at; draw(); } else play(); };
 byId('next').onclick = () => {
+  const at = clock;
   takeOver();
-  const all = stops(model.length), from = clock >= all.at(-1) ? 0 : clock;
+  const all = stops(model.length), from = at >= all.at(-1) ? 0 : at;
   clock = from;
   play(all.find(end => end > from + 1e-6));
 };
-time.oninput = () => { takeOver(); playing = false; clock = time.valueAsNumber >= 1000 ? Infinity : time.valueAsNumber / 1000 * length(model.length); draw(); };
+time.oninput = () => { const to = time.valueAsNumber; takeOver(); playing = false; clock = to >= 1000 ? Infinity : to / 1000 * length(model.length); draw(); };
 for (const button of demo.querySelectorAll('[data-speed]')) button.onclick = () => { speed = Number(button.dataset.speed); draw(); };
 for (const button of demo.querySelectorAll('[data-shows]')) button.onclick = () => { shows = button.dataset.shows; draw(); };
 for (const button of demo.querySelectorAll('button[data-net]')) button.onclick = () => { takeOver(); settle(); if (now.net !== button.dataset.net) set({ net: button.dataset.net, edits: [], held: [] }); };
@@ -665,22 +684,32 @@ function turnTo(next) {
   places = null; // the network had no place while the tutorial stood there
   learning = false;
   if (mode === 'learn') {
-    now = { ...now, held: [], edits: [] };
-    past = [];
-    future = [];
+    if (!aside) {
+      aside = { now, past, future };
+      now = { ...now, held: [], edits: [] };
+      past = [];
+      future = [];
+    }
     if (!learner) newLearner();
     if (!cells.some(Boolean)) now = { ...now, strokes: DIGITS[3][0], cells: null, scan: null };
+  } else if (mode === 'read' && aside) {
+    const { held, edits } = aside.now, same = ['strokes', 'cells', 'scan'].every(key => now[key] === aside.now[key]);
+    past = same ? aside.past : [...aside.past, aside.now].slice(-KEPT); // another digit came along from Learn: Undo brings back the one before
+    future = same ? aside.future : [];
+    now = { ...now, held, edits };
+    aside = null;
   }
   think();
 }
 for (const button of demo.querySelectorAll('.tabs [data-mode]')) button.onclick = () => { turnTo(button.dataset.mode); if (mode === 'tutorial') lesson.toTop(); };
-const lesson = tutorial({ sheet, grey, signed, still, colour: () => colour, leave: () => turnTo('learn') });
-byId('begin').onclick = () => { turnTo('tutorial'); lesson.go(0, 0); lesson.toTop(); };
+const lesson = tutorial({ sheet, grey, signed, still, colour: () => colour, leave() { turnTo('learn'); demo.querySelector('.tabs [data-mode="learn"]').focus(); } });
+byId('begin').onclick = () => { turnTo('tutorial'); lesson.go(0, 0); byId('topic').focus({ preventScroll: true }); lesson.toTop(); };
 byId('train').onclick = () => {
   if (learning) { learning = false; draw(); return; }
   if (learner.steps >= ENOUGH) newLearner();
   settle();
   learning = true;
+  tooLong = false;
   owed = 1;
   wake();
   draw();
@@ -710,7 +739,7 @@ const HELP = {
   fit: 'The scans that it learned from were all stretched to the same height and width, brought to one thickness of line, and set upright. Take this away and your drawing goes in as it stands.',
   amount: `How many scans it practises on, over and over. It is tested on ${1797 - PRACTICE} others. With few scans it soon knows them by heart and still misreads new ones.`,
   neurons: 'How many hidden neurons it has. With five it finds it hard to tell ten digits apart.',
-  rate: 'How far it goes downhill at each step. With short steps it learns slowly, and with long ones it may jump about.',
+  rate: 'How far it goes downhill at each step. With short steps it learns slowly, and with long ones it may jump about, or get stuck.',
   pace: 'How many steps it makes each second. At each it looks at 32 scans.',
   seed: 'The weights begin at random, and so does the order of the scans. The same number always gives the same run.',
   shows: 'What it looks for: its 64 weights. What it finds: each weight times the ink in that cell of your drawing.',
@@ -761,6 +790,7 @@ function read() {
     const pick = (key, all) => all.includes(Number(query.get(key))) ? Number(query.get(key)) : setup[key], rate = Number(query.get('rate'));
     setup = { amount: pick('amount', [50, 200, 1000]), neurons: pick('neurons', [5, 10, 20]), rate: rate >= 0.01 && rate <= 1 ? rate : setup.rate, seed: whole(query.get('seed'), 0, 4294967295) ?? setup.seed };
     mode = 'learn';
+    now = { ...now, held: [], edits: [] };
     newLearner();
   }
   return true;
@@ -769,7 +799,10 @@ function read() {
 // ---- begin ----
 
 paints();
-new MutationObserver(() => { paints(); draw(); }).observe(document.documentElement, { attributes: true });
+new MutationObserver(() => { calm(); paints(); draw(); }).observe(document.documentElement, { attributes: true });
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', calm);
+// Until the numbers are here there is nothing to press. A press that reached a button before that would find no network.
+for (const name of ['click', 'dblclick', 'pointerdown', 'keydown', 'input', 'change']) demo.addEventListener(name, event => { if (!ready) event.stopPropagation(); }, true);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { paints(); draw(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; } else if (show || learning || playing) wake(); });
 new ResizeObserver(() => { places = null; draw(); }).observe(links.parentElement);
