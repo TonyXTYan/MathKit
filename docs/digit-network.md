@@ -71,7 +71,7 @@ w \leftarrow w - \eta \frac{\partial L}{\partial w}, \qquad \frac{\partial L}{\p
   training half is not in this repository.
 - **Who wrote them:** the list of scans doesn't say, so the same hand may be on both sides of that line.
 - **How it differs from the trained networks:** those practised on the 3823 scans of the training half, with Adam. This one takes plain steps of one length $\eta$.
-- **What to look for:** with 50 scans it soon gets all of those right and still misreads about one in four of the others. With 1000 it gets about 93% of the others.
+- **What to look for:** with 50 scans it soon gets all of those right and still misreads about one in five of the others. With 1000 it gets about 93% of the others.
 
 The numbers depend on the random start. The same start always gives the same run.
 
@@ -138,6 +138,7 @@ These begin from the same network after only 30 steps.
 | Several neurons switched off | The network with their outgoing weights at 0 | The same |
 | What the lab says of each of its examples | The network | The same |
 | The slopes of one neuron, and of one weight of the network | Differences of the loss | $10^{-6}$ |
+| What the page does after a press, also in odd orders | [A stand-in for a browser](../tests/labs/page.mjs), which has no layout | As it should |
 | What the tutorial says of its networks | The same networks, trained in the tests | The bounds that its words need |
 
 **Not done:** the preparation of a drawing and the fast learner are in JavaScript, and the first in Python too. They have no version in Rust, Julia or the Wolfram Language, and no

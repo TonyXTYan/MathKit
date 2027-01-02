@@ -1413,7 +1413,7 @@
     "train": 3823,
     "writers": "30 training writers; 13 different test writers"
   },
-  "preprocessing": "Original UCI 8x8 block intensities divided by 16; derived weights rounded to 12 decimal places; raw rows excluded.",
+  "preprocessing": "Original UCI 8x8 block intensities divided by 16; derived weights rounded to 12 decimal places. The training rows are not included. The test rows are in scans.txt beside this file, as the numbers 0 to 16 that they came in.",
   "schedule": {
     "batch": 64,
     "blasThreadsRequired": 1,

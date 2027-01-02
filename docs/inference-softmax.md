@@ -1,5 +1,8 @@
 # Noisy measurement inference and inspectable softmax
 
+**Since 2 January 2027** some of what this page calls missing is there: networks with a hidden layer and their training, a canvas to draw digits on, and a
+[lab](digit-network.md) with its own guide. The rest is Dot's record of 31 December 2026, and holds for the functions that it describes.
+
 Partial implementation of #17 (noisy measurement inference) and #24
 (digit classifier). This is a bounded, reproducible statistical backend;
 it is not a general ML framework, a real handwritten digit recogniser,

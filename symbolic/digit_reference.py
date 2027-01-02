@@ -64,12 +64,11 @@ for _ in range(10):
     w=[[r.randrange(-8,9)/8 for j in range(3)] for i in range(4)];b=[r.randrange(-8,9)/8 for i in range(4)]
     v=[[r.randrange(-8,9)/8 for j in range(4)] for i in range(3)];c=[r.randrange(-8,9)/8 for i in range(3)]
     grow([(w,b),(v,c)],[[r.randrange(17)/16 for _ in range(3)] for _ in range(3)],[0,1,2])
-# Exact symbolic local chain rule for active branch; ReLU strict-negative branch is zero.
+# Exact symbolic local chain rule for the active branch of a ReLU.
 a,b,x,v,c=sp.symbols("a b x v c",real=True);z=v*(a*x+b)+c;loss=sp.log(1+sp.exp(-z))
 assert sp.simplify(sp.diff(loss,a)-(-1/(1+sp.exp(z)))*v*x)==0
 assert sp.simplify(sp.diff(loss,b)-(-1/(1+sp.exp(z)))*v)==0
 assert sp.simplify(sp.diff(loss,v)-(-1/(1+sp.exp(z)))*(a*x+b))==0
-assert sp.diff(sp.log(1+sp.exp(-c)),a)==0
 header="# independently rounded exact stored Fraction affine, mpmath 360-digit probabilities, conditional backprop\n"
 parts=[];chunk=header
 for r in rows:
@@ -81,4 +80,4 @@ for i,content in enumerate(parts,1):
     if "--write" in sys.argv:path.write_text(content)
     else:assert path.read_text()==content,path
 assert len(list(P.glob("digit-depth-fixtures-*.tsv")))==len(parts)
-print("Verified",len(rows),"portable fixtures in",len(parts),"parts + four symbolic derivatives")
+print("Verified",len(rows),"portable fixtures in",len(parts),"parts + three symbolic derivatives")

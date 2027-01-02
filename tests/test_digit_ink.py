@@ -39,6 +39,12 @@ class DigitInk(unittest.TestCase):
         with self.assertRaises(ValueError):
             scan_dots([[]])
 
+    def test_what_it_refuses(self):
+        for strokes, pen in ([[("0.5", "0.5")]], 0), ([[("0.5", "0.5")]], 1), ([[("5000", "0")]], 0.08), ([[("0.5", "0.5")] * 4097], 0.08):
+            for make in scan_dots, plain_dots:
+                with self.assertRaises(ValueError):
+                    make(strokes, pen)
+
 
 if __name__ == "__main__" and "--write" in sys.argv:
     # Takes names and strokes from the file and works the numbers out again.

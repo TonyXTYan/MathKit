@@ -57,7 +57,7 @@ test('what the lab says of its examples is so', () => {
   };
   for (const it of TRIES) assert.equal(said(it).prediction, it.reads, it.name);
   const by = name => TRIES.find(it => it.name === name), top = name => Math.max(...said(by(name)).probabilities);
-  assert.ok(top('A heart') > 0.95); // no digit at all, and it is sure
+  assert.ok(top('A heart') > 0.99); // no digit at all, and it is sure
   assert.equal(scans[by('A scan it reads').scan].digit, by('A scan it reads').reads);
   assert.notEqual(scans[by('A scan that fools it').scan].digit, by('A scan that fools it').reads);
   assert.ok(top('A scan that fools it') > 0.99);

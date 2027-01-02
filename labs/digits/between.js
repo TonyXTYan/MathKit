@@ -1,6 +1,6 @@
 // The third chapter of the tutorial, on the hidden layer: what it says, what it works out, and its pictures.
 import { DigitLearner, NeuronLearner, digitForward } from '../../js/probability/index.js';
-import { SAME, a as one, number, network, percent, practised, right } from './lessons.js';
+import { SAME, a as one, later, number, network, percent, practised, right } from './lessons.js';
 import { nice, signedNice, walk } from './scene.js';
 
 export const PARTS = [
@@ -55,9 +55,9 @@ export function oddOrEven(kind, practice, test) {
 export const without = (model, off) => new DigitLearner({ scans: [{ cells: new Array(64).fill(0), digit: 0 }], model: model.map(({ weights, bias }, layer) => ({ bias, weights: layer ? weights.map(row => row.map((w, j) => off.has(j) ? 0 : w)) : weights })) });
 
 export function between({ practice, test, colour, draw, button, slider, words, brush }) {
-  const { text, line, dot, cells, bars, fill } = brush, model = network(practice).model;
-  const passed = practice.map(({ cells: its }) => digitForward(model, its.map(a => a / 16)));
-  const means = Array.from({ length: 20 }, (_, j) => Array.from({ length: 10 }, (_, d) => { const its = passed.filter((_, i) => practice[i].digit === d); return its.reduce((all, it) => all + it.layers[0].usedActivation[j], 0) / its.length; }));
+  const { text, line, dot, cells, bars, fill } = brush, model = later(() => network(practice).model);
+  const passed = later(() => { const its = model(); return practice.map(({ cells }) => digitForward(its, cells.map(a => a / 16))); });
+  const means = later(() => Array.from({ length: 20 }, (_, j) => Array.from({ length: 10 }, (_, d) => { const its = passed().filter((_, i) => practice[i].digit === d); return its.reduce((all, it) => all + it.layers[0].usedActivation[j], 0) / its.length; })));
   let step = 0;
   let own = { left: 0, right: 0, bias: 0 }, pulled = false, second = true, parted = false;
   const tries = new Map();
@@ -113,7 +113,7 @@ export function between({ practice, test, colour, draw, button, slider, words, b
     title, min: 280, max: 520, high: w => w / 5 * 4, press,
     draw(c, x, y, w) {
       const size = w / 5, inner = size - 12;
-      model[0].weights.forEach((its, j) => {
+      model()[0].weights.forEach((its, j) => {
         const px = x + j % 5 * size + 6, py = y + Math.floor(j / 5) * size + 6, gone = dim.has(j);
         c.globalAlpha = gone ? 0.15 : 1;
         cells(c, its, px, py, inner, { full: inner > 90 ? 1.4 : 1.2 });
@@ -134,12 +134,12 @@ export function between({ practice, test, colour, draw, button, slider, words, b
 
   let heard = null; // the test of the last part, which changes only when a neuron is switched
   function exam() {
-    if (heard?.off !== off) { const said = without(model, off).answers(test); heard = { off, good: said.filter((it, i) => it === test[i].digit).length, each: digits.map(d => { const its = test.map((it, i) => [it, said[i]]).filter(([it]) => it.digit === d); return its.filter(([, it]) => it === d).length / its.length; }) }; }
+    if (heard?.off !== off) { const said = without(model(), off).answers(test); heard = { off, good: said.filter((it, i) => it === test[i].digit).length, each: digits.map(d => { const its = test.map((it, i) => [it, said[i]]).filter(([it]) => it.digit === d); return its.filter(([, it]) => it === d).length / its.length; }) }; }
     return heard;
   }
-  const votes = () => passed[shown].layers[0].usedActivation.map((v, j) => v * model[1].weights[answer][j]);
+  const votes = () => passed()[shown].layers[0].usedActivation.map((v, j) => v * model()[1].weights[answer][j]);
   let strongest = null;
-  const most = () => { if (strongest?.of !== chosen) strongest = { of: chosen, its: practice.map((it, i) => [it, passed[i].layers[0].usedActivation[chosen]]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([it]) => it) }; return strongest.its; };
+  const most = () => { if (strongest?.of !== chosen) strongest = { of: chosen, its: practice.map((it, i) => [it, passed()[i].layers[0].usedActivation[chosen]]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([it]) => it) }; return strongest.its; };
 
   function boxes() {
     if (step === 0) return [
@@ -160,11 +160,11 @@ export function between({ practice, test, colour, draw, button, slider, words, b
     }
     if (step === 3) return [
       tiles('Their weights', { ring: chosen, press: (x, y, w) => { chosen = tileAt(x, y, w); looked = true; draw(); } }),
-      { title: `What neuron ${chosen + 1} passes on, on average`, min: 280, max: 420, high: 180, draw: (c, x, y, w, h) => bars(c, means[chosen], x, y, w, h, { names: digits.map(String), low: 0, high: Math.max(0.5, ...means[chosen]), tell: v => v >= 0.05 ? nice(v, 1) : '' }) },
+      { title: `What neuron ${chosen + 1} passes on, on average`, min: 280, max: 420, high: 180, draw: (c, x, y, w, h) => bars(c, means()[chosen], x, y, w, h, { names: digits.map(String), low: 0, high: Math.max(0.5, ...means()[chosen]), tell: v => v >= 0.05 ? nice(v, 1) : '' }) },
       gallery(most().length ? 'The scans that it answers to most strongly' : 'No scan makes it speak up', most()),
     ];
     if (step === 4) {
-      const its = votes(), { logits, prediction } = passed[shown];
+      const its = votes(), { logits, prediction } = passed()[shown];
       return [
         { title: 'The scan', min: 110, max: 170, high: w => w, draw: (c, x, y, w) => cells(c, practice[shown].cells, x, y, w) },
         { title: `The votes of the 20 neurons on the answer ${answer}`, min: 290, high: 210, draw: (c, x, y, w, h) => bars(c, its, x, y, w, h, { names: its.map((_, j) => j % 2 && w < 420 ? '' : String(j + 1)), low: Math.min(-1, ...its), high: Math.max(1, ...its) }) },
@@ -193,13 +193,13 @@ export function between({ practice, test, colour, draw, button, slider, words, b
       return `${asked === 'one' ? 'One neuron' : 'With 20 in between, it'} gets ${percent(fresh, test.length)} of the new scans right, and ${percent(known, practice.length)} of those it practised on.${tries.size > 1 ? ' Here the neurons in between help a lot. For reading the ten digits they help only a little, because each digit has a shape of its own. The two networks under Read, trained on other scans, get 1,717 of 1,797 with a hidden layer and 1,707 without.' : ' Now try the other.'}`;
     }
     if (step === 3) {
-      const its = means[chosen], order = digits.slice().sort((a, b) => its[b] - its[a]), awake = passed.filter(it => it.layers[0].usedActivation[chosen] > 0).length;
+      const its = means()[chosen], order = digits.slice().sort((a, b) => its[b] - its[a]), awake = passed().filter(it => it.layers[0].usedActivation[chosen] > 0).length;
       if (its[order[0]] < 0.05) return `Neuron ${chosen + 1} speaks up for only ${awake} of the 1,000 scans, and then hardly above nought. Practice never found a use for it.`;
       return `Neuron ${chosen + 1} speaks up for ${number(awake)} of the 1,000 scans, most strongly for ${one(order[0])} and then for ${one(order[1])}. Few of the 20 stand for one digit. Most pick up something that several digits have, and only together do they tell the ten apart.`;
     }
     if (step === 4) {
-      const its = votes(), { logits, prediction } = passed[shown], order = its.map((_, j) => j).sort((a, b) => its[b] - its[a]), up = order[0], down = order.at(-1), digit = practice[shown].digit;
-      return `Neuron ${up + 1} speaks for the ${answer} most, with ${signedNice(its[up])}${its[down] < -0.005 ? `, and neuron ${down + 1} against it, with ${signedNice(its[down])}` : ''}. With its bias of ${nice(model[1].bias[answer])}, the ${answer} comes to ${nice(logits[answer])}. ${answer === prediction ? 'No other answer gets more, so this is what the network says' : `The ${prediction} gets more, ${nice(logits[prediction])}, so the network says ${prediction}`}${prediction === digit ? ', and it is right.' : `. But the writer meant ${one(digit)}.`}`;
+      const its = votes(), { logits, prediction } = passed()[shown], order = its.map((_, j) => j).sort((a, b) => its[b] - its[a]), up = order[0], down = order.at(-1), digit = practice[shown].digit;
+      return `Neuron ${up + 1} speaks for the ${answer} most, with ${signedNice(its[up])}${its[down] < -0.005 ? `, and neuron ${down + 1} against it, with ${signedNice(its[down])}` : ''}. With its bias of ${nice(model()[1].bias[answer])}, the ${answer} comes to ${nice(logits[answer])}. ${answer === prediction ? 'No other answer gets more, so this is what the network says' : `The ${prediction} gets more, ${nice(logits[prediction])}, so the network says ${prediction}`}${prediction === digit ? ', and it is right.' : `. But the writer meant ${one(digit)}.`}`;
     }
     const { good } = exam(), all = right(network(practice), test);
     if (!off.size) return `With all 20 it reads ${good} of the 797 new scans.`;
@@ -215,7 +215,7 @@ export function between({ practice, test, colour, draw, button, slider, words, b
     () => [button(second ? 'Take the second one away' : 'Put it back', () => { second = !second; parted = true; draw(); }, { main: !parted })],
     () => [button('One neuron', () => ask('one'), { on: asked === 'one' }), button('20 in between', () => ask('twenty'), { on: asked === 'twenty' })],
     () => [button('Previous neuron', () => { chosen = (chosen + 19) % 20; looked = true; draw(); }), button('Next neuron', () => { chosen = (chosen + 1) % 20; looked = true; draw(); })],
-    () => [words('The answer'), ...digits.map(d => button(d, () => { answer = d; voted = true; draw(); }, { digit: true, on: d === answer })), button('Another scan', () => { shown = Math.floor(Math.random() * practice.length); answer = passed[shown].prediction; draw(); })],
+    () => [words('The answer'), ...digits.map(d => button(d, () => { answer = d; voted = true; draw(); }, { digit: true, on: d === answer })), button('Another scan', () => { shown = Math.floor(Math.random() * practice.length); answer = passed()[shown].prediction; draw(); })],
     () => [Object.assign(button('Switch them all on', () => { off = new Set(); draw(); }), { disabled: !off.size })],
   ][step]();
 
@@ -225,13 +225,13 @@ export function between({ practice, test, colour, draw, button, slider, words, b
     kind: () => [second, parted, asked, answer, off.size > 0].join(),
     done: () => [solved() === 3 && pulled, parted, tries.size > 1, looked, voted, cut][step],
     seen: () => [
-      `The four cases of two cells: ${CASES.map(it => `${it.a ? 'full' : 'empty'} and ${it.b ? 'full' : 'empty'}, sum ${nice(own_(it))}, says ${own_(it) > 0 ? 'yes' : 'no'}`).join('; ')}`,
-      `The four cases, by what the two neurons pass on: ${CASES.map(it => `${it.a ? 'full' : 'empty'} and ${it.b ? 'full' : 'empty'}, says ${pair(it, second).sum > 0 ? 'yes' : 'no'}`).join('; ')}`,
-      asked ? 'How much each gets right, and the scans that it gets wrong' : 'Twenty scans, each marked odd or even',
-      `20 hidden neurons. Neuron ${chosen + 1} is picked. For the digits 0 to 9 it passes on ${means[chosen].map(v => nice(v, 1)).join(', ')} on average`,
-      `The votes of the 20 neurons on the answer ${answer}, and the ten sums: ${passed[shown].logits.map((v, d) => `${d} gets ${nice(v, 1)}`).join(', ')}`,
-      `20 hidden neurons. You are on neuron ${at + 1}, which is ${off.has(at) ? 'off' : 'on'}`,
-    ][step],
+      () => `The four cases of two cells: ${CASES.map(it => `${it.a ? 'full' : 'empty'} and ${it.b ? 'full' : 'empty'}, sum ${nice(own_(it))}, says ${own_(it) > 0 ? 'yes' : 'no'}`).join('; ')}`,
+      () => `The four cases, by what the two neurons pass on: ${CASES.map(it => `${it.a ? 'full' : 'empty'} and ${it.b ? 'full' : 'empty'}, says ${pair(it, second).sum > 0 ? 'yes' : 'no'}`).join('; ')}`,
+      () => asked ? 'How much each gets right, and the scans that it gets wrong' : 'Twenty scans, each marked odd or even',
+      () => `20 hidden neurons. Neuron ${chosen + 1} is picked. For the digits 0 to 9 it passes on ${means()[chosen].map(v => nice(v, 1)).join(', ')} on average`,
+      () => `The votes of the 20 neurons on the answer ${answer}, and the ten sums: ${passed()[shown].logits.map((v, d) => `${d} gets ${nice(v, 1)}`).join(', ')}`,
+      () => `20 hidden neurons. You are on neuron ${at + 1}, which is ${off.has(at) ? 'off' : 'on'}`,
+    ][step](),
     keys: () => step === 3 ? 'The arrow keys go from one to the next' : step === 5 ? 'The arrow keys go from one to the next, and space switches it' : '',
     key(key) {
       if (step !== 3 && step !== 5) return false;

@@ -37,7 +37,7 @@ const words = text => Object.assign(document.createElement('span'), { textConten
 /** `sheet`, `grey`, `signed`, `still` and `colour` are the lab's own, and `leave` opens its Learn. */
 export function tutorial({ sheet, grey, signed, still, colour, leave }) {
   const act = byId('act'), scene = byId('scene'), brush = brushes({ grey, signed, colour }), paint = picture(scene, { sheet, colour }, brush);
-  let tools = null, chapter = 0, step = 0, frame = 0, last = 0, shown = '';
+  let tools = null, chapter = 0, step = 0, frame = 0, last = 0, shown = '', moving = false;
   const pages = [];
   /** The pages of the chapters are made when somebody first opens them. */
   const page = () => pages[chapter] ??= CHAPTERS[chapter].page(tools);
@@ -82,6 +82,7 @@ export function tutorial({ sheet, grey, signed, still, colour, leave }) {
 
   function go(to, next = chapter) {
     if (tools) pages[chapter]?.rest();
+    moving = false;
     chapter = Number.isInteger(next) ? Math.max(0, Math.min(CHAPTERS.length - 1, next)) : 0;
     step = Number.isInteger(to) ? Math.max(0, Math.min(CHAPTERS[chapter].parts.length - 1, to)) : 0;
     shown = '';
@@ -115,9 +116,9 @@ export function tutorial({ sheet, grey, signed, still, colour, leave }) {
   function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
   function tick(at) {
     frame = 0;
-    const more = page().tick(Math.min(0.1, Math.max(0, (at - last) / 1000)));
+    moving = page().tick(Math.min(0.1, Math.max(0, (at - last) / 1000)));
     draw();
-    if (more) { last = at; frame = requestAnimationFrame(tick); }
+    if (moving) { last = at; frame = requestAnimationFrame(tick); }
   }
 
   function draw() {
@@ -132,6 +133,7 @@ export function tutorial({ sheet, grey, signed, still, colour, leave }) {
       if (keys) scene.tabIndex = 0; else scene.removeAttribute('tabindex');
       scene.setAttribute('aria-label', [its.seen(), keys].filter(Boolean).join('. '));
     }
+    byId('came').setAttribute('aria-live', moving ? 'off' : 'polite'); // a screen reader hears what came of it, and not every step on the way
     say('came', its.came());
   }
   new ResizeObserver(() => draw()).observe(byId('lesson'));
@@ -141,6 +143,6 @@ export function tutorial({ sheet, grey, signed, still, colour, leave }) {
     get step() { return step; },
     get chapter() { return chapter; },
     begin(scans, first) { tools = { scans, practice: scans.slice(0, first), test: scans.slice(first), sheet, grey, still, colour, wake, draw, button, slider, words, brush }; },
-    rest() { pages[chapter]?.rest(); shown = ''; },
+    rest() { pages[chapter]?.rest(); moving = false; shown = ''; },
   };
 }

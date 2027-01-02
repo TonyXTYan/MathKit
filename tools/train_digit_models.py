@@ -1,4 +1,4 @@
-"""Reproducible fixed UCI Optdigits references. No raw rows written.
+"""Reproducible fixed UCI Optdigits references. Writes no rows of the scans.
 Default checks immutable derived files; --write explicitly regenerates them.
 OPENBLAS_NUM_THREADS=1 python tools/train_digit_models.py /path/to/uci-optdigits.zip
 Alpaydin & Kaynak (1998), DOI 10.24432/C50P49, CC BY 4.0.
@@ -83,7 +83,7 @@ def main():
     idx=np.random.default_rng(SPLIT_SEED).permutation(len(X));val=idx[:764];fit=idx[764:]
     assert len(fit)==3059 and len(set(fit)&set(val))==0
     out=Path(__file__).resolve().parents[1]/"data"/"digits";artifacts={}
-    metadata={"attribution":ATTRIBUTION,"source":SOURCE,"doi":"https://doi.org/10.24432/C50P49","license":"CC BY 4.0","licenseUrl":"https://creativecommons.org/licenses/by/4.0/","inputHashes":SHA,"preprocessing":"Original UCI 8x8 block intensities divided by 16; derived weights rounded to 12 decimal places; raw rows excluded.","officialSplit":{"train":3823,"test":1797,"writers":"30 training writers; 13 different test writers"},"validation":{"seed":SPLIT_SEED,"fit":len(fit),"holdout":len(val),"indicesSha256":sha(np.asarray(idx,dtype="<i8").tobytes()),"scope":"Train-only row split; writer IDs unavailable in processed rows, not writer-independent. Separate fixed-schedule validation models never evaluated on test. No tuning, calibration fitting or checkpoint selection."},"schedule":{"epochs":EPOCHS,"batch":BATCH,"learningRate":ETA,"optimizer":"Adam beta1=.9 beta2=.999 eps=1e-8; ReLU derivative zero at zero","numpy":np.__version__,"blasThreadsRequired":1},"models":{}}
+    metadata={"attribution":ATTRIBUTION,"source":SOURCE,"doi":"https://doi.org/10.24432/C50P49","license":"CC BY 4.0","licenseUrl":"https://creativecommons.org/licenses/by/4.0/","inputHashes":SHA,"preprocessing":"Original UCI 8x8 block intensities divided by 16; derived weights rounded to 12 decimal places. The training rows are not included. The test rows are in scans.txt beside this file, as the numbers 0 to 16 that they came in.","officialSplit":{"train":3823,"test":1797,"writers":"30 training writers; 13 different test writers"},"validation":{"seed":SPLIT_SEED,"fit":len(fit),"holdout":len(val),"indicesSha256":sha(np.asarray(idx,dtype="<i8").tobytes()),"scope":"Train-only row split; writer IDs unavailable in processed rows, not writer-independent. Separate fixed-schedule validation models never evaluated on test. No tuning, calibration fitting or checkpoint selection."},"schedule":{"epochs":EPOCHS,"batch":BATCH,"learningRate":ETA,"optimizer":"Adam beta1=.9 beta2=.999 eps=1e-8; ReLU derivative zero at zero","numpy":np.__version__,"blasThreadsRequired":1},"models":{}}
     for kind in ("mlp","linear"):
         params,trace=train(kind,X,y)
         validation_params,validation_trace=train(kind,X[fit],y[fit])

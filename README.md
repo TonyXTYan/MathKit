@@ -80,4 +80,6 @@ The [implementation](js/special-functions/elliptic.js) uses the
   mathematical physics. It covers that field only, while MathKit computes and covers mathematics in general
 
 Notes for contributors: [docs/contributing.md](docs/contributing.md). Still to be decided:
-[open questions](.ai/memory/project_open-questions.md). Released under the [MIT licence](LICENSE).
+[open questions](.ai/memory/project_open-questions.md). Released under the [MIT licence](LICENSE), except for
+`data/digits/`, which comes from the Optical Recognition of Handwritten Digits set by E. Alpaydin and C. Kaynak and is under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): see [docs/digit-network.md](docs/digit-network.md).

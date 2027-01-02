@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { DigitLearner, digitForward, digitGradientStep, parseDigitModel, readScans, seeded } from '../../js/probability/index.js';
+import { DigitLearner, NeuronLearner, digitForward, digitGradientStep, parseDigitModel, readScans, seeded } from '../../js/probability/index.js';
 
 const read = name => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
 const scans = readScans(read('data/digits/scans.txt'));
@@ -44,7 +44,21 @@ test('what makes no sense is refused', () => {
   const some = scans.slice(0, 3);
   for (const wrong of [{ hidden: 0 }, { hidden: 21 }, { hidden: 2.5 }, { seed: -1 }, { scans: [] }]) assert.throws(() => new DigitLearner({ scans: some, ...wrong }), RangeError);
   for (const [rate, batch] of [[0, 1], [2, 1], [NaN, 1], [0.1, 0], [0.1, 65]]) assert.throws(() => new DigitLearner({ scans: some }).step(rate, batch), RangeError);
+  const blank = new Array(64).fill(0);
+  for (const wrong of [{ cells: blank, digit: 12 }, { cells: [1, 2, 3], digit: 1 }, { cells: blank.with(5, 17), digit: 1 }, { cells: blank.with(5, 0.5), digit: 1 }, { digit: 1 }, null]) {
+    assert.throws(() => new DigitLearner({ scans: [...some, wrong] }), RangeError);
+    assert.throws(() => new NeuronLearner({ scans: [...some, wrong], yes: () => true }), RangeError);
+  }
+  assert.throws(() => new DigitLearner({ scans: some }).check([]), RangeError);
   for (const wrong of ['', '# only words', '0'.repeat(64), 'h'.repeat(64) + '1', '0'.repeat(65) + '1']) assert.throws(() => readScans(wrong), RangeError);
+});
+
+test('a step that would take a number out of hand isn’t taken', () => {
+  const edge = { weights: Array.from({ length: 2 }, () => new Array(64).fill(20)), bias: [20, 20] }, out = { weights: Array.from({ length: 10 }, (_, i) => [i ? 0 : 20, 0]), bias: new Array(10).fill(0) };
+  const learner = new DigitLearner({ scans: scans.filter(it => it.digit === 1).slice(0, 5), model: [edge, out] }), was = learner.model;
+  assert.throws(() => learner.step(1), RangeError);
+  assert.deepEqual(learner.model, was);
+  assert.equal(learner.steps, 0);
 });
 
 test('holding several neurons at once is the same as cutting what they pass on', () => {

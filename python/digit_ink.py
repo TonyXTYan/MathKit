@@ -8,15 +8,24 @@ from fractions import Fraction as F
 from math import floor
 
 SIDE, WIDE, BLOCK, ROUNDS = 32, 20, 4, 3
+MOST = 4096  # points of a drawing
 INK = (260, 368)
 PEN = F(2, 25)
 
 
 def _exact(strokes):
     out = [[(F(str(x)), F(str(y))) for x, y in stroke] for stroke in strokes]
-    if any(not stroke for stroke in out):
-        raise ValueError("empty stroke")
+    if any(not stroke for stroke in out) or sum(map(len, out)) > MOST:
+        raise ValueError("stroke")
+    if any(abs(a) > 1000 for stroke in out for point in stroke for a in point):
+        raise ValueError("point")
     return out
+
+
+def _pen(pen):
+    if not F(1, 1000) <= pen <= F(1, 2):
+        raise ValueError("pen")
+    return F(pen)
 
 
 def _covers(strokes, pen, x, y):
@@ -33,7 +42,7 @@ def _covers(strokes, pen, x, y):
 
 def plain_dots(strokes, pen=PEN):
     """The dots of a drawing as it stands: rows of 32, True under the pen."""
-    strokes = _exact(strokes)
+    strokes, pen = _exact(strokes), _pen(pen)
     middle = [F(2 * i + 1, 2 * SIDE) for i in range(SIDE)]
     return [[_covers(strokes, pen, x, y) for x in middle] for y in middle]
 
@@ -64,7 +73,7 @@ def _straight(dots):
 
 def scan_dots(strokes, pen=PEN):
     """The dots of a drawing prepared as the scans were: 20 by 32, even strokes, upright."""
-    strokes = _exact(strokes)
+    strokes, pen = _exact(strokes), _pen(pen)
     if not strokes:
         return [[False] * SIDE for _ in range(SIDE)]
     points = [p for stroke in strokes for p in stroke]
