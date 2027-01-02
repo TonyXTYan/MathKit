@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en-GB" data-kit="MathKit">
 <head>
-<script>Object.defineProperty(window,'devicePixelRatio',{get:()=>2,configurable:true});
+<script>Object.defineProperty(window,'devicePixelRatio',{get:()=>+(new URLSearchParams(location.search).get('r')||2),configurable:true});
 addEventListener('load',()=>{const o=document.createElement('pre');o.style='position:fixed;top:0;left:0;z-index:99;background:#ff0;color:#000;font:14px monospace;margin:0';document.body.append(o);const a=[],t0=performance.now();const f=()=>{a.push(Math.round((performance.now()-t0)/1000)+'s:'+document.documentElement.scrollHeight+'/'+document.getElementById('strip').clientHeight);o.textContent='heights '+a.join(' ')};f();let n=0;const i=setInterval(()=>{f();if(++n>7)clearInterval(i)},1000)});</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
