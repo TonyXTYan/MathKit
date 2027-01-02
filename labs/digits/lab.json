@@ -1,0 +1,9 @@
+{
+  "line": "Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own.",
+  "docs": ["docs/digit-network.md", "", "How the network reads a digit"],
+  "lean": [
+    ["DigitDepth", "block_affine_equivalence", "a layer worked out in blocks gives the same sums as the whole layer"],
+    ["DigitDepth", "affine_adjoint", "the way back through a layer, by which a network learns, belongs to the way forward"],
+    ["DigitDepth", "probability_normalization", "the ten shares add up to one"]
+  ]
+}

@@ -1,5 +1,7 @@
 # Inspect and train real digit classifiers (backend depth)
 
+**Since 2 January 2027** this is the basis of a [lab](digit-network.md), whose guide is the one to read first. Three things below are no longer so: there is a page, the test half of the scans is in `data/digits/scans.txt`, and `digitForward` in JavaScript can hold several hidden neurons at once. The rest is Dot's record of 31 December 2026.
+
 Related #24, not completion of the interactive lab. Explicit stack on #110 exact `9943b353ee15f11c0aa778e2e6928ae4aedd379e` to reuse its robust affine and stable softmax/cross-entropy; preserve parent source and merge/rebase prerequisite. No dependency on unmerged #147 or #150. No UI/Pages change. Keep draft pending owner review.
 
 ## Dataset, actual models and reproducibility

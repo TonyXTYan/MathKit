@@ -1,0 +1,100 @@
+# How a small network reads a digit
+
+The [lab](https://tonyxtyan.github.io/MathKit/lab/digits/) shows every number of a small neural network while it reads a digit that you draw.
+This guide says what the numbers are, how your drawing is prepared, how the network learns, and what was checked.
+[The guide of the networks themselves](digit-classifier-depth.md) has their training, their versions in other languages and their accuracy in full.
+
+## From a drawing to ten shares
+
+The network gets 64 numbers $x_1, \dots, x_{64}$ between 0 and 1: how much ink each cell of an 8 by 8 grid has. It doesn't know which
+cells are neighbours, so the lab also draws them in one line.
+
+Each of the 20 hidden neurons has a weight $w_{jk}$ for every cell and a bias $b_j$. It multiplies, adds, and passes its sum on if that is
+above nought:
+
+```math
+z_j = b_j + \sum_{k=1}^{64} w_{jk} x_k, \qquad h_j = \max(0, z_j)
+```
+
+Each of the ten answers does the same with what the hidden neurons pass on, and the softmax turns the ten scores $s_i$ into shares $p_i$ that add up to one:
+
+```math
+s_i = c_i + \sum_{j=1}^{20} v_{ij} h_j, \qquad p_i = \frac{e^{s_i}}{\sum_{m=0}^{9} e^{s_m}}
+```
+
+That is $64 \times 20 + 20 + 20 \times 10 + 10 = 1510$ weights and biases in all. The network without a hidden layer has $64 \times 10 + 10 = 650$: each answer
+weighs the 64 cells itself, and its map shows where it wants ink.
+
+**Every number on the way is a real one.** While the digit goes through, the lab shows each sum after its first $n$ parts. For the last
+part it turns the scores up from nought, as softmax of $\beta s$ with $\beta$ from 0 to 1, so the shares begin equal and end as they are. That
+$\beta$ is the lab's way to show the softmax, and no part of the network.
+
+## Why the drawing is prepared
+
+The networks learned from [Optical Recognition of Handwritten Digits](https://doi.org/10.24432/C50P49), scans that a program of NIST had
+prepared. Its [report](https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir5469.pdf), in section 9.2.2.3 and the one after it, says what it did:
+
+1. It put a box round the ink and scaled the box to 20 by 32 dots, whatever its shape was.
+2. It thinned a character with very much ink, and thickened one with very little.
+3. It took out the slant.
+
+Then the black dots were counted in blocks of 4 by 4, so a cell has a whole number from 0 to 16, and $x$ is that over 16.
+[`scanDots`](../js/probability/ink.js) does the same with your drawing.
+
+Two things in it are this kit's own. The report gives no numbers for "very much" and "very little": here they are 368 and 260 dots, between
+which nine in ten of the test scans lie. And the part of the report that says how the slant was measured was not read, so here the leftmost dot of the lowest row is brought under
+the leftmost dot of the highest.
+
+It makes a great difference. The tests write 330 digits with a made-up pen, larger and smaller, leaning and wavering, and ask the network with a hidden layer. Of
+the drawings as they stand it reads 18%, and of the prepared ones 92%. **Those are made-up strokes and not people's hands.** How well
+it reads what people draw has not been measured.
+
+In the lab you can take the preparation away and see what happens to a small 3 in a corner.
+
+## Shares are not chances
+
+A share of 99% doesn't mean that the network is right 99 times in 100. Of the 1797 test scans, which 13 people wrote whom it had never met, the network was more than 90% sure of 1719 and got 1672 of
+those right, which is 97%. Where it was between 70% and 80% sure it got 14 of 22.
+The lab says this beside its answer for a network that you haven't changed.
+
+And it has no way to say "that is no digit". It gives a heart to the 7 with more than 99% of the shares.
+
+## How it learns
+
+Under **Learn** a network starts with random weights and practises on real scans. At each step it takes 32 of them, and moves every weight a little against the gradient of the mean loss, $-\ln p$ of the right digit:
+
+```math
+w \leftarrow w - \eta \frac{\partial L}{\partial w}, \qquad \frac{\partial L}{\partial s_i} = p_i - [i \text{ is the right digit}]
+```
+
+- **What it practises on:** the first 50, 200 or 1000 of the 1797 test scans. It is tested on the last 797, which it never practises on. The set's own
+  training half is not in this repository.
+- **Who wrote them:** the list of scans doesn't say, so the same hand may be on both sides of that line.
+- **How it differs from the trained networks:** those practised on the 3823 scans of the training half, with Adam. This one takes plain steps of one length $\eta$.
+- **What to look for:** with 50 scans it soon gets all of those right and still misreads about one in four of the others. With 1000 it gets about 93% of the others.
+
+The numbers depend on the random start. The same start always gives the same run.
+
+## What was checked
+
+| What | Against | How close |
+| --- | --- | --- |
+| The scans in `data/digits/scans.txt` | The checksum of the archive's own file of the test half | The same |
+| Scans read right: 1717 with a hidden layer, 1707 without | The record of the training | The same |
+| A drawing's 64 numbers, for 27 drawings | [A second version in Python](../python/digit_ink.py), in exact fractions | The same |
+| A step of learning | The reference gradient, `digitGradientStep` | $10^{-13}$ |
+| The sums on the way, and the end of it | Plain sums, and `digitForward` | $10^{-12}$, and the same |
+| Several neurons switched off | The network with their outgoing weights at 0 | The same |
+| What the lab says of each of its examples | The network | The same |
+
+**Not done:** the preparation of a drawing and the fast learner are in JavaScript, and the first in Python too. They have no version in Rust, Julia or the Wolfram Language, and no
+proof in Lean. There is no graphics card version: one pass is 1480 products, and a step of learning took about 0.2 milliseconds in Node on a cloud computer.
+
+## Credit
+
+Alpaydin, E. and Kaynak, C. (1998). *Optical Recognition of Handwritten Digits* [Dataset]. UCI Machine Learning Repository.
+[doi.org/10.24432/C50P49](https://doi.org/10.24432/C50P49), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The scans here are those of its
+test half, with only the way the numbers are written changed. The weights were worked out from its training half.
+
+Garris, M. D., Blue, J. L., Candela, G. T., Dimmick, D. L., Geist, J., Grother, P. J., Janet, S. A. and Wilson, C. L. (1994). *NIST Form-Based Handprint
+Recognition System*, NISTIR 5469.

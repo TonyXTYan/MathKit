@@ -8,6 +8,7 @@ subject. It begins with the mathematics that physics uses.
 ## Labs
 
 - [When diffusion grows](docs/diffusion.md): paint with heat, push the time step too far and save the picture.
+- [A network reads your digit](docs/digit-network.md): draw a digit, follow it through a small neural network number by number, and train one of your own.
 
 They run at <https://tonyxtyan.github.io/MathKit/>. To see a change first, build the pages with `node tools/site.mjs OUT`, which
 needs [pandoc](https://pandoc.org/), and serve `OUT/` over HTTP. The [contributor guide](docs/contributing.md#adding-a-lab) explains how to add a lab.
@@ -34,6 +35,7 @@ Choose [adaptive integration](docs/adaptive.md) for local error control or
 Use [dense solves, derivatives and implicit steps](docs/implicit.md) for coupled or stiff systems.
 [Compare integrators](docs/benchmark.md) or [analyse sampled dynamics](docs/diagnostics.md)
 with tangent growth, bifurcation sweeps, Poincaré sections and recurrence statistics.
+[Read handwritten digits with a small network](docs/digit-network.md), with its [weights, gradients and training](docs/digit-classifier-depth.md).
 Explore [Lissajous curves and Fourier epicycles](docs/oscillations.md) or evaluate [complete elliptic integrals](docs/elliptic.md).
 The guides include JavaScript, Python, Rust, Julia and Wolfram Language examples or entry points,
 with symbolic checks in SymPy and algorithm proofs in Lean.

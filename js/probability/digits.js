@@ -18,9 +18,13 @@ export function normalizeDigitPixels(pixels){if(!Array.isArray(pixels)||pixels.l
 // Explicit contiguous row blocks reuse the exact parent 16-row affine implementation.
 function blockDense(w,b,x,activation='linear'){const preActivation=[],act=[];for(let r=0;r<w.length;r+=16){const a=denseLayer(w.slice(r,r+16),b.slice(r,r+16),x,activation);preActivation.push(...a.preActivation);act.push(...a.activation);}return {input:x.slice(),preActivation,activation:act};}
 const transpose=m=>m[0].map((_,j)=>m.map(r=>r[j]));
-function forwardChecked(m,x,override=null){x=vec(x,m[0].weights[0].length,0,1);const traces=[];let a=x;for(let i=0;i<m.length;i++){const l=m[i],hidden=i<m.length-1,r=blockDense(l.weights,l.bias,a,hidden?'relu':'linear');r.usedActivation=r.activation.slice();
- if(hidden&&override!==null){if(!Array.isArray(override)||override.length!==2)throw new RangeError('override [index,value]');r.usedActivation[count(override[0],0,l.weights.length-1)]=real(override[1],0,1300);}
- traces.push(r);a=r.usedActivation;}if(m.length===1&&override!==null)throw new RangeError('linear model has no hidden activation');const soft=stableSoftmax(a);return {input:x,layers:traces,logits:a.slice(),...soft,override:override===null?null:override.slice()};}
+// What a hidden neuron is held at: null, one [index,value], or a list of them with each neuron at most once.
+function holds(m,override){if(override===null)return [];if(!Array.isArray(override))throw new RangeError('override [index,value]');if(m.length===1)throw new RangeError('linear model has no hidden activation');
+ const all=!override.length||Array.isArray(override[0])?override:[override],n=m[0].weights.length,out=Array.from(all,o=>{if(!Array.isArray(o)||o.length!==2)throw new RangeError('override [index,value]');return [count(o[0],0,n-1),real(o[1],0,1300)];});
+ if(new Set(out.map(o=>o[0])).size!==out.length)throw new RangeError('override twice');return out;}
+function forwardChecked(m,x,override=null){const held=holds(m,override);x=vec(x,m[0].weights[0].length,0,1);const traces=[];let a=x;for(let i=0;i<m.length;i++){const l=m[i],hidden=i<m.length-1,r=blockDense(l.weights,l.bias,a,hidden?'relu':'linear');r.usedActivation=r.activation.slice();
+ if(hidden)for(const [j,v] of held)r.usedActivation[j]=v;
+ traces.push(r);a=r.usedActivation;}const soft=stableSoftmax(a);return {input:x,layers:traces,logits:a.slice(),...soft,override:override===null?null:structuredClone(override)};}
 export function digitForward(layers,x,override=null){return forwardChecked(digitModel(layers),x,override);}
 export function digitContributions(layers,x,layer,row,override=null){const m=digitModel(layers),f=forwardChecked(m,x,override),i=count(layer,0,m.length-1),j=count(row,0,m[i].weights.length-1),r=f.layers[i];
  return {products:m[i].weights[j].map((w,k)=>w*r.input[k]),bias:m[i].bias[j],preActivation:r.preActivation[j]};}
