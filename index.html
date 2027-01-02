@@ -541,6 +541,8 @@
 .demo[data-mode="tutorial"] .lesson { display: block; }
 .demo .tabs { grid-template-columns: 1fr 1fr 1fr; }
 .demo .tabs button { padding-inline: 4px; }
+.lesson .turn { display: flex; gap: 8px; align-items: center; }
+.lesson .turn .name { flex: 1; margin: 0; }
 .lesson h2 { margin: 4px 0 0; }
 .lesson #telling, .lesson #came { max-width: 72ch; margin: 8px 0 0; }
 .lesson #came { min-height: 4.6em; }
@@ -607,7 +609,7 @@
     <h2 id="state" aria-live="polite"></h2>
     <p id="why"></p>
     <div class="lesson" id="lesson">
-      <p class="name" id="where"></p>
+      <div class="turn"><p class="name" id="where"></p><button id="stepback">Back</button><button id="stepon">Next</button></div>
       <h2 id="topic" tabindex="-1"></h2>
       <p id="telling"></p>
       <div class="row" id="act"></div>
@@ -616,7 +618,6 @@
         <div><canvas id="wall" tabindex="0" role="application"></canvas><canvas id="sizes" role="img" hidden></canvas></div>
         <div class="one"><p class="name" id="whose"></p><canvas id="big" role="img"></canvas><p id="meant"></p></div>
       </div>
-      <div class="row"><button id="stepback">Back</button><button id="stepon">Next</button></div>
     </div>
     <div class="read-only"><h3>Something to try</h3><div class="row" id="tries"></div><div class="row" style="margin-top: 8px"><button id="begin">New to this? Start with the training set</button></div></div>
   </div>

@@ -23,7 +23,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
   function groups() {
     const first = practice.length, kept = test.map((_, i) => first + i);
     if (step === 2 && sorted) return [{ ids: all(first), row: id => scans[id].digit }];
-    if (step === 4) return [{ title: 'The training set', ids: all(first) }, { title: tested ? 'The test set: bright ones are misread' : 'The test set, kept back', ids: kept }];
+    if (step === 4) return [{ title: tested ? 'The test set: bright ones are misread' : 'The test set, kept back', ids: kept }, { title: 'The training set', ids: all(first) }];
     if (step === 5 && amount) return [{ title: `The ${number(amount)} scans that it practised on`, ids: all(amount) }, { title: 'The test set: bright ones are misread', ids: kept }];
     if (step === 6 && lack) return [
       { title: `The ${lack.all} scans of ${one(gone)} in the test, by what it reads in them`, ids: kept.filter(id => scans[id].digit === gone), row: id => marks.get(id) },
@@ -80,7 +80,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     c.fillStyle = its.soft;
-    for (const { text, y } of layout.titles) c.fillText(text, 26, y, width - 26);
+    for (const { text, y } of layout.titles) c.fillText(text, layout.edge, y, width - layout.edge);
     c.textBaseline = 'middle';
     c.textAlign = 'center';
     c.fillStyle = its.text;
@@ -88,8 +88,8 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
     for (const { text, y } of layout.names) c.fillText(text, 10, y);
     const wrong = [];
     for (const [id, [x, y]] of now) {
-      const read = marks.get(id), fine = known && (read === undefined || read === scans[id].digit);
-      c.globalAlpha = (fine ? 0.3 : 1) * (from && !from.place.has(id) ? ease(moved) : 1);
+      const read = marks.get(id), fine = known && read === scans[id].digit;
+      c.globalAlpha = (fine ? 0.3 : known && read === undefined ? 0.65 : 1) * (from && !from.place.has(id) ? ease(moved) : 1);
       c.drawImage(atlas, id % ACROSS * 8, Math.floor(id / ACROSS) * 8, 8, 8, x, y, side, side);
       if (known && read !== undefined && !fine && step !== 6) wrong.push([x, y]);
     }
@@ -111,7 +111,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
       const x = k % 8 * size, y = Math.floor(k / 8) * size;
       c.fillStyle = `rgb(${grey(a).join(' ')})`;
       c.fillRect(x, y, size - 0.7, size - 0.7);
-      if (step === 1) { c.fillStyle = a > 7 ? its.paper : its.text; c.fillText(a, x + size / 2, y + size / 2 + 1); }
+      if (step === 1) { c.fillStyle = a > 6 ? its.paper : its.text; c.fillText(a, x + size / 2, y + size / 2 + 1); }
     });
   }
 
@@ -232,7 +232,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
     draw();
   }
   let turn = 0;
-  const QUIZ = [7, 41, 285, 12, 133, 508, 96, 760, 349, 24, 611, 872]; // scans to read, and after them any
+  const QUIZ = [41, 133, 285, 12, 508, 96, 760, 349, 24, 611, 872]; // scans to read, and after them any
   const ask = () => pick(QUIZ[++turn] ?? Math.floor(Math.random() * practice.length));
   function guess(digit) {
     hidden = false;
