@@ -24,7 +24,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
     const first = practice.length, kept = test.map((_, i) => first + i);
     if (step === 2 && sorted) return [{ ids: all(first), row: id => scans[id].digit }];
     if (step === 4) return [{ title: tested ? 'The test set: bright ones are misread' : 'The test set, kept back', ids: kept }, { title: 'The training set', ids: all(first) }];
-    if (step === 5 && amount) return [{ title: `The ${number(amount)} scans that it practised on`, ids: all(amount) }, { title: 'The test set: bright ones are misread', ids: kept }];
+    if (step === 5 && amount) return [{ title: 'The test set: bright ones are misread', ids: kept }, { title: `The ${number(amount)} scans that it practised on`, ids: all(amount) }];
     if (step === 6 && lack) return [
       { title: `The ${lack.all} scans of ${one(gone)} in the test, by what it reads in them`, ids: kept.filter(id => scans[id].digit === gone), row: id => marks.get(id) },
       { title: `The training set without ${one(gone)}`, ids: all(first).filter(id => scans[id].digit !== gone), row: id => scans[id].digit },
@@ -211,7 +211,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
       () => hidden ? digits.map(d => button(d, () => guess(d), { digit: true })) : [button('Another scan', ask, { main: true })],
       () => [button(sorted ? 'Back to their own order' : 'Sort them by digit', () => { sorted = !sorted; over = null; arrange(); draw(); }, { main: !sorted })],
       () => [button(practising ? 'Pause' : learner?.steps >= LONG ? 'Practise again from the start' : learner?.steps ? 'Go on' : 'Practise', practise, { main: !(learner?.steps >= LONG) })],
-      () => tested ? [] : [button('Give it the test', () => { tested = true; mark(test, practice.length); over = null; arrange(); draw(); }, { main: true })],
+      () => tested ? [] : [button('Give it the test', () => { tested = true; mark(test, practice.length); picked = [...marks].find(([id, read]) => id >= practice.length && read !== scans[id].digit)[0]; arrange(); draw(); }, { main: true })],
       () => AMOUNTS.map(n => button(n === 1000 ? '1,000 scans' : n, () => few(n), { on: n === amount })),
       () => [Object.assign(document.createElement('span'), { textContent: 'Leave out every' }), ...digits.map(d => button(d, () => leaveOut(d), { digit: true, on: d === gone }))],
     ][step]());
@@ -232,7 +232,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
     draw();
   }
   let turn = 0;
-  const QUIZ = [41, 133, 285, 12, 508, 96, 760, 349, 24, 611, 872]; // scans to read, and after them any
+  const QUIZ = [41, 12, 285, 133, 760, 611, 349, 508, 24, 96, 872]; // scans to read, and after them any
   const ask = () => pick(QUIZ[++turn] ?? Math.floor(Math.random() * practice.length));
   function guess(digit) {
     hidden = false;

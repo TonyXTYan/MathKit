@@ -556,7 +556,7 @@
 .board .name { margin: 0 0 6px; font-size: 14px; line-height: 1.3; color: var(--soft); }
 .board .name b { color: var(--text); font-weight: 600; }
 .board #meant { margin: 8px 0 0; font-size: 15px; min-height: 2.8em; }
-.demo #sizes { width: 100%; height: 190px; margin-top: 18px; background: var(--well); border-radius: var(--corner); }
+.demo #sizes { width: 100%; height: 190px; margin-bottom: 18px; background: var(--well); border-radius: var(--corner); }
 .demo .lesson canvas[hidden] { display: none; }
 #chapters { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .demo:not([data-mode="tutorial"]) .chapter { display: none; }
@@ -615,7 +615,7 @@
       <div class="row" id="act"></div>
       <p id="came" aria-live="polite"></p>
       <div class="board">
-        <div><canvas id="wall" tabindex="0" role="application"></canvas><canvas id="sizes" role="img" hidden></canvas></div>
+        <div><canvas id="sizes" role="img" hidden></canvas><canvas id="wall" tabindex="0" role="application"></canvas></div>
         <div class="one"><p class="name" id="whose"></p><canvas id="big" role="img"></canvas><p id="meant"></p></div>
       </div>
     </div>
