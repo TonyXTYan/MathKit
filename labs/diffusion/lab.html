@@ -19,6 +19,8 @@
 .demo h2 { font-size: 1.45rem; margin-top: 14px; }
 .demo p { margin-top: 6px; }
 .demo.puzzle .paint, .demo:not(.puzzle) .solve { display: none; }
+/* Where the browser gives no full screen, the lab fills the window, which doesn't scroll. On a phone on its side all of this is higher than that, so it scrolls in here. */
+:root[data-filled] .demo.bare.bare > .stage { align-content: safe center; overflow-y: auto; }
 </style>
 <section class="demo">
   <div class="stage">

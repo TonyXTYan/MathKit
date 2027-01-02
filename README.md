@@ -1,17 +1,16 @@
 # MathKit
 
-MathKit is for mathematics, filed by its own subjects, and begins with the mathematics that physics
-uses. It solves differential equations step by step and measures the error, and it finds how fast
-nearby paths drift apart and where motion repeats. It also has elliptic integrals, Fourier curves
-and rotations.
+MathKit is mathematics, digitised: written as code, backed by Lean proofs, and filed by mathematical
+subject. It begins with the mathematics that physics uses.
 
 > **Status:** Early. The JavaScript, Python and Rust versions are tested; the Julia and Wolfram ones have not been run yet. The shared repository, documentation and build architecture of PhysicsKits and PhysLib Extensions is still being reorganized, so other structure waits until the shared conventions settle.
 
-## First lab
+## Labs
 
-[When diffusion grows](docs/diffusion.md) explores the periodic heat equation.
-Build the unpublished pages with `node tools/site.mjs OUT` and serve `OUT/` over HTTP.
-Open `lab/diffusion/` to start. The [contributor guide](docs/contributing.md#adding-a-lab) explains how to add a lab.
+- [When diffusion grows](docs/diffusion.md): paint with heat, push the time step too far and save the picture.
+
+They run at <https://tonyxtyan.github.io/MathKit/>. To see a change first, build the pages with `node tools/site.mjs OUT`, which
+needs [pandoc](https://pandoc.org/), and serve `OUT/` over HTTP. The [contributor guide](docs/contributing.md#adding-a-lab) explains how to add a lab.
 
 ## Planned scope
 
@@ -26,6 +25,8 @@ MathKit may supply reusable numerical methods to the PhysicsKits, but no shared 
 MathKit is filed by mathematical subject, and its first material comes from mathematical physics. The
 [subject map](docs/subjects.md) follows the headings of the Mathematics Subject Classification and Mathlib. A second
 table there goes by use, for readers who come from physics or another field.
+
+The guides below are also [pages of the site](https://tonyxtyan.github.io/MathKit/docs/).
 
 Use the [ODE solvers](docs/ode.md) to step a vector system or compare integration errors.
 Choose [adaptive integration](docs/adaptive.md) for local error control or

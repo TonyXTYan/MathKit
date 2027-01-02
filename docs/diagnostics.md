@@ -16,19 +16,19 @@ const g = lyapunov(map, tangent, [0, 0], [1, 1], 1200, 2, 30);
 ```
 
 For `lyapunov(map, tangent, x, u, steps, dt, burn)`, give a nonzero
-direction u and positive time dt per application of the map. The algorithm
-normalises u, evaluates w = Dmap(x)u at the **old** state using
-`tangent(x, u)`, sets u = w/‖w‖ and advances x. It repeats for burn + steps
-iterations. The returned `exponent` is the sum of log ‖w‖ over the final
-steps divided by steps × dt. The result also gives the final `state` and
+direction $u$ and positive time `dt` per application of the map. The algorithm
+normalises $u$, evaluates $w = D\phi(x) u$, with $D\phi$ the derivative of the map, at the **old** state using
+`tangent(x, u)`, sets $u = w/\lVert w\rVert$ and advances $x$. It repeats for `burn + steps`
+iterations. The returned `exponent` is the sum of $\log \lVert w\rVert$ over the final
+steps divided by `steps` times `dt`. The result also gives the final `state` and
 unit `direction`. A zero tangent image has no next direction and raises
-an error. Default dt is one map iteration and burn is zero.
+an error. Default `dt` is one map iteration and `burn` is zero.
 
 In the example, the origin is a fixed point. The expanding direction has
-a growth rate of log(2)/2 per time unit. After 30 discarded steps the
-ratio of the second component to the first is 4⁻³⁰. The JavaScript test
-checks the subsequent estimate within 10⁻¹² even though the unscaled
-stretch 2¹²⁰⁰ exceeds double precision. Starting along the other eigenvector
+a growth rate of $\log(2)/2$ per time unit. After 30 discarded steps the
+ratio of the second component to the first is $4^{-30}$. The JavaScript test
+checks the subsequent estimate within $10^{-12}$ even though the unscaled
+stretch $2^{1200}$ exceeds double precision. Starting along the other eigenvector
 gives a negative rate. A single direction need not find the largest exponent.
 
 For sampled flows use a fixed-duration evolution as the map. Differentiate
@@ -46,10 +46,10 @@ const periods = rows.map(row => detectPeriod(row, 16, 1e-8)); // [1, 2, 4]
 ```
 
 `bifurcationSweep(map, parameters, x0, burn, keep)` restarts the scalar
-map at x0 for each parameter. Each row contains iterates burn + 1 through
-burn + keep. `detectPeriod(values, maxPeriod, tolerance)` scans lags in
-ascending order. At each lag p, three complete cycles must fit, and the
-last 2p samples must match the preceding values p places back within the
+map at `x0` for each parameter. Each row contains iterates `burn + 1` through
+`burn + keep`. `detectPeriod(values, maxPeriod, tolerance)` scans lags in
+ascending order. At each lag $p$, three complete cycles must fit, and the
+last $2p$ samples must match the preceding values $p$ places back within the
 absolute tolerance. Zero means no match. Slow transients and finite
 precision can both give spurious matches. The tests include an exact
 alternating sequence and verify that two cycles alone are insufficient.
@@ -66,10 +66,10 @@ const stats = recurrenceStats([[0], [1], [2], [3]], 1, 2, 0);
 
 `poincareSection(points, axis, level, direction)` interpolates the full
 state on each segment crossing the coordinate plane at level. Direction
-+1 selects upward crossings, −1 downward, and 0 either. Segment starts
+`+1` selects upward crossings, `-1` downward, and `0` either. Segment starts
 are excluded and ends included. This counts a touch on arrival and skips
 a segment lying in the plane. Include time as a sample column if needed.
-Successive section coordinates give return pairs, here (1, 3). Reduce
+Successive section coordinates give return pairs, here $(1, 3)$. Reduce
 the sampling interval to resolve crossings hidden between two samples.
 
 `recurrenceStats(points, small, large, skip)` takes two ordered positive
@@ -78,7 +78,7 @@ skip (default zero) using Euclidean distances. It returns the eligible
 `pairs` count and inclusive counts `inner` and `outer` at the two radii.
 For the four points above there are six eligible pairs, three at distance
 one and two more at distance two. The `dimension` field is the slope
-log(outer/inner) / log(large/small), here log(5/3)/log(2). It is absent
+`log(outer/inner) / log(large/small)`, here $\log(5/3)/\log 2$. It is absent
 if the inner count vanishes. This estimate requires several radii and
 sample sizes to assess a scaling range. The direct search costs quadratic
 time in sample count and stores no pair matrix.
