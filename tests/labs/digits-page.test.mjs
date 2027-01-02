@@ -1,6 +1,7 @@
 // The digit lab's page, pressed like a visitor would, in the stand-in for a browser of page.mjs.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { DigitLearner } from '../../js/probability/index.js';
 import { open } from './page.mjs';
 
 const line = [[0.5, 0.1], [0.5, 0.3], [0.5, 0.5], [0.5, 0.7], [0.5, 0.9]];
@@ -91,6 +92,27 @@ test('what was changed under Read is still there after a visit to Learn', async 
   page.byId('undo').click(); // the digit from before comes back, and the network stays changed
   assert.equal(page.text('what'), 'A scan');
   assert.equal(page.text('changes'), was);
+});
+
+test('steps that are too long end the learning with a word about it, and it can go on with shorter ones', async t => {
+  const { step } = DigitLearner.prototype; // when a run gets out of hand hangs on the last place of every number, so here it is after 40 steps, in every browser
+  t.after(() => { DigitLearner.prototype.step = step; });
+  DigitLearner.prototype.step = function (rate, ...more) { if (rate > 0.9 && this.steps === 40) throw new RangeError('step'); return step.call(this, rate, ...more); };
+  const page = await open('?scan=5&mode=learn&amount=1000&neurons=10&rate=1&seed=2');
+  page.byId('train').click();
+  page.pass(5, () => page.text('train') !== 'Pause');
+  assert.match(page.text('learnt'), /^After 40 steps: .*out of hand/);
+  assert.equal(page.text('train'), 'Go on learning');
+  page.byId('train').click();
+  page.pass(0.1);
+  assert.match(page.text('learnt'), /^After 40 steps: .*out of hand/);
+  page.slide('rate', -1.5);
+  page.byId('train').click();
+  page.pass(0.5);
+  assert.equal(page.text('train'), 'Pause');
+  assert.doesNotMatch(page.text('learnt'), /out of hand/);
+  page.byId('anew').click();
+  assert.match(page.text('learnt'), /^After 0 steps/);
 });
 
 test('a finger works the numbers in a browser that doesn’t say so of a click', async () => {
