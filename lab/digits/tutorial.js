@@ -25,8 +25,9 @@ const button = (text, press, { main = false, digit = false, on } = {}) => {
 };
 /** A slider with its name and its value. `get` gives the number, `show` says it. It stays while it is pulled, and `sync` brings it up to date. */
 const slider = (name, { min, max, step, get, set, show }) => {
-  const it = Object.assign(document.createElement('label'), { className: 'pull', innerHTML: '<span></span><output></output><input type="range">' }), [title, out, range] = it.children;
+  const it = Object.assign(document.createElement('div'), { className: 'pull', innerHTML: '<span></span><output></output><input type="range">' }), [title, out, range] = it.children;
   title.textContent = name;
+  range.setAttribute('aria-label', name); // a label around it all would name the output instead, which comes first
   Object.assign(range, { min, max, step, oninput: () => set(range.valueAsNumber) });
   it.sync = () => { if (range.valueAsNumber !== get()) range.value = get(); out.value = show(get()); range.setAttribute('aria-valuetext', out.value); };
   return it;

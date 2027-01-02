@@ -61,7 +61,7 @@ export function brushes({ grey, signed, colour }) {
       const px = x + k % 8 * size, py = y + Math.floor(k / 8) * size;
       c.fillStyle = css(full ? signed(value, full) : grey(value));
       c.fillRect(px, py, size - gap + (gap ? 0 : 0.3), size - gap + (gap ? 0 : 0.3));
-      if (full && size > 11 && Math.abs(value) > 0.25 * full) {
+      if (full && size > 14 && Math.abs(value) > 0.25 * full) {
         line(c, [[px + size * 0.34, py + size / 2], [px + size * 0.62, py + size / 2]], { paint: colour().paper, wide: 1.6 });
         if (value > 0) line(c, [[px + size * 0.48, py + size * 0.36], [px + size * 0.48, py + size * 0.64]], { paint: colour().paper, wide: 1.6 });
       }
