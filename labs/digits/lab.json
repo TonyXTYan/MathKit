@@ -1,5 +1,5 @@
 {
-  "line": "Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own. New to this? Start with the tutorial on training sets.",
+  "line": "Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own. New to this? Start with the tutorial.",
   "docs": ["docs/digit-network.md", "", "How the network reads a digit"],
   "lean": [
     ["DigitDepth", "block_affine_equivalence", "a layer worked out in blocks gives the same sums as the whole layer"],

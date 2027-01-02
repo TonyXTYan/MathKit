@@ -75,9 +75,11 @@ w \leftarrow w - \eta \frac{\partial L}{\partial w}, \qquad \frac{\partial L}{\p
 
 The numbers depend on the random start. The same start always gives the same run.
 
-## The tutorial on the training set
+## The tutorial
 
-Under **Tutorial** the lab takes the same scans apart in seven short parts, each with something to press:
+Under **Tutorial** the lab explains itself in four chapters of short parts, each with something to press or to pull.
+
+### The training set
 
 1. **Examples with answers.** A training set is 1000 pictures, each with the digit that its writer meant.
 2. **What the network gets.** 64 numbers from 0 to 16. Try to read them yourself.
@@ -91,6 +93,39 @@ Nothing there is a recording. Each network is trained in the page as you press, 
 numbers: 992 of 1000 and 735 of 797 in parts 4 and 5, and 61%, 79%, 86% and 94% of the test in part 6. Another start gives somewhat different ones.
 In part 7 none of the ten networks ever says the digit that it wasn't shown, and each still reads more than 90% of the others.
 
+### Inside one neuron
+
+A neuron gives each of its inputs $x_k$ a weight $w_k$ and adds a bias: $z = b + \sum_k w_k x_k$.
+
+1. **One long sum.** The 64 products, and the sum growing cell by cell, for a neuron that looks for a 0.
+2. **Weights of your own.** Paint weights of 1 and −1 to tell two digits apart. Each scan shows up by its sum.
+3. **Where the sum begins.** The bias of a neuron that looks for an 8. Without one it finds 93 of the 98, and wrongly says yes to 63 others.
+4. **Practice finds the weights.** One neuron learns to find a digit, in 300 steps over all 1000 scans. It makes $-\ln$ of the chance
+   $1/(1 + e^{-z})$ that it gives the right word small.
+5. **Nothing below nought.** A hidden neuron passes on $\max(0, z)$.
+
+### The hidden layer
+
+1. **A puzzle for one neuron.** Say yes when exactly one of two cells is full. The sums $z$ of the four cases have $z_{10} + z_{01} = z_{00} + z_{11}$, so no weights
+   can put the first two above nought and keep the other two from it.
+2. **Two neurons in between.** With $h_1 = \max(0, x_1 + x_2)$ and $h_2 = \max(0, x_1 + x_2 - 1)$ the sum $h_1 - 2h_2 - \tfrac12$ does it.
+3. **Odd or even?** The same with real scans. After 1000 steps one neuron gets 88% of the test alone, and 94% with 20 in between. The one neuron sees all
+   1000 scans at each step, and the network 32. For the ten digits themselves a hidden layer helps only a little.
+4. **What each one picks up.** What the 20 neurons of the network from the first chapter pass on for each digit, and the scans that they answer to most.
+5. **The answers add up votes.** The parts of an answer's sum, neuron by neuron.
+6. **Switch some off.** The network takes the test again. Without neuron 9 it reads 607 of them instead of 735, and without neuron 11 as many as before.
+
+### How one step works
+
+These begin from the same network after only 30 steps.
+
+1. **How wrong is it?** The loss, $-\ln$ of the share that the right answer gets.
+2. **One weight, up or down?** The loss over 32 scans against one weight, and its slope. Steps here are five times the slope, so that they can be seen.
+3. **All 1,510 at once.** The step for a single scan, from the answers back to the cells. One such step takes a 5 from 9% of the shares to more than 99%, and the
+   network from 832 of 1000 to 140.
+4. **Thirty-two at a time.** Two new networks learn with $\eta = 0.3$, one from a single scan at each step and one from 32.
+5. **How long a step?** The loss against the length of a step along all 1510 slopes, for the same 32 scans.
+
 ## What was checked
 
 | What | Against | How close |
@@ -102,6 +137,7 @@ In part 7 none of the ten networks ever says the digit that it wasn't shown, and
 | The sums on the way, and the end of it | Plain sums, and `digitForward` | $10^{-12}$, and the same |
 | Several neurons switched off | The network with their outgoing weights at 0 | The same |
 | What the lab says of each of its examples | The network | The same |
+| The slopes of one neuron, and of one weight of the network | Differences of the loss | $10^{-6}$ |
 | What the tutorial says of its networks | The same networks, trained in the tests | The bounds that its words need |
 
 **Not done:** the preparation of a drawing and the fast learner are in JavaScript, and the first in Python too. They have no version in Rust, Julia or the Wolfram Language, and no

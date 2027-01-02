@@ -674,8 +674,8 @@ function turnTo(next) {
   think();
 }
 for (const button of demo.querySelectorAll('.tabs [data-mode]')) button.onclick = () => { turnTo(button.dataset.mode); if (mode === 'tutorial') lesson.toTop(); };
-const lesson = tutorial({ sheet, grey, still, colour: () => colour, leave: () => turnTo('learn') });
-byId('begin').onclick = () => { turnTo('tutorial'); lesson.go(0); lesson.toTop(); };
+const lesson = tutorial({ sheet, grey, signed, still, colour: () => colour, leave: () => turnTo('learn') });
+byId('begin').onclick = () => { turnTo('tutorial'); lesson.go(0, 0); lesson.toTop(); };
 byId('train').onclick = () => {
   if (learning) { learning = false; draw(); return; }
   if (learner.steps >= ENOUGH) newLearner();
@@ -726,7 +726,7 @@ hoverHelp(byId('panel'), byId('tip'), key => HELP[key]);
 const MARKS = '0123456789abcdefg';
 function link() {
   const it = new URLSearchParams();
-  if (mode === 'tutorial') return new URLSearchParams({ mode, step: lesson.step + 1 }).toString();
+  if (mode === 'tutorial') return new URLSearchParams({ mode, chapter: lesson.chapter + 1, step: lesson.step + 1 }).toString();
   if (mode === 'learn') {
     it.set('mode', 'learn');
     for (const [key, value] of Object.entries(setup)) it.set(key, key === 'rate' ? value.toPrecision(3) : String(value));
@@ -783,7 +783,7 @@ Promise.all([file('mlp.tsv'), file('linear.tsv'), file('scans.txt')]).then(([mlp
   if (query.get('mode') === 'tutorial') {
     mode = 'tutorial';
     now = { ...PLAIN, strokes: DIGITS[3][0] };
-    lesson.go(Number(query.get('step')) - 1);
+    lesson.go(Number(query.get('step') ?? 1) - 1, Number(query.get('chapter') ?? 1) - 1);
   } else if (!read()) {
     if (still()) now = { ...PLAIN, strokes: DIGITS[3][0] };
     else show = { t: 0, i: 0 };

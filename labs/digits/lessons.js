@@ -21,6 +21,9 @@ export function practised(scans, steps = SAME) {
   while (it.steps < steps) it.step(RATE);
   return it;
 }
+let kept = null;
+/** The network of this tutorial: the one that practised LONG steps on `scans`. The chapters after the first take it apart. */
+export function network(scans) { if (kept?.scans !== scans) kept = { scans, it: practised(scans, LONG) }; return kept.it; }
 export const right = (learner, scans) => learner.answers(scans).filter((it, i) => it === scans[i].digit).length;
 
 /** What becomes of a digit that was never shown: how its test scans are read, the digit most often taken for it, and how the others do. */

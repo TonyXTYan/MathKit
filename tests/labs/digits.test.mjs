@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots, stableSoftmax } from '../../js/probability/index.js';
+import { DigitLearner, NeuronLearner, countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots, stableSoftmax } from '../../js/probability/index.js';
 import { DIGITS, begun } from '../../labs/digits/hand.js';
 import { length, passAt, phases, running, stops } from '../../labs/digits/pass.js';
-import { AMOUNTS, LONG, PARTS, average, counts, percent, practised, right, wall, without } from '../../labs/digits/lessons.js';
+import { AMOUNTS, LONG, PARTS, average, counts, network, percent, practised, right, wall, without } from '../../labs/digits/lessons.js';
+import * as alone from '../../labs/digits/neuron.js';
+import * as middle from '../../labs/digits/between.js';
+import * as step from '../../labs/digits/learning.js';
+import { brushes, flow, nice } from '../../labs/digits/scene.js';
 import { SURE, TRIES } from '../../labs/digits/tries.js';
 
 const read = name => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
@@ -148,4 +152,121 @@ test('every scan has a place of its own on the wall, in the row of its digit', (
 
 test('a share is 100% only of all, and 0% only of none', () => {
   assert.deepEqual([percent(999, 1000), percent(1000, 1000), percent(1, 1000), percent(0, 1000), percent(735, 797)], ['99%', '100%', '1%', '0%', '92%']);
+});
+
+// ---- the chapters on one neuron, the hidden layer and a step ----
+
+const of = digit => practice.filter(it => it.digit === digit), ink = ({ cells }) => cells.map(a => a / 16);
+
+test('one neuron learns downhill, from nothing but zeros', () => {
+  const scans = practice.slice(0, 50), yes = it => it.digit === 3, it = new NeuronLearner({ scans, yes });
+  const loss = (weights, bias) => scans.reduce((all, scan) => all + Math.log1p(Math.exp((yes(scan) ? -1 : 1) * alone.sumOf(weights, bias, scan))), 0) / scans.length;
+  assert.ok(it.bias === 0 && it.weights.every(w => w === 0));
+  it.step(0.5);
+  const { weights, bias } = it, h = 1e-5;
+  it.step(0.5);
+  for (const k of [3, 20, 36, 59]) assert.ok(Math.abs((loss(weights.with(k, weights[k] + h), bias) - loss(weights.with(k, weights[k] - h), bias)) / (2 * h) - (weights[k] - it.weights[k]) / 0.5) < 1e-8);
+  assert.ok(Math.abs((loss(weights, bias + h) - loss(weights, bias - h)) / (2 * h) - (bias - it.bias) / 0.5) < 1e-8);
+  assert.throws(() => it.step(0), RangeError);
+});
+
+test('a learner can go on from a network, and without some neurons it is that network with them held at 0', () => {
+  const { model } = network(practice), its = new DigitLearner({ scans: practice, model });
+  assert.deepEqual(its.model, model);
+  assert.deepEqual(its.answers(test_), network(practice).answers(test_));
+  assert.throws(() => new DigitLearner({ scans: practice, model: models.linear }), RangeError);
+  for (const off of [[8], [0, 11, 19]]) assert.deepEqual(middle.without(model, new Set(off)).answers(test_.slice(0, 60)), test_.slice(0, 60).map(it => digitForward(model, ink(it), off.map(j => [j, 0])).prediction));
+});
+
+test('what the chapter on one neuron says is so', () => {
+  const guide = read('docs/digit-network.md');
+  for (const pair of alone.PAIRS) { // the weights that the lab offers do well, and leave something to do
+    const [A, B] = pair.map(of), [x, y] = alone.split(alone.painted(A, B, alone.least(pair)), 0, A, B);
+    assert.ok(x + y < A.length + B.length && x + y > 0.96 * (A.length + B.length), `${pair}: ${x + y}`);
+  }
+  for (let digit = 0; digit < 10; digit++) {
+    const it = alone.finder(practice, digit), [x, y] = alone.split(it.weights, it.bias, of(digit), practice.filter(scan => scan.digit !== digit));
+    assert.ok(x + y > 960 && x > 0.65 * of(digit).length, `${digit}: ${x} and ${y}`);
+  }
+  const eight = alone.finder(practice, 8), others = practice.filter(it => it.digit !== 8);
+  assert.equal(nice(eight.bias), '−1.76');
+  assert.ok(alone.split(eight.weights, 0, of(8), others).reduce((a, b) => a + b) < alone.split(eight.weights, eight.bias, of(8), others).reduce((a, b) => a + b)); // the bias is worth finding
+  assert.ok(guide.includes(`finds ${alone.split(eight.weights, 0, of(8), others)[0]} of the 98`) && guide.includes(`wrongly says yes to ${others.length - alone.split(eight.weights, 0, of(8), others)[1]} others`));
+});
+
+test('no single neuron solves the puzzle of two cells, and two in between do', () => {
+  let most = 0;
+  for (let a = -20; a <= 20; a++) for (let b = -20; b <= 20; b++) for (let c = -20; c <= 20; c++) {
+    const sums = middle.CASES.map(it => a * it.a + b * it.b + c);
+    assert.equal(sums[1] + sums[2], sums[0] + sums[3]);
+    most = Math.max(most, middle.CASES.filter((it, i) => sums[i] > 0 === it.yes).length);
+  }
+  assert.equal(most, 3);
+  const good = second => middle.CASES.filter(it => middle.pair(it, second).sum > 0 === it.yes).length;
+  assert.deepEqual([good(true), good(false)], [4, 3]);
+  const area = its => Math.abs(its.reduce((all, [x, y], i) => { const [u, v] = its[(i + 1) % its.length]; return all + x * v - u * y; }, 0)) / 2;
+  assert.equal(area(middle.side((a, b) => a + b - 1, 0, 1)), 0.5);
+  assert.deepEqual([middle.side(() => -1, 0, 1).length, area(middle.side(() => 1, 0, 2))], [0, 4]);
+});
+
+test('for odd or even a hidden layer helps clearly, and for the ten digits only a little', () => {
+  const one = middle.oddOrEven('one', practice, test_), twenty = middle.oddOrEven('twenty', practice, test_), guide = read('docs/digit-network.md');
+  assert.ok(twenty.fresh - one.fresh > 30 && twenty.known - one.known > 30, `${one.fresh} and ${twenty.fresh}`);
+  assert.ok(guide.includes(`${percent(one.fresh, 797)} of the test alone, and ${percent(twenty.fresh, 797)} with 20`));
+  const all = name => SURE[name].reduce((sum, [good]) => sum + good, 0);
+  assert.deepEqual([all('mlp'), all('linear')], [1717, 1707]);
+});
+
+test('one neuron can matter much and another not at all', () => {
+  const { model } = network(practice), left = Array.from({ length: 20 }, (_, j) => right(middle.without(model, new Set([j])), test_)), guide = read('docs/digit-network.md');
+  assert.equal(right(network(practice), test_), 735);
+  assert.ok(Math.min(...left) === left[8] && left[8] < 650 && left[10] === 735);
+  assert.ok(guide.includes(`Without neuron 9 it reads ${left[8]} of them`));
+});
+
+test('a step goes down the slope that the lab draws, and what the lab says of its length is so', () => {
+  const model = practised(practice, step.EARLY).model, batch = practice.slice(0, step.BATCH), h = 1e-4, { layer, row, column } = step.WEIGHT, at = model[layer].weights[row][column];
+  const by = step.slopes(model, batch), change = (step.loss(step.withWeight(model, at + h), batch) - step.loss(step.withWeight(model, at - h), batch)) / (2 * h);
+  assert.ok(Math.abs(change - by[layer].weights[row][column]) < 1e-6);
+  const after = rate => step.loss(step.moved(model, by, rate), batch), now = step.loss(model, batch);
+  assert.ok(now - after(0.1) < 0.05 && now - after(1) > 0.1 && after(3) > now); // too short, good, too long
+  assert.equal(step.moved(model, by, 1e6), null);
+  const lone = practice[5], one = step.moved(model, step.slopes(model, [lone]), 0.3), share = its => digitForward(its, ink(lone)).probabilities[lone.digit], good = its => right(new DigitLearner({ scans: practice, model: its }), practice);
+  assert.ok(share(model) < 0.1 && share(one) > 0.99 && good(model) > 800 && good(one) < 200, `${good(model)} and ${good(one)}`); // what suits one scan spoils the others
+  assert.ok(read('docs/digit-network.md').includes(`from ${good(model)} of 1000 to ${good(one)}`));
+});
+
+test('32 scans at a time learn where one at a time doesn’t, with steps of this length', () => {
+  const race = batch => { const it = new DigitLearner({ scans: practice, seed: 1 }); while (it.steps < step.RACE) it.step(0.3, batch); return it.check(practice).loss; };
+  assert.ok(race(32) < 0.5 && race(1) > 2);
+  const short = new DigitLearner({ scans: practice, seed: 1 });
+  while (short.steps < 2000) short.step(0.03, 1);
+  assert.ok(short.check(practice).loss < 0.2); // with much shorter steps one at a time works too
+});
+
+test('every part of these chapters draws and speaks, at every width, after each of its buttons', () => {
+  const said = [], c = new Proxy({}, { get: (it, key) => it[key] ?? ((...at) => { if (at.some(v => typeof v === 'number' && !Number.isFinite(v))) throw new Error(`${String(key)}(${at})`); if (key === 'fillText') said.push(at[0]); }), set: (it, key, value) => { it[key] = value; return true; } });
+  const colour = () => new Proxy({}, { get: () => '#000' }), brush = brushes({ grey: () => [0, 0, 0], signed: () => [0, 0, 0], colour });
+  const tools = { scans, practice, test: test_, colour, brush, still: () => true, wake() {}, draw() {}, button: (text, press) => ({ text, press }), slider: (name, its) => its, words: text => ({ text }) };
+  for (const [{ PARTS: parts }, make] of [[alone, alone.neuron], [middle, middle.between], [step, step.learning]]) {
+    const page = make(tools);
+    const look = () => {
+      for (const width of [300, 460, 960]) {
+        const { places, height } = flow(page.boxes(), width);
+        for (const { box, x, y, w, h } of places) { assert.ok(x >= 0 && x + w <= width + 0.01 && y + h <= height, `${box.title} at ${width}`); box.draw(c, x, y, w, h); said.push(box.title); }
+      }
+      said.push(page.came(), page.seen(), page.kind());
+      page.done();
+    };
+    parts.forEach((_, i) => {
+      page.go(i);
+      look();
+      for (const it of page.controls()) {
+        if (it.press) { it.press(); look(); }
+        if (it.set) for (const value of [it.min, it.max, (it.min + it.max) / 2]) { it.set(value); it.show(it.get()); look(); }
+      }
+      for (const key of ['ArrowRight', 'ArrowDown', ' ', 'a']) { page.key?.(key); look(); }
+    });
+  }
+  for (const text of said) assert.ok(!/undefined|NaN|Infinity|null|—| a 8|\b8 of an/.test(text), text);
 });
