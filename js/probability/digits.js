@@ -1,5 +1,5 @@
-import {denseLayer,stableSoftmax,softmaxCrossEntropy} from './softmax.js?v=849a803734';
-import {compensatedSum} from './inference.js?v=849a803734';
+import {denseLayer,stableSoftmax,softmaxCrossEntropy} from './softmax.js?v=dd2647f07f';
+import {compensatedSum} from './inference.js?v=dd2647f07f';
 const LIMIT=20,HISTORY=32;
 function real(x,lo,hi){if(!Number.isFinite(x)||x<lo||x>hi)throw new RangeError('numeric bound');return x;}
 function count(x,lo,hi){if(!Number.isInteger(x)||x<lo||x>hi)throw new RangeError('integer bound');return x;}
@@ -20,7 +20,7 @@ function blockDense(w,b,x,activation='linear'){const preActivation=[],act=[];for
 const transpose=m=>m[0].map((_,j)=>m.map(r=>r[j]));
 // What a hidden neuron is held at: null, one [index,value], or a list of them with each neuron at most once.
 function holds(m,override){if(override===null)return [];if(!Array.isArray(override))throw new RangeError('override [index,value]');if(m.length===1)throw new RangeError('linear model has no hidden activation');
- const all=Array.isArray(override[0])?override:[override],n=m[0].weights.length,out=Array.from(all,o=>{if(!Array.isArray(o)||o.length!==2)throw new RangeError('override [index,value]');return [count(o[0],0,n-1),real(o[1],0,1300)];});
+ const all=!override.length||Array.isArray(override[0])?override:[override],n=m[0].weights.length,out=Array.from(all,o=>{if(!Array.isArray(o)||o.length!==2)throw new RangeError('override [index,value]');return [count(o[0],0,n-1),real(o[1],0,1300)];});
  if(new Set(out.map(o=>o[0])).size!==out.length)throw new RangeError('override twice');return out;}
 function forwardChecked(m,x,override=null){const held=holds(m,override);x=vec(x,m[0].weights[0].length,0,1);const traces=[];let a=x;for(let i=0;i<m.length;i++){const l=m[i],hidden=i<m.length-1,r=blockDense(l.weights,l.bias,a,hidden?'relu':'linear');r.usedActivation=r.activation.slice();
  if(hidden)for(const [j,v] of held)r.usedActivation[j]=v;

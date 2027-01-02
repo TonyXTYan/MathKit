@@ -1,6 +1,6 @@
 // How one digit goes through a network, in time. Every number that the page shows on the way is a real one: a sum after its first n parts, or the shares of the scores
 // turned up from nought to full. At the end stand the very numbers of digitForward. This knows nothing of the page.
-import { stableSoftmax } from '../../js/probability/index.js?v=849a803734';
+import { stableSoftmax } from '../../js/probability/index.js?v=dd2647f07f';
 
 export const INPUTS = 64;
 

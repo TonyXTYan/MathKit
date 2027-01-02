@@ -61,8 +61,8 @@ function straight(dots) {
   while (top < SIDE && left(top) < 0) top++;
   while (low > top && left(low) < 0) low--;
   if (low <= top) return dots;
-  const slant = (left(low) - left(top)) / (low - top), middle = (top + low) / 2;
-  return dots.map((_, i) => at(dots, i % SIDE + Math.round(slant * (Math.floor(i / SIDE) - middle)), Math.floor(i / SIDE)));
+  const slant = left(low) - left(top); // over low − top rows; whole numbers as far as the one division, so that halves are halves
+  return dots.map((_, i) => { const y = Math.floor(i / SIDE); return at(dots, i % SIDE + Math.round(slant * (2 * y - top - low) / (2 * (low - top))), y); });
 }
 
 /** The dots of a drawing, prepared as the scans were: stretched to 20 by 32, its strokes brought to their usual width, and upright. */

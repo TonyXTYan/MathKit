@@ -1,8 +1,8 @@
-import { DigitEditor, DigitLearner, countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots } from '../../js/probability/index.js?v=849a803734';
-import { DIGITS, begun, placed } from './hand.js?v=849a803734';
-import { hoverHelp } from './help.js?v=849a803734';
-import { INPUTS, length, passAt, running, stops } from './pass.js?v=849a803734';
-import { SURE, TRIES } from './tries.js?v=849a803734';
+import { DigitEditor, DigitLearner, countDots, digitForward, parseDigitModel, plainDots, readScans, scanDots } from '../../js/probability/index.js?v=dd2647f07f';
+import { DIGITS, begun, placed } from './hand.js?v=dd2647f07f';
+import { hoverHelp } from './help.js?v=dd2647f07f';
+import { INPUTS, length, passAt, running, stops } from './pass.js?v=dd2647f07f';
+import { SURE, TRIES } from './tries.js?v=dd2647f07f';
 
 const byId = id => document.getElementById(id);
 const demo = document.querySelector('.demo');
@@ -387,6 +387,8 @@ function speak(at) {
   }
   setText('state', said[0]);
   setText('why', said[1]);
+  setText('says', at.done && cells.some(Boolean) ? `${said[0]}: ${percent(top)}% of the shares` : said[0]); // near the pad on a phone, where the answers are further down
+  setText('what', now.scan !== null ? 'A scan' : 'Your drawing');
 }
 
 function draw() {

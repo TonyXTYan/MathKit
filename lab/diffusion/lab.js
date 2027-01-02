@@ -1,4 +1,4 @@
-import { periodicDiffusion, eulerDiffusion } from '../../js/numerical-analysis/index.js?v=849a803734';
+import { periodicDiffusion, eulerDiffusion } from '../../js/numerical-analysis/index.js?v=dd2647f07f';
 
 const byId = id => document.getElementById(id);
 const demo = document.querySelector('.demo');

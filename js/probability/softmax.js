@@ -1,4 +1,4 @@
-import {boundedNumber,compensatedSum,addScaledProduct,scaledTotal,accurateDot} from './inference.js?v=849a803734';
+import {boundedNumber,compensatedSum,addScaledProduct,scaledTotal,accurateDot} from './inference.js?v=dd2647f07f';
 // Stable log-domain categorical probabilities and inspectable affine layers.
 function vector(v,min,max,limit,label,length=null){
   if(!Array.isArray(v)||v.length<min||v.length>max||(length!==null&&v.length!==length))throw new RangeError(label+' shape');
