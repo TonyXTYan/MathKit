@@ -63,7 +63,7 @@ export const PARTS = [
     tells: 'If nine in ten examples were a 1, a network could always say “1” and seem clever. So a training set needs enough of every digit, written in many ways. Sort the scans to see the mix.',
   }, {
     name: 'Practice',
-    tells: 'A new network is full of random numbers, and gets about as many right as by guessing. To practise, it reads 32 scans, compares its answers with the right ones, and moves its 1,510 numbers a little towards a better result. Then it takes the next 32. The bright scans are those that it still misreads.',
+    tells: 'A new network is full of random numbers, and gets about as many right as by guessing. To practise, it reads 32 scans, compares its answers with the right ones, and moves its 1,510 numbers a little towards a better result. Then it takes the next 32. The framed scans are those that it still misreads.',
   }, {
     name: 'Scans kept back',
     tells: 'Has the network learned to read, or does it only know its 1,000 scans by heart? To find out, 797 more scans were kept back. It never practises on them. They are called the test set.',

@@ -23,11 +23,11 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
   function groups() {
     const first = practice.length, kept = test.map((_, i) => first + i);
     if (step === 2 && sorted) return [{ ids: all(first), row: id => scans[id].digit }];
-    if (step === 4) return [{ title: tested ? 'The test set: bright ones are misread' : 'The test set, kept back', ids: kept }, { title: 'The training set', ids: all(first) }];
-    if (step === 5 && amount) return [{ title: 'The test set: bright ones are misread', ids: kept }, { title: `The ${number(amount)} scans that it practised on`, ids: all(amount) }];
+    if (step === 4) return [{ title: tested ? 'The test set: framed ones are misread' : 'The test set, kept back', ids: kept }, { title: 'The training set', ids: all(first) }];
+    if (step === 5 && amount) return [{ title: 'The test set: framed ones are misread', ids: kept }, { title: `The ${number(amount)} scans that it practised on`, ids: all(amount) }];
     if (step === 6 && lack) return [
       { title: `The ${lack.all} scans of ${one(gone)} in the test, by what it reads in them`, ids: kept.filter(id => scans[id].digit === gone), row: id => marks.get(id) },
-      { title: `The training set without ${one(gone)}`, ids: all(first).filter(id => scans[id].digit !== gone), row: id => scans[id].digit },
+      { title: `The training set, with every ${gone} taken out`, ids: all(first).filter(id => scans[id].digit !== gone), row: id => scans[id].digit },
     ];
     if (step === 6) return [{ title: 'The training set', ids: all(first), row: id => scans[id].digit }];
     return [{ ids: all(first) }];
@@ -174,7 +174,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
     if (step === 3) {
       if (!learner?.steps) return learner ? `Before any practice it gets ${right(learner, practice)} of 1,000 right.` : '';
       const good = practice.length - [...marks].filter(([id, it]) => scans[id].digit !== it).length, rounds = Math.floor(learner.rounds);
-      return `${rounds ? `It has been through the whole set ${rounds === 1 ? 'once' : `${rounds} times`}` : 'It is on its first time through the set'}, and gets ${number(good)} of 1,000 right.${learner.steps >= LONG ? ' Press a bright scan to see what it makes of it.' : ''}`;
+      return `${rounds ? `It has been through the whole set ${rounds === 1 ? 'once' : `${rounds} times`}` : 'It is on its first time through the set'}, and gets ${number(good)} of 1,000 right.${learner.steps >= LONG ? ' Press a framed scan to see what it makes of it.' : ''}`;
     }
     if (step === 4) {
       if (!tested) return `Of the scans that it practised on, it gets ${percent(right(learner, practice), practice.length)} right.`;
@@ -217,7 +217,7 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
     ][step]());
     if (held >= 0) (act.children[Math.min(held, act.children.length - 1)] ?? byId('stepon')).focus();
     byId('stepback').disabled = step === 0;
-    say('stepon', step === PARTS.length - 1 ? 'Now train one of your own' : 'Next');
+    say('stepon', step === PARTS.length - 1 ? 'Train your own' : 'Next');
     for (const [i, it] of [...byId('chapters').children].entries()) { const at = it.firstChild; if (i === step) at.setAttribute('aria-current', 'step'); else at.removeAttribute('aria-current'); }
     const done = [looked, asked > 0, sorted, learner?.steps >= LONG, tested, tries.size > 1, lack !== null][step];
     byId('stepon').classList.toggle('main', done);
@@ -294,17 +294,22 @@ export function tutorial({ sheet, grey, still, colour, leave }) {
     arrange();
     draw();
   }
+  /** Brings the first words into sight, where they aren't: on a phone the list of parts is far below them. */
+  function toTop() {
+    const { top } = byId('lesson').getBoundingClientRect();
+    if (top < 0 || top > innerHeight / 2) byId('lesson').scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' });
+  }
   function turnPage(by) {
     if (step + by >= PARTS.length) { leave(); return; }
     go(step + by);
     byId('topic').focus({ preventScroll: true });
-    byId('lesson').scrollIntoView({ block: 'nearest', behavior: still() ? 'auto' : 'smooth' });
+    toTop();
   }
   byId('stepback').onclick = () => turnPage(-1);
   byId('stepon').onclick = () => turnPage(1);
   byId('chapters').replaceChildren(...PARTS.map(({ name }, i) => {
     const it = document.createElement('li');
-    it.append(button(`${i + 1}. ${name}`, () => go(i)));
+    it.append(button(`${i + 1}. ${name}`, () => { go(i); toTop(); }));
     return it;
   }));
 

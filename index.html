@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A network reads your digit</title>
 <meta name="claude:search" content="A preview of a MathKit lab on neural networks. Draw a digit with a pen or a finger and watch a small network read it, number by number, through 20 hidden neurons to ten answers. Switch neurons off, change weights, look at real scans that fool it, or train a network of your own and watch its maps form.">
-<meta name="description" content="Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own.">
+<meta name="description" content="Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own. New to this? Start with the tutorial on training sets.">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -428,7 +428,7 @@
 </div>
 <main class="lab">
 <h1>A network reads your digit</h1>
-<p class="line">Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own.</p>
+<p class="line">Draw a digit and watch a small network read it, number by number. Then switch its neurons off, change its weights, or train one of your own. New to this? Start with the tutorial on training sets.</p>
 <style>
 .lab h1 { white-space: normal; }
 .demo { --for: #ff8a3d; --against: #3f9dff; }
@@ -538,7 +538,7 @@
 /* The tutorial takes the place of the network. */
 .demo .lesson { display: none; }
 .demo[data-mode="tutorial"] :is(.net, .play, #state, #why, .read-only, .learn, .inside) { display: none !important; }
-.demo[data-mode="tutorial"] .lesson { display: block; }
+.demo[data-mode="tutorial"] .lesson { display: block; scroll-margin-top: 64px; }
 .demo .tabs { grid-template-columns: 1fr 1fr 1fr; }
 .demo .tabs button { padding-inline: 4px; }
 .lesson .turn { display: flex; gap: 8px; align-items: center; }
